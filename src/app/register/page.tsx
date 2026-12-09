@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { registerAction } from "@/actions/auth";
 import { isPasswordFullyCompliant } from "@/lib/auth/password-rules";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -157,13 +158,16 @@ function RegisterForm() {
               <Input
                 id="reg-email"
                 type="email"
-                placeholder="nama@email.com"
+                placeholder="nama@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="pl-9 h-9 text-xs"
                 required
               />
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Gunakan email pribadi aktif. Alamat dummy seperti <span className="font-mono">tes1@...</span> ditolak sistem verifikasi.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -219,6 +223,20 @@ function RegisterForm() {
             {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {isSubmitting ? "Membuat Akun..." : "Daftar Sekarang"}
           </Button>
+          <div className="relative w-full">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-[10px] uppercase">
+              <span className="bg-card px-2 text-muted-foreground">atau</span>
+            </div>
+          </div>
+          <GoogleOAuthButton
+            mode="register"
+            nextPath={nextParam}
+            onError={setErrorMessage}
+            disabled={isSubmitting}
+          />
           <p className="text-[11px] text-center text-muted-foreground">
             Sudah punya akun?{" "}
             <Link

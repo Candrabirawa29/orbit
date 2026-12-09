@@ -1,22 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { PlatformRole } from "@prisma/client";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { sanitizeRedirectNext } from "@/lib/auth/invite-logic";
 
+const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
+  "signup",
+  "invite",
+  "magiclink",
+  "recovery",
+  "email_change",
+  "email",
+]);
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
+  const upstreamError = searchParams.get("error_code") || searchParams.get("error");
+  const upstreamDesc = searchParams.get("error_description");
   const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const otpTypeRaw = searchParams.get("type");
   const safeNext = sanitizeRedirectNext(searchParams.get("next"), "/app");
 
-  if (!code) {
-    return NextResponse.redirect(new URL("/login?error=callback_missing_code", origin));
+  if (upstreamError) {
+    const loginErrUrl = new URL("/login", origin);
+    loginErrUrl.searchParams.set("error", upstreamError);
+    if (upstreamDesc) {
+      loginErrUrl.searchParams.set("error_description", upstreamDesc);
+    }
+    return NextResponse.redirect(loginErrUrl);
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
-    return NextResponse.redirect(new URL("/login?error=callback_invalid", origin));
+
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      return NextResponse.redirect(new URL("/login?error=callback_invalid", origin));
+    }
+  } else if (tokenHash && otpTypeRaw && ALLOWED_OTP_TYPES.has(otpTypeRaw as EmailOtpType)) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: otpTypeRaw as EmailOtpType,
+    });
+    if (error) {
+      return NextResponse.redirect(new URL("/login?error=callback_invalid", origin));
+    }
+  } else {
+    return NextResponse.redirect(new URL("/login?error=callback_missing_code", origin));
   }
 
   const {
@@ -25,17 +57,27 @@ export async function GET(request: NextRequest) {
 
   if (user && user.email) {
     const normalizedEmail = user.email.trim().toLowerCase();
-    const existing = await prisma.profile.findUnique({
+    const existingById = await prisma.profile.findUnique({
       where: { id: user.id },
       select: { id: true, isActive: true, deletedAt: true },
     });
 
-    if (existing && (!existing.isActive || existing.deletedAt)) {
+    if (existingById && (!existingById.isActive || existingById.deletedAt)) {
       await supabase.auth.signOut();
       return NextResponse.redirect(new URL("/login?error=deactivated", origin));
     }
 
-    if (!existing) {
+    if (!existingById) {
+      const existingByEmail = await prisma.profile.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true, isActive: true, deletedAt: true },
+      });
+
+      if (existingByEmail && (!existingByEmail.isActive || existingByEmail.deletedAt)) {
+        await supabase.auth.signOut();
+        return NextResponse.redirect(new URL("/login?error=deactivated", origin));
+      }
+
       const bootstrapEmail = process.env.BOOTSTRAP_SUPERADMIN_EMAIL?.trim().toLowerCase();
       const isBootstrapSuperadmin = Boolean(bootstrapEmail && normalizedEmail === bootstrapEmail);
       const fullName =
@@ -64,7 +106,7 @@ export async function GET(request: NextRequest) {
       });
     } else {
       await prisma.profile.update({
-        where: { id: existing.id },
+        where: { id: existingById.id },
         data: { lastLoginAt: new Date() },
       });
     }

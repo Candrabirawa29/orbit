@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession } from "@/lib/auth/session";
 import { sanitizeRedirectNext } from "@/lib/auth/invite-logic";
+import { isAlreadyRegisteredAuthError, mapRegisterErrorMessage } from "@/lib/auth/auth-errors";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -140,7 +141,7 @@ export async function registerAction(
   });
 
   if (error) {
-    if (error.message.toLowerCase().includes("already registered")) {
+    if (isAlreadyRegisteredAuthError(error)) {
       return {
         success: true,
         requiresEmailVerification: true,
@@ -151,7 +152,11 @@ export async function registerAction(
     }
     return {
       success: false,
-      error: "Pendaftaran gagal diproses. Pastikan email valid dan coba beberapa saat lagi.",
+      error: mapRegisterErrorMessage({
+        code: error.code,
+        status: error.status,
+        message: error.message,
+      }),
     };
   }
 

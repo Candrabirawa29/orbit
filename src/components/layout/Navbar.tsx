@@ -181,10 +181,20 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
           ) : (
             <div className="flex items-center gap-2">
               <Link
+                href="/register"
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "h-8 text-xs font-medium",
+                })}
+              >
+                Daftar
+              </Link>
+              <Link
                 href="/login"
                 className={buttonVariants({ size: "sm", className: "h-8 text-xs font-medium" })}
               >
-                Masuk (Login)
+                Masuk
               </Link>
             </div>
           )}

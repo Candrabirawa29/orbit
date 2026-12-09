@@ -6,6 +6,8 @@ import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
 import { loginAction } from "@/actions/auth";
 import { createClient } from "@/lib/supabase/client";
+import { mapAuthCallbackErrorMessage } from "@/lib/auth/auth-errors";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -17,16 +19,16 @@ import { toast } from "sonner";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isDeactivatedError = searchParams.get("error") === "deactivated";
+  const errorParam = searchParams.get("error");
+  const errorDescParam = searchParams.get("error_description");
+  const isDeactivatedError = errorParam === "deactivated";
   const nextParam = searchParams.get("next") || "";
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(
-    isDeactivatedError
-      ? "Akun Anda saat ini nonaktif atau telah dihapus. Hubungi pengelola platform jika ini kekeliruan."
-      : null
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(() =>
+    mapAuthCallbackErrorMessage(errorParam, errorDescParam)
   );
 
   // Jika dialihkan karena dinonaktifkan, bersihkan sesi Supabase lokal
@@ -158,6 +160,20 @@ function LoginForm() {
             {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {isSubmitting ? "Memverifikasi..." : "Masuk"}
           </Button>
+          <div className="relative w-full">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-[10px] uppercase">
+              <span className="bg-card px-2 text-muted-foreground">atau</span>
+            </div>
+          </div>
+          <GoogleOAuthButton
+            mode="login"
+            nextPath={nextParam}
+            onError={setErrorMessage}
+            disabled={isSubmitting}
+          />
           <p className="text-[11px] text-center text-muted-foreground">
             Baru di Orbit?{" "}
             <Link
