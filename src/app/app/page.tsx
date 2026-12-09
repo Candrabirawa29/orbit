@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatWib } from "@/lib/datetime";
+import { buildVisibleTasksForUserWhere } from "@/lib/tasks/personal-task-logic";
 import {
   ArrowRight,
   BarChart2,
@@ -67,35 +68,19 @@ export default async function PersonalHomePage() {
   const userId = session.user!.id;
   const userWorkspaceIds = session.workspaces.map((w) => w.id);
 
-  const upcomingTasks =
-    userWorkspaceIds.length > 0
-      ? await prisma.task.findMany({
-          where: {
-            workspaceId: { in: userWorkspaceIds },
-            deletedAt: null,
-            OR: [
-              { targetType: "ALL" },
-              { assignments: { some: { profileId: userId } } },
-            ],
-            progresses: {
-              none: {
-                profileId: userId,
-                status: "DONE",
-              },
-            },
-          },
-          select: {
-            id: true,
-            title: true,
-            priority: true,
-            deadline: true,
-            workspace: { select: { name: true, slug: true } },
-            course: { select: { name: true } },
-          },
-          orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
-          take: 6,
-        })
-      : [];
+  const upcomingTasks = await prisma.task.findMany({
+    where: buildVisibleTasksForUserWhere(userId, userWorkspaceIds, { onlyPending: true }),
+    select: {
+      id: true,
+      title: true,
+      priority: true,
+      deadline: true,
+      workspace: { select: { name: true, slug: true } },
+      course: { select: { name: true } },
+    },
+    orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+    take: 6,
+  });
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
@@ -217,57 +202,55 @@ export default async function PersonalHomePage() {
       </section>
 
       {/* Tugas Mendatang Lintas Ruang */}
-      {session.workspaces.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold tracking-tight flex items-center gap-2">
-              <CheckSquare className="h-4 w-4 text-primary" />
-              Tugas Mendatang Lintas Ruang
-            </h2>
-            <Link href="/app/tasks">
-              <Button variant="ghost" size="sm" className="h-7 text-xs gap-1">
-                Semua Tugas <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
-          </div>
-          {upcomingTasks.length === 0 ? (
-            <Card>
-              <CardContent className="py-6 text-center text-xs text-muted-foreground">
-                Tidak ada tugas aktif yang tertunda di ruang belajar Anda.
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="p-0 divide-y text-xs">
-                {upcomingTasks.map((t) => (
-                  <Link
-                    key={t.id}
-                    href={`/w/${t.workspace.slug}/tasks`}
-                    className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/30 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">{t.title}</p>
-                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                        {t.workspace.name} • {t.course?.name || "Umum"}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold tracking-tight flex items-center gap-2">
+            <CheckSquare className="h-4 w-4 text-primary" />
+            Tugas Mendatang (Pribadi &amp; Ruang)
+          </h2>
+          <Link href="/app/tasks">
+            <Button variant="ghost" size="sm" className="h-7 text-xs gap-1">
+              Kelola Tugas <ArrowRight className="h-3 w-3" />
+            </Button>
+          </Link>
+        </div>
+        {upcomingTasks.length === 0 ? (
+          <Card>
+            <CardContent className="py-6 text-center text-xs text-muted-foreground">
+              Belum ada tugas mendatang. Buat tugas pribadi di menu Tugas Saya kapan saja.
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="p-0 divide-y text-xs">
+              {upcomingTasks.map((t) => (
+                <Link
+                  key={t.id}
+                  href={t.workspace ? `/w/${t.workspace.slug}/tasks` : "/app/tasks"}
+                  className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/30 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{t.title}</p>
+                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                      {t.workspace ? t.workspace.name : "Pribadi"} • {t.course?.name || "Umum"}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right space-y-0.5">
+                    <Badge variant="outline" className="text-[10px]">
+                      {t.priority}
+                    </Badge>
+                    {t.deadline && (
+                      <p className="text-[10px] text-muted-foreground">
+                        {formatWib(t.deadline, "date-short")}
                       </p>
-                    </div>
-                    <div className="shrink-0 text-right space-y-0.5">
-                      <Badge variant="outline" className="text-[10px]">
-                        {t.priority}
-                      </Badge>
-                      {t.deadline && (
-                        <p className="text-[10px] text-muted-foreground">
-                          {formatWib(t.deadline, "date-short")}
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-        </section>
-      )}
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 }

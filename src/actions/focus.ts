@@ -77,23 +77,21 @@ async function resolveFocusTargetContext(
   let workspaceId: string | null = null;
 
   if (resolvedTaskId) {
-    if (userWorkspaceIds.length === 0) {
-      throw new FocusBusinessError(
-        "Tugas ruang belajar hanya dapat ditautkan setelah Anda bergabung ke ruang belajar.",
-        "VALIDATION"
-      );
-    }
+    const userId = session.user?.id || session.profile?.id;
     const task = await prisma.task.findFirst({
       where: {
         id: resolvedTaskId,
         deletedAt: null,
-        workspaceId: { in: userWorkspaceIds },
+        OR: [
+          ...(userId ? [{ workspaceId: null, createdById: userId }] : []),
+          ...(userWorkspaceIds.length > 0 ? [{ workspaceId: { in: userWorkspaceIds } }] : []),
+        ],
       },
       select: { id: true, workspaceId: true, courseId: true },
     });
     if (!task) {
       throw new FocusBusinessError(
-        "Tugas tidak ditemukan atau bukan milik ruang belajar Anda.",
+        "Tugas tidak ditemukan atau bukan milik ruang belajar maupun akun Anda.",
         "VALIDATION"
       );
     }

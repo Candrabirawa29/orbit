@@ -96,12 +96,18 @@ export async function deleteAccountAction(input: {
   if (parsed.mode === "KEEP_SHARED_MANTAN") {
     // Mode 1: Lepas identitas pribadi namun pertahankan artefak kolaborasi ruang sebagai "Mantan anggota" (SetNull)
     await prisma.$transaction(async (tx) => {
-      // Hapus course EXTRA pribadi murni agar tidak yatim
+      // Hapus course EXTRA pribadi & tugas pribadi murni (`workspaceId: null`) agar tidak yatim
       await tx.course.deleteMany({
         where: {
           ownerId: userId,
           kind: CourseKind.EXTRA,
           scope: CourseScope.PRIVATE,
+        },
+      });
+      await tx.task.deleteMany({
+        where: {
+          workspaceId: null,
+          createdById: userId,
         },
       });
 

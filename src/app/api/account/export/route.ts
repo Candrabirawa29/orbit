@@ -53,6 +53,7 @@ export async function POST() {
   const [
     studyPreference,
     memberships,
+    personalTasks,
     focusSessions,
     breathingSessions,
     glossaryTerms,
@@ -78,6 +79,26 @@ export async function POST() {
             type: true,
           },
         },
+      },
+    }),
+    prisma.task.findMany({
+      where: {
+        workspaceId: null,
+        createdById: userId,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        deadline: true,
+        attachmentUrl: true,
+        courseId: true,
+        createdAt: true,
+        updatedAt: true,
       },
     }),
     prisma.focusSession.findMany({
@@ -176,6 +197,7 @@ export async function POST() {
     memberships,
     studyPreference,
     personalData: {
+      personalTasks,
       focusSessions,
       breathingSessions,
       glossaryTerms,

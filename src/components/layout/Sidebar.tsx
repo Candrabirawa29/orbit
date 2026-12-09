@@ -41,7 +41,7 @@ export function SidebarNav({
 
   const personalLinks = [
     { href: "/app", label: "Beranda Pribadi", icon: LayoutDashboard, exact: true },
-    { href: "/app/tasks", label: "Tugas Lintas Ruang", icon: ListTodo },
+    { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo },
     { href: "/app/focus", label: "Ruang Fokus", icon: Timer },
     { href: "/app/breathing", label: "Box Breathing", icon: Wind },
     { href: "/app/routines", label: "Life Systems", icon: Layers },

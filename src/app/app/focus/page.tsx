@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
+import { buildVisibleTasksForUserWhere } from "@/lib/tasks/personal-task-logic";
 import { FocusRoomClient } from "@/components/focus/FocusRoomClient";
 import { Badge } from "@/components/ui/badge";
 
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PersonalFocusPage() {
   const session = await requireUser();
+  const userId = session.user!.id;
   const userWorkspaceIds = session.workspaces.map((w) => w.id);
 
   const [courses, tasks] = await Promise.all([
@@ -16,21 +18,12 @@ export default async function PersonalFocusPage() {
       select: { id: true, name: true, code: true, kind: true },
       orderBy: { name: "asc" },
     }),
-    userWorkspaceIds.length > 0
-      ? prisma.task.findMany({
-          where: {
-            workspaceId: { in: userWorkspaceIds },
-            deletedAt: null,
-            OR: [
-              { courseId: null },
-              { course: { archivedAt: null, deletedAt: null } },
-            ],
-          },
-          select: { id: true, title: true, courseId: true },
-          orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
-          take: 50,
-        })
-      : Promise.resolve([]),
+    prisma.task.findMany({
+      where: buildVisibleTasksForUserWhere(userId, userWorkspaceIds, { onlyPending: true }),
+      select: { id: true, title: true, courseId: true },
+      orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+      take: 60,
+    }),
   ]);
 
   return (

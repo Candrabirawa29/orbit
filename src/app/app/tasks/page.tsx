@@ -1,139 +1,133 @@
-import Link from "next/link";
 import { Metadata } from "next";
+import { TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { CreateWorkspaceDialog } from "@/components/layout/CreateWorkspaceDialog";
-import { formatWib } from "@/lib/datetime";
-import { CheckSquare, ArrowRight } from "lucide-react";
+import { visibleCoursesWhere } from "@/lib/courses/course-filter";
+import { PersonalTaskFormDialog } from "@/components/tasks/PersonalTaskFormDialog";
+import {
+  CrossWorkspaceTaskRow,
+  PersonalTaskRow,
+  PersonalTasksBoard,
+} from "@/components/tasks/PersonalTasksBoard";
+import { CheckSquare } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Tugas Lintas Ruang",
-  description: "Ringkasan tugas pribadi Anda dari seluruh ruang belajar yang diikuti di Orbit.",
+  title: "Tugas Saya — Pribadi & Lintas Ruang",
+  description:
+    "Kelola tugas belajar pribadi secara mandiri sekaligus pantau tugas aktif dari seluruh ruang kolaborasi Anda di Orbit.",
 };
 
-export default async function PersonalCrossWorkspaceTasksPage() {
+export default async function PersonalAndCrossWorkspaceTasksPage() {
   const session = await requireUser();
   const userId = session.user!.id;
   const userWorkspaceIds = session.workspaces.map((w) => w.id);
 
-  if (userWorkspaceIds.length === 0) {
-    return (
-      <div className="space-y-6 max-w-4xl mx-auto">
-        <div className="border-b pb-4">
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <CheckSquare className="h-5 w-5 text-primary" />
-            Tugas Lintas Ruang
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            Daftar seluruh tugas yang relevan bagi Anda di semua ruang kolaborasi.
-          </p>
-        </div>
-
-        <Card className="border-dashed bg-muted/10">
-          <CardContent className="py-10 flex flex-col items-center text-center space-y-3">
-            <CheckSquare className="h-8 w-8 text-muted-foreground/70" />
-            <div className="space-y-1 max-w-md">
-              <p className="text-sm font-medium">Belum ada tugas kolaborasi</p>
-              <p className="text-xs text-muted-foreground">
-                Anda saat ini memiliki 0 keanggotaan ruang belajar. Buat ruang baru atau lanjutkan belajar mandiri lewat Ruang Fokus & Knowledge Space.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <CreateWorkspaceDialog />
-              <Link href="/app/focus">
-                <Button variant="outline" size="sm" className="h-8 text-xs">
-                  Buka Ruang Fokus
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const tasks = await prisma.task.findMany({
-    where: {
-      workspaceId: { in: userWorkspaceIds },
-      deletedAt: null,
-      OR: [{ targetType: "ALL" }, { assignments: { some: { profileId: userId } } }],
-    },
-    select: {
-      id: true,
-      title: true,
-      priority: true,
-      deadline: true,
-      workspace: { select: { id: true, name: true, slug: true } },
-      course: { select: { name: true, code: true } },
-      progresses: {
-        where: { profileId: userId },
-        select: { status: true, progress: true },
+  const [personalTasksRaw, workspaceTasksRaw, courses] = await Promise.all([
+    prisma.task.findMany({
+      where: {
+        workspaceId: null,
+        createdById: userId,
+        deletedAt: null,
       },
-    },
-    orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
-    take: 100,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        courseId: true,
+        priority: true,
+        status: true,
+        deadline: true,
+        attachmentUrl: true,
+        createdAt: true,
+        course: { select: { id: true, name: true, code: true } },
+      },
+      orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+      take: 150,
+    }),
+    userWorkspaceIds.length > 0
+      ? prisma.task.findMany({
+          where: {
+            workspaceId: { in: userWorkspaceIds },
+            deletedAt: null,
+            OR: [{ targetType: "ALL" }, { assignments: { some: { profileId: userId } } }],
+          },
+          select: {
+            id: true,
+            title: true,
+            priority: true,
+            deadline: true,
+            workspace: { select: { id: true, name: true, slug: true } },
+            course: { select: { name: true, code: true } },
+            progresses: {
+              where: { profileId: userId },
+              select: { status: true, progress: true },
+            },
+          },
+          orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+          take: 100,
+        })
+      : Promise.resolve([]),
+    prisma.course.findMany({
+      where: visibleCoursesWhere(session, { includeArchived: false }),
+      select: { id: true, name: true, code: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  const personalTasks: PersonalTaskRow[] = personalTasksRaw.map((t) => ({
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    courseId: t.courseId,
+    priority: t.priority,
+    status: t.status,
+    deadline: t.deadline ? t.deadline.toISOString() : null,
+    attachmentUrl: t.attachmentUrl,
+    createdAt: t.createdAt.toISOString(),
+    course: t.course,
+  }));
+
+  const workspaceTasks: CrossWorkspaceTaskRow[] = workspaceTasksRaw.flatMap((t) => {
+    if (!t.workspace) return [];
+    return [
+      {
+        id: t.id,
+        title: t.title,
+        priority: t.priority,
+        deadline: t.deadline ? t.deadline.toISOString() : null,
+        workspace: t.workspace,
+        course: t.course,
+        myStatus: t.progresses[0]?.status ?? TaskStatus.TODO,
+        myProgress: t.progresses[0]?.progress ?? 0,
+      },
+    ];
   });
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="border-b pb-4">
-        <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-          <CheckSquare className="h-5 w-5 text-primary" />
-          Tugas Lintas Ruang
-        </h1>
-        <p className="text-xs text-muted-foreground mt-1">
-          Gabungan tugas aktif dari {session.workspaces.length} ruang belajar Anda.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
+            <CheckSquare className="h-5 w-5 text-primary" />
+            Tugas Saya
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1">
+            Buat &amp; kelola tugas belajar pribadi secara mandiri, sekaligus pantau tugas dari{" "}
+            {session.workspaces.length} ruang kolaborasi.
+          </p>
+        </div>
+        <PersonalTaskFormDialog courses={courses} />
       </div>
 
-      {tasks.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-xs text-muted-foreground">
-            Belum ada tugas pada ruang belajar Anda.
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="p-0 divide-y text-xs">
-            {tasks.map((task) => {
-              const myProgress = task.progresses[0];
-              const statusLabel = myProgress?.status || "TODO";
-              return (
-                <div
-                  key={task.id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/20 transition-colors"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm">{task.title}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {task.priority}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {statusLabel} ({myProgress?.progress ?? 0}%)
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      {task.workspace.name} • {task.course?.name || "Umum"}
-                      {task.deadline ? ` • Tenggat: ${formatWib(task.deadline, "datetime-short")}` : ""}
-                    </p>
-                  </div>
-                  <Link href={`/w/${task.workspace.slug}/tasks`} className="shrink-0">
-                    <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
-                      Buka di Ruang <ArrowRight className="h-3 w-3" />
-                    </Button>
-                  </Link>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
+      <PersonalTasksBoard
+        personalTasks={personalTasks}
+        workspaceTasks={workspaceTasks}
+        courses={courses}
+        joinedWorkspaceCount={session.workspaces.length}
+        nowIso={new Date().toISOString()}
+      />
     </div>
   );
 }

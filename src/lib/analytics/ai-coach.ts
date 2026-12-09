@@ -637,28 +637,40 @@ export async function executeGetUpcomingTasks(
     select: { workspaceId: true },
   });
   const wsIds = memberships.map((m) => m.workspaceId);
-  if (wsIds.length === 0) {
-    return {
-      tasksCount: 0,
-      tasks: [],
-    };
-  }
-
   const now = new Date();
+
+  const scopeBranches = [
+    {
+      workspaceId: null,
+      createdById: userId,
+      status: { not: "DONE" as const },
+    },
+    ...(wsIds.length > 0
+      ? [
+          {
+            workspaceId: { in: wsIds },
+            status: { not: "DONE" as const },
+            OR: [
+              { targetType: "ALL" as const },
+              { assignments: { some: { profileId: userId } } },
+            ],
+            progresses: {
+              none: {
+                profileId: userId,
+                status: "DONE" as const,
+              },
+            },
+          },
+        ]
+      : []),
+  ];
 
   const tasks = await prisma.task.findMany({
     where: {
-      workspaceId: { in: wsIds },
       deletedAt: null,
-      status: { not: "DONE" },
       deadline: { gte: now },
       AND: [
-        {
-          OR: [
-            { targetType: "ALL" },
-            { assignments: { some: { profileId: userId } } },
-          ],
-        },
+        { OR: scopeBranches },
         {
           OR: [
             { courseId: null },
@@ -685,9 +697,10 @@ export async function executeGetUpcomingTasks(
     tasks: tasks.map((t) => ({
       id: t.id,
       title: t.title.slice(0, 80), // Dibatasi panjangnya
-      course: t.course?.name || "Umum",
+      course: t.course?.name || (t.workspaceId ? "Umum" : "Pribadi"),
       deadline: t.deadline ? formatWib(t.deadline, "datetime-short") : "-",
-      myProgress: t.progresses[0]?.status || "Belum Dimulai",
+      myProgress:
+        t.workspaceId === null ? t.status : t.progresses[0]?.status || "Belum Dimulai",
     })),
   };
 }
