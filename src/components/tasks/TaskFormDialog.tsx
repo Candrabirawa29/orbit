@@ -164,7 +164,20 @@ export function TaskFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {triggerButton && <DialogTrigger render={triggerButton as React.ReactElement} />}
+      {(!isControlled || Boolean(triggerButton)) && (
+        <DialogTrigger
+          render={
+            triggerButton ? (
+              (triggerButton as React.ReactElement)
+            ) : (
+              <Button size="sm" className="h-8 gap-1.5 text-xs font-medium shrink-0">
+                <Plus className="h-3.5 w-3.5" />
+                Buat Tugas
+              </Button>
+            )
+          }
+        />
+      )}
 
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit} className="space-y-4">
