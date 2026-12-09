@@ -1,0 +1,1063 @@
+// Prisma schema for Orbit — Personal Study Tools & Multi-Workspace Collaboration Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ==============================================================================
+// ENUMS: PLATFORM, WORKSPACE, PRIVACY, & MODERATION
+// ==============================================================================
+
+enum PlatformRole {
+  USER
+  MODERATOR
+  SUPERADMIN
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  PJ
+  MEMBER
+}
+
+enum WorkspaceType {
+  CLASS
+  STUDY_GROUP
+  DORM
+  COMMUNITY
+  OTHER
+}
+
+enum WorkspaceJoinPolicy {
+  INVITE_ONLY
+  OPEN_CODE
+  CODE_WITH_APPROVAL
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StudyShareMode {
+  HIDDEN
+  SHARED
+}
+
+enum ContentScope {
+  PRIVATE
+  WORKSPACE
+  PUBLIC
+}
+
+enum TemplateScope {
+  PRIVATE
+  WORKSPACE
+  PUBLIC
+  SYSTEM
+}
+
+enum ModerationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ActivityScope {
+  WORKSPACE
+  USER
+  SYSTEM
+}
+
+enum ReportTargetType {
+  ANNOUNCEMENT
+  MATERIAL
+  WORKSPACE
+  STUDY_DOCUMENT
+  ROUTINE_TEMPLATE
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+  RESOLVED
+}
+
+// ==============================================================================
+// ENUMS: DOMAIN & LEARNING TOOLS
+// ==============================================================================
+
+enum TaskTargetType {
+  ALL
+  SPECIFIC
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum MaterialType {
+  PDF
+  DOC
+  PPT
+  LINK
+  NOTES
+}
+
+enum MaterialProvider {
+  CLOUDINARY
+  SUPABASE_STORAGE
+  DB_BACKUP
+  EXTERNAL
+}
+
+enum MaterialVisibility {
+  PUBLIC
+  AUTHENTICATED
+}
+
+enum AnnouncementVisibility {
+  PUBLIC
+  AUTHENTICATED
+}
+
+enum ActivityAction {
+  USER_LOGIN
+  WORKSPACE_CREATED
+  WORKSPACE_UPDATED
+  MEMBER_JOINED
+  MEMBER_REMOVED
+  OWNERSHIP_TRANSFERRED
+  TASK_CREATED
+  TASK_UPDATED
+  TASK_DELETED
+  TASK_ASSIGNED
+  MATERIAL_UPLOADED
+  MATERIAL_DELETED
+  ROLE_CHANGED
+  PASSWORD_RESET
+  CONTENT_REPORTED
+  DATA_EXPORTED
+  ACCOUNT_DELETED
+  CLIENT_ERROR
+  SYSTEM_ERROR
+  KNOWLEDGE_PUBLIC_MODERATED
+}
+
+enum FocusMode {
+  FOCUS
+  STOPWATCH
+}
+
+enum FocusSessionStatus {
+  RUNNING
+  PAUSED
+  COMPLETED
+  STOPPED_EARLY
+  CANCELLED
+}
+
+enum FloatMode {
+  PIP
+  IN_APP
+  OFF
+}
+
+enum AlertIntensity {
+  SOFT
+  NORMAL
+  STRONG
+}
+
+enum CourseKind {
+  REGULAR
+  EXTRA
+}
+
+enum CourseScope {
+  PRIVATE
+  WORKSPACE
+}
+
+enum AiPersonaMode {
+  COACH
+}
+
+enum DocumentType {
+  NOTE
+  SUMMARY
+  CHEAT_SHEET
+  LECTURE_NOTE
+  STUDY_GUIDE
+  IDEA
+  RESOURCE
+}
+
+// ==============================================================================
+// IDENTITY & WORKSPACES
+// ==============================================================================
+
+model Profile {
+  id                 String       @id // Matches Supabase auth.users.id
+  email              String       @unique
+  name               String?
+  avatarUrl          String?
+  platformRole       PlatformRole @default(USER)
+  mustChangePassword Boolean      @default(false)
+  isActive           Boolean      @default(true)
+  activatedAt        DateTime?
+  lastLoginAt        DateTime?
+  lastExportedAt     DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  // Workspaces & Governance
+  memberships            WorkspaceMember[]
+  createdWorkspaces      Workspace[]            @relation("CreatedWorkspaces")
+  createdInvites         WorkspaceInvite[]      @relation("CreatedInvites")
+  joinRequests           WorkspaceJoinRequest[] @relation("WorkspaceJoinRequests")
+  reviewedJoinRequests   WorkspaceJoinRequest[] @relation("ReviewedWorkspaceJoinRequests")
+  submittedReports       ContentReport[]        @relation("UserContentReports")
+  reviewedReports        ContentReport[]        @relation("ReviewedContentReports")
+  activityLogs           ActivityLog[]          @relation("ActorLogs")
+
+  // Workspace Content (Maker FKs support SetNull -> "Mantan anggota")
+  createdTasks           Task[]                 @relation("TaskCreatedBy")
+  assignedTasks          TaskAssignment[]
+  taskProgresses         TaskProgress[]
+  uploadedMaterials      Material[]             @relation("MaterialUploadedBy")
+  uploadedBackups        FileBackupBlob[]       @relation("UserFileBackupBlobs")
+  createdAnnouncements   Announcement[]         @relation("AnnouncementCreatedBy")
+  coursePJs              CoursePJ[]             @relation("CoursePJUser")
+  ownedCourses           Course[]               @relation("CourseOwner")
+
+  // Personal Study Tools (Work with 0 workspace memberships)
+  focusSessions          FocusSession[]         @relation("UserFocusSessions")
+  studyPreference        StudyPreference?       @relation("UserStudyPreference")
+  aiUsages               AiUsage[]              @relation("UserAiUsage")
+  aiChatMessages         AiChatMessage[]        @relation("UserAiChatMessages")
+  glossaryTerms          GlossaryTerm[]         @relation("UserGlossaryTerms")
+  breathingSessions      BreathingSession[]     @relation("UserBreathingSessions")
+  authoredTemplates      RoutineTemplate[]      @relation("UserAuthoredTemplates")
+  userRoutines           UserRoutine[]          @relation("UserRoutines")
+  routineDailyLogs       RoutineDailyLog[]      @relation("UserRoutineDailyLogs")
+  studyDocuments         StudyDocument[]        @relation("UserStudyDocuments")
+  reviewedStudyDocuments StudyDocument[]        @relation("ReviewedStudyDocuments")
+  documentFolders        DocumentFolder[]       @relation("UserDocumentFolders")
+  documentTags           DocumentTag[]          @relation("UserDocumentTags")
+
+  @@index([platformRole])
+  @@index([deletedAt])
+  @@map("profiles")
+}
+
+model Workspace {
+  id               String              @id @default(uuid())
+  name             String
+  slug             String              @unique
+  type             WorkspaceType       @default(STUDY_GROUP)
+  description      String?
+  isPublic         Boolean             @default(false) // Privacy by default
+  joinPolicy       WorkspaceJoinPolicy @default(INVITE_ONLY)
+  inviteCode       String?             @unique
+  storageUsedBytes Int                 @default(0)
+  createdById      String?
+  archivedAt       DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  createdBy        Profile?               @relation("CreatedWorkspaces", fields: [createdById], references: [id], onDelete: SetNull)
+  members          WorkspaceMember[]
+  invites          WorkspaceInvite[]
+  joinRequests     WorkspaceJoinRequest[]
+  courses          Course[]
+  materials        Material[]
+  backupBlobs      FileBackupBlob[]
+  tasks            Task[]
+  announcements    Announcement[]
+  studyDocuments   StudyDocument[]
+  routineTemplates RoutineTemplate[]
+  focusSessions    FocusSession[]
+  glossaryTerms    GlossaryTerm[]
+  activityLogs     ActivityLog[]
+  contentReports   ContentReport[]
+
+  @@index([slug])
+  @@index([isPublic, archivedAt, deletedAt])
+  @@index([createdById])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id                 String         @id @default(uuid())
+  workspaceId        String
+  profileId          String
+  role               WorkspaceRole  @default(MEMBER)
+  studyShareMode     StudyShareMode @default(HIDDEN) // Opt-in 2-level privacy
+  analyticsConsentAt DateTime?
+  joinedAt           DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profile   Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, profileId])
+  @@index([workspaceId, role])
+  @@index([profileId])
+  @@map("workspace_members")
+}
+
+model WorkspaceInvite {
+  id          String        @id @default(uuid())
+  workspaceId String
+  tokenHash   String        @unique
+  defaultRole WorkspaceRole @default(MEMBER)
+  maxUses     Int?
+  useCount    Int           @default(0)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy Profile?  @relation("CreatedInvites", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, expiresAt])
+  @@index([createdById])
+  @@map("workspace_invites")
+}
+
+model WorkspaceJoinRequest {
+  id           String            @id @default(uuid())
+  workspaceId  String
+  profileId    String
+  status       JoinRequestStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profile    Profile   @relation("WorkspaceJoinRequests", fields: [profileId], references: [id], onDelete: Cascade)
+  reviewedBy Profile?  @relation("ReviewedWorkspaceJoinRequests", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, profileId])
+  @@index([workspaceId, status])
+  @@index([profileId])
+  @@index([reviewedById])
+  @@map("workspace_join_requests")
+}
+
+// ==============================================================================
+// COURSES, MATERIALS, EMERGENCY BACKUP, TASKS, & ANNOUNCEMENTS
+// ==============================================================================
+
+model Course {
+  id          String      @id @default(uuid())
+  workspaceId String?
+  name        String
+  code        String?
+  description String?
+  lecturer    String?
+  kind        CourseKind  @default(REGULAR)
+  scope       CourseScope @default(WORKSPACE)
+  ownerId     String?
+  archivedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  workspace      Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner          Profile?         @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  topics         Topic[]
+  materials      Material[]
+  tasks          Task[]
+  schedules      CourseSchedule[]
+  pjs            CoursePJ[]
+  focusSessions  FocusSession[]
+  glossaryTerms  GlossaryTerm[]
+  studyDocuments StudyDocument[]
+
+  @@index([workspaceId])
+  @@index([ownerId])
+  @@index([kind, scope])
+  @@index([deletedAt])
+  @@map("courses")
+}
+
+model CourseSchedule {
+  id          String   @id @default(uuid())
+  courseId    String
+  dayOfWeek   Int // 1 (Senin) - 7 (Minggu)
+  startMinute Int // 0 - 1439
+  endMinute   Int // 0 - 1439
+  room        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([dayOfWeek])
+  @@map("course_schedules")
+}
+
+model CoursePJ {
+  id        String   @id @default(uuid())
+  courseId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  course Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   Profile @relation("CoursePJUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@index([courseId])
+  @@index([userId])
+  @@map("course_pjs")
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  courseId    String
+  title       String
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  materials Material[]
+
+  @@index([courseId])
+  @@index([order])
+  @@map("topics")
+}
+
+model Material {
+  id           String             @id @default(uuid())
+  workspaceId  String
+  courseId     String
+  topicId      String? // null = "Umum"
+  title        String
+  description  String?
+  materialType MaterialType       @default(PDF)
+  provider     MaterialProvider   @default(CLOUDINARY)
+  storagePath  String?
+  fileUrl      String?
+  publicId     String? // Cloudinary publicId
+  fileName     String?
+  fileSize     Int?
+  externalUrl  String? // Strictly validated https:// only
+  visibility   MaterialVisibility @default(AUTHENTICATED)
+  uploadedById String?
+  deletedAt    DateTime?
+  deletedById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topic      Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  uploadedBy Profile?        @relation("MaterialUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  backupBlob FileBackupBlob?
+
+  @@index([workspaceId, deletedAt])
+  @@index([courseId])
+  @@index([topicId])
+  @@index([visibility])
+  @@index([uploadedById])
+  @@index([createdAt])
+  @@map("materials")
+}
+
+model FileBackupBlob {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  materialId   String?   @unique
+  uploadedById String?
+  fileName     String
+  mimeType     String
+  byteSize     Int // Enforced <= 1_048_576 bytes (1 MB) in limits.ts + SQL CHECK
+  data         Bytes
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  material   Material? @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  uploadedBy Profile?  @relation("UserFileBackupBlobs", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([uploadedById])
+  @@index([expiresAt])
+  @@map("file_backup_blobs")
+}
+
+model Task {
+  id            String         @id @default(uuid())
+  workspaceId   String
+  courseId      String?
+  title         String
+  description   String?
+  status        TaskStatus     @default(TODO)
+  priority      TaskPriority   @default(MEDIUM)
+  deadline      DateTime?
+  targetType    TaskTargetType @default(ALL)
+  createdById   String?
+  attachmentUrl String? // Strictly validated https:// only
+  submissionUrl String? // Strictly validated https:// only
+  deletedAt     DateTime?
+  deletedById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  course        Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  createdBy     Profile?         @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  assignments   TaskAssignment[]
+  progresses    TaskProgress[]
+  focusSessions FocusSession[]
+
+  @@index([workspaceId, deletedAt])
+  @@index([courseId])
+  @@index([status])
+  @@index([priority])
+  @@index([deadline])
+  @@index([targetType])
+  @@index([createdById])
+  @@map("tasks")
+}
+
+model TaskAssignment {
+  id        String   @id @default(uuid())
+  taskId    String
+  profileId String
+  createdAt DateTime @default(now())
+
+  task    Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, profileId])
+  @@index([taskId])
+  @@index([profileId])
+  @@map("task_assignments")
+}
+
+model TaskProgress {
+  id        String     @id @default(uuid())
+  taskId    String
+  profileId String
+  status    TaskStatus @default(TODO)
+  progress  Int        @default(0)
+  notes     String?
+  updatedAt DateTime   @updatedAt
+
+  task    Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, profileId])
+  @@index([taskId])
+  @@index([profileId])
+  @@index([status])
+  @@map("task_progress")
+}
+
+model Announcement {
+  id          String                 @id @default(uuid())
+  workspaceId String
+  title       String
+  content     String
+  isPinned    Boolean                @default(false)
+  visibility  AnnouncementVisibility @default(AUTHENTICATED)
+  publishedAt DateTime               @default(now())
+  createdById String?
+  deletedAt   DateTime?
+  deletedById String?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy Profile?  @relation("AnnouncementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, deletedAt])
+  @@index([publishedAt])
+  @@index([isPinned])
+  @@index([visibility])
+  @@index([createdById])
+  @@map("announcements")
+}
+
+// ==============================================================================
+// GOVERNANCE, DIGITAL CITIZENSHIP REPORTS, & AUDIT LOGS
+// ==============================================================================
+
+model ContentReport {
+  id             String           @id @default(uuid())
+  workspaceId    String?
+  reporterId     String?
+  targetType     ReportTargetType
+  targetId       String
+  reason         String           @db.VarChar(120)
+  details        String?          @db.Text
+  status         ReportStatus     @default(OPEN)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  workspace  Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  reporter   Profile?   @relation("UserContentReports", fields: [reporterId], references: [id], onDelete: SetNull)
+  reviewedBy Profile?   @relation("ReviewedContentReports", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+  @@index([reporterId])
+  @@index([targetType, targetId])
+  @@index([reviewedById])
+  @@map("content_reports")
+}
+
+model ActivityLog {
+  id          String         @id @default(uuid())
+  workspaceId String?
+  scope       ActivityScope  @default(WORKSPACE)
+  actorId     String?
+  action      ActivityAction
+  entityType  String
+  entityId    String?
+  metadata    String?
+  createdAt   DateTime       @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor     Profile?   @relation("ActorLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, scope, createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@index([entityType])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// ==============================================================================
+// PERSONAL STUDY TOOLS (WORK WITH 0 WORKSPACES)
+// ==============================================================================
+
+model FocusSession {
+  id                String             @id @default(uuid())
+  userId            String
+  workspaceId       String?
+  clientSessionId   String
+  courseId          String?
+  taskId            String?
+  mode              FocusMode          @default(FOCUS)
+  plannedSec        Int
+  initialPlannedSec Int?
+  startedAt         DateTime
+  lastResumedAt     DateTime?
+  accumulatedSec    Int                @default(0)
+  lastSeenAt        DateTime?
+  isCorrected       Boolean            @default(false)
+  endedAt           DateTime?
+  status            FocusSessionStatus @default(RUNNING)
+  note              String? // Strictly private; never exposed to workspace admins
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  user      Profile    @relation("UserFocusSessions", fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  course    Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  task      Task?      @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, clientSessionId])
+  @@index([userId, startedAt])
+  @@index([userId, status])
+  @@index([workspaceId])
+  @@index([status, startedAt])
+  @@index([startedAt])
+  @@index([courseId])
+  @@index([taskId])
+  @@map("focus_sessions")
+}
+
+model StudyPreference {
+  id                  String         @id @default(uuid())
+  userId              String         @unique
+  focusDuration       Int            @default(1500)
+  shortBreakDuration  Int            @default(300)
+  longBreakDuration   Int            @default(900)
+  longBreakInterval   Int            @default(4)
+  weeklyTargetMin     Int            @default(600)
+  minActiveDayMin     Int            @default(25)
+  showTargetRemaining Boolean        @default(true)
+  activeDaysTarget    Int            @default(5)
+  aiConsent           Boolean        @default(false)
+  floatMode           FloatMode      @default(IN_APP)
+  alertIntensity      AlertIntensity @default(NORMAL)
+  soundVolume         Int            @default(80)
+  lastCourseId        String?
+  lastTaskId          String?
+  lastMode            FocusMode?
+  autoStartBreak      Boolean        @default(true)
+  autoStartNextFocus  Boolean        @default(false)
+  aiMode              AiPersonaMode  @default(COACH)
+  aiMemoryEnabled     Boolean        @default(false)
+  aiMemory            Json?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  user Profile @relation("UserStudyPreference", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("study_preferences")
+}
+
+model AiUsage {
+  id        String   @id @default(uuid())
+  userId    String
+  date      String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user Profile @relation("UserAiUsage", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@map("ai_usages")
+}
+
+model AiChatMessage {
+  id        String        @id @default(uuid())
+  userId    String
+  role      String
+  content   String        @db.Text
+  mode      AiPersonaMode @default(COACH)
+  createdAt DateTime      @default(now())
+
+  user Profile @relation("UserAiChatMessages", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, mode, createdAt])
+  @@map("ai_chat_messages")
+}
+
+model GlossaryTerm {
+  id              String    @id @default(uuid())
+  userId          String
+  workspaceId     String?
+  term            String
+  termKey         String
+  shortDefinition String?
+  body            String    @db.Text
+  courseId        String?
+  tags            String[]
+  source          String?
+  verified        Boolean   @default(false)
+  box             Int       @default(1)
+  nextReviewAt    DateTime?
+  archivedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user          Profile            @relation("UserGlossaryTerms", fields: [userId], references: [id], onDelete: Cascade)
+  workspace     Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  course        Course?            @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  documentLinks DocumentTermLink[]
+
+  @@unique([userId, termKey])
+  @@index([userId, archivedAt])
+  @@index([userId, workspaceId])
+  @@index([userId, courseId])
+  @@index([courseId])
+  @@index([workspaceId])
+  @@map("glossary_terms")
+}
+
+model BreathingSession {
+  id          String   @id @default(uuid())
+  userId      String
+  patternKey  String
+  inhaleSec   Int
+  holdInSec   Int
+  exhaleSec   Int
+  holdOutSec  Int
+  cycles      Int
+  durationSec Int
+  moodBefore  String?
+  moodAfter   String?
+  source      String   @default("STANDALONE")
+  completedAt DateTime @default(now())
+
+  user Profile @relation("UserBreathingSessions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completedAt])
+  @@map("breathing_sessions")
+}
+
+model RoutineTemplate {
+  id            String           @id @default(uuid())
+  authorId      String?
+  workspaceId   String?
+  forkedFromId  String?
+  slug          String?          @unique
+  title         String
+  subtitle      String?
+  description   String           @db.Text
+  category      String           @default("SELF_DEVELOPMENT")
+  difficulty    String           @default("INTERMEDIATE")
+  durationDays  Int              @default(30)
+  version       Int              @default(1)
+  scope         TemplateScope    @default(PRIVATE)
+  publishStatus ModerationStatus @default(NONE)
+  tags          String[]         @default([])
+  deletedAt     DateTime?
+  deletedById   String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  author          Profile?              @relation("UserAuthoredTemplates", fields: [authorId], references: [id], onDelete: SetNull)
+  workspace       Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  forkedFrom      RoutineTemplate?      @relation("RoutineTemplateForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
+  forks           RoutineTemplate[]     @relation("RoutineTemplateForks")
+  items           RoutineTemplateItem[]
+  adoptedRoutines UserRoutine[]
+
+  @@index([authorId])
+  @@index([workspaceId])
+  @@index([forkedFromId])
+  @@index([scope, publishStatus, category, deletedAt])
+  @@map("routine_templates")
+}
+
+model RoutineTemplateItem {
+  id           String  @id @default(uuid())
+  templateId   String
+  timeBlock    String
+  startMinute  Int
+  durationMin  Int     @default(30)
+  title        String
+  description  String?
+  area         String
+  linkedModule String  @default("NONE")
+  isEssential  Boolean @default(true)
+  order        Int     @default(0)
+
+  template RoutineTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, order])
+  @@map("routine_template_items")
+}
+
+model UserRoutine {
+  id                String   @id @default(uuid())
+  userId            String
+  sourceTemplateId  String?
+  title             String
+  description       String?
+  isActive          Boolean  @default(true)
+  recoveryMode      Boolean  @default(false)
+  targetDaysPerWeek Int      @default(6)
+  adoptedVersion    Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user           Profile           @relation("UserRoutines", fields: [userId], references: [id], onDelete: Cascade)
+  sourceTemplate RoutineTemplate?  @relation(fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  items          UserRoutineItem[]
+
+  @@index([userId, isActive])
+  @@index([sourceTemplateId])
+  @@map("user_routines")
+}
+
+model UserRoutineItem {
+  id            String  @id @default(uuid())
+  routineId     String
+  sourceItemKey String?
+  timeBlock     String
+  startMinute   Int
+  durationMin   Int     @default(30)
+  title         String
+  description   String?
+  area          String
+  linkedModule  String  @default("NONE")
+  isEssential   Boolean @default(true)
+  isEnabled     Boolean @default(true)
+  order         Int     @default(0)
+
+  routine   UserRoutine       @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  dailyLogs RoutineDailyLog[]
+
+  @@index([routineId, order])
+  @@map("user_routine_items")
+}
+
+model RoutineDailyLog {
+  id             String   @id @default(uuid())
+  userId         String
+  routineItemId  String
+  dayKey         String
+  completedAt    DateTime @default(now())
+  verifiedSource String?
+  note           String?
+
+  user        Profile         @relation("UserRoutineDailyLogs", fields: [userId], references: [id], onDelete: Cascade)
+  routineItem UserRoutineItem @relation(fields: [routineItemId], references: [id], onDelete: Cascade)
+
+  @@unique([routineItemId, dayKey])
+  @@index([userId, dayKey])
+  @@map("routine_daily_logs")
+}
+
+// ==============================================================================
+// KNOWLEDGE SPACE
+// ==============================================================================
+
+model DocumentFolder {
+  id        String   @id @default(uuid())
+  ownerId   String
+  name      String
+  color     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner     Profile         @relation("UserDocumentFolders", fields: [ownerId], references: [id], onDelete: Cascade)
+  documents StudyDocument[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+  @@map("document_folders")
+}
+
+model DocumentTag {
+  id        String   @id @default(uuid())
+  ownerId   String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner         Profile               @relation("UserDocumentTags", fields: [ownerId], references: [id], onDelete: Cascade)
+  documentLinks DocumentTagRelation[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+  @@map("document_tags")
+}
+
+model StudyDocument {
+  id             String           @id @default(uuid())
+  ownerId        String
+  workspaceId    String?
+  courseId       String?
+  folderId       String?
+  forkedFromId   String?
+  title          String
+  type           DocumentType     @default(NOTE)
+  content        Json
+  plainText      String           @default("") @db.Text
+  excerpt        String?
+  visibility     ContentScope     @default(PRIVATE)
+  publishStatus  ModerationStatus @default(NONE)
+  shareSlug      String?          @unique
+  allowFork      Boolean          @default(true)
+  viewCount      Int              @default(0)
+  copyCount      Int              @default(0)
+  publishedAt    DateTime?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  isFavorite     Boolean          @default(false)
+  wordCount      Int              @default(0)
+  version        Int              @default(1)
+  lastAccessedAt DateTime         @default(now())
+  archivedAt     DateTime?
+  deletedAt      DateTime?
+  deletedById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  owner         Profile               @relation("UserStudyDocuments", fields: [ownerId], references: [id], onDelete: Cascade)
+  workspace     Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  reviewedBy    Profile?              @relation("ReviewedStudyDocuments", fields: [reviewedById], references: [id], onDelete: SetNull)
+  course        Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  folder        DocumentFolder?       @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  forkedFrom    StudyDocument?        @relation("StudyDocumentForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
+  forks         StudyDocument[]       @relation("StudyDocumentForks")
+  tagLinks      DocumentTagRelation[]
+  termLinks     DocumentTermLink[]
+  outgoingLinks DocumentLink[]        @relation("SourceDocumentLinks")
+  incomingLinks DocumentLink[]        @relation("TargetDocumentLinks")
+
+  @@index([ownerId, archivedAt, deletedAt, updatedAt])
+  @@index([ownerId, type])
+  @@index([ownerId, folderId])
+  @@index([ownerId, isFavorite])
+  @@index([workspaceId, visibility, deletedAt])
+  @@index([visibility, publishStatus, archivedAt, deletedAt])
+  @@index([courseId])
+  @@index([folderId])
+  @@index([forkedFromId])
+  @@index([reviewedById])
+  @@map("study_documents")
+}
+
+model DocumentTagRelation {
+  documentId String
+  tagId      String
+
+  document StudyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag      DocumentTag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, tagId])
+  @@index([tagId])
+  @@map("document_tag_relations")
+}
+
+model DocumentTermLink {
+  id         String   @id @default(uuid())
+  documentId String
+  termId     String
+  createdAt  DateTime @default(now())
+
+  document StudyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  term     GlossaryTerm  @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, termId])
+  @@index([termId])
+  @@map("document_term_links")
+}
+
+model DocumentLink {
+  id          String   @id @default(uuid())
+  sourceDocId String
+  targetDocId String
+  createdAt   DateTime @default(now())
+
+  sourceDoc StudyDocument @relation("SourceDocumentLinks", fields: [sourceDocId], references: [id], onDelete: Cascade)
+  targetDoc StudyDocument @relation("TargetDocumentLinks", fields: [targetDocId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceDocId, targetDocId])
+  @@index([targetDocId])
+  @@map("document_links")
+}

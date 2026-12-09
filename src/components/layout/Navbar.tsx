@@ -1,0 +1,195 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { logoutAction } from "@/actions/auth";
+import { CurrentUserSession } from "@/lib/auth/session";
+import { getWorkspaceRoleMeta } from "@/lib/workspace-labels";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { LogOut, Menu, Settings, ShieldAlert } from "lucide-react";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { SidebarNav } from "./Sidebar";
+import { ThemeToggle } from "./ThemeToggle";
+import { ActiveWorkspaceHeaderMeta } from "./WorkspaceSwitcher";
+
+interface NavbarProps {
+  session: CurrentUserSession;
+  activeWorkspace?: ActiveWorkspaceHeaderMeta | null;
+}
+
+export function Navbar({ session, activeWorkspace }: NavbarProps) {
+  const badge = activeWorkspace
+    ? getWorkspaceRoleMeta(activeWorkspace.role)
+    : session.profile?.platformRole === "SUPERADMIN"
+      ? {
+          label: "SUPERADMIN",
+          badgeClass:
+            "bg-purple-100 text-purple-900 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200 dark:border-purple-900",
+        }
+      : {
+          label: "PRIBADI",
+          badgeClass:
+            "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700",
+        };
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 items-center justify-between px-4 sm:px-6 max-w-7xl mx-auto">
+        <div className="flex items-center gap-3">
+          <Sheet>
+            <SheetTrigger
+              render={
+                <Button variant="ghost" size="icon" className="md:hidden h-9 w-9">
+                  <Menu className="h-5 w-5" />
+                  <span className="sr-only">Toggle navigasi</span>
+                </Button>
+              }
+            />
+            <SheetContent
+              side="left"
+              className="p-0 w-72 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] overflow-y-auto"
+            >
+              <div className="p-4 border-b">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Image
+                    src="/icon-192.png"
+                    alt="Logo Orbit"
+                    width={36}
+                    height={36}
+                    unoptimized
+                    className="h-9 w-9 rounded-full object-contain shrink-0"
+                  />
+                  <div>
+                    <div className="text-sm font-semibold">Orbit</div>
+                    <div className="text-xs text-muted-foreground">Produktivitas & Kolaborasi</div>
+                  </div>
+                </div>
+              </div>
+              <div className="p-4">
+                <SidebarNav session={session} activeWorkspace={activeWorkspace} isMobile />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <Link
+            href={activeWorkspace ? `/w/${activeWorkspace.slug}` : session.user ? "/app" : "/"}
+            className="group flex items-center gap-2.5"
+          >
+            <Image
+              src="/icon-192.png"
+              alt="Logo Orbit"
+              width={40}
+              height={40}
+              unoptimized
+              className="h-10 w-10 rounded-full object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
+            />
+            <div className="hidden sm:block">
+              <span className="font-semibold text-sm tracking-tight">Orbit</span>
+              <span className="text-xs text-muted-foreground ml-2 hidden md:inline border-l pl-2">
+                {activeWorkspace ? activeWorkspace.name : "Area Belajar Pribadi"}
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
+
+          {session.user && session.profile ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="ghost" className="h-9 px-2 gap-2 hover:bg-muted/60">
+                    <Avatar className="h-7 w-7 text-xs border">
+                      <AvatarImage src={session.profile.avatarUrl || undefined} />
+                      <AvatarFallback className="text-[11px] font-medium bg-zinc-200 dark:bg-zinc-800">
+                        {session.profile.name?.slice(0, 2).toUpperCase() || "OB"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="hidden lg:flex flex-col items-start text-left">
+                      <span className="text-xs font-medium leading-none">
+                        {session.profile.name || session.profile.email.split("@")[0]}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5">
+                        {session.profile.email}
+                      </span>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] uppercase font-semibold h-4 px-1.5 ${badge.badgeClass}`}
+                    >
+                      {badge.label}
+                    </Badge>
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-56 text-xs">
+                <div className="p-2 border-b">
+                  <p className="font-semibold truncate text-xs">
+                    {session.profile.name || "Pengguna Orbit"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {session.profile.email}
+                  </p>
+                </div>
+                <DropdownMenuItem
+                  render={
+                    <Link href="/app/settings" className="cursor-pointer flex items-center gap-2">
+                      <Settings className="h-3.5 w-3.5" />
+                      Profil, Privasi & Akun
+                    </Link>
+                  }
+                />
+                {session.profile.platformRole === "SUPERADMIN" && (
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        href="/admin/system-logs"
+                        className="cursor-pointer flex items-center gap-2"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Log Sistem Platform
+                      </Link>
+                    }
+                  />
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  render={
+                    <form action={logoutAction} className="w-full">
+                      <button
+                        type="submit"
+                        className="w-full text-left text-red-600 dark:text-red-400 cursor-pointer flex items-center gap-2"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Keluar (Log Out)
+                      </button>
+                    </form>
+                  }
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/login"
+                className={buttonVariants({ size: "sm", className: "h-8 text-xs font-medium" })}
+              >
+                Masuk (Login)
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
