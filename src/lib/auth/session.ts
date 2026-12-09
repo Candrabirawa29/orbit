@@ -172,22 +172,7 @@ export const requireUser = cache(async (): Promise<CurrentUserSession> => {
   return session;
 });
 
-/**
- * Layer B: Validates access to an explicit workspace (`id` or `slug`) for the active user.
- * Never reads global workspace cookies or falls back to the first membership.
- */
-export async function requireWorkspaceContext(
-  workspaceIdOrSlug: string,
-  allowedRoles?: readonly WorkspaceRole[]
-): Promise<WorkspaceContext> {
-  const normalizedTarget = workspaceIdOrSlug?.trim();
-  if (!normalizedTarget) {
-    throw new WorkspaceAccessError(
-      "WORKSPACE_NOT_FOUND",
-      "Identitas ruang belajar wajib disertakan."
-    );
-  }
-
+const loadWorkspaceAccessData = cache(async (normalizedTarget: string) => {
   const session = await requireUser();
   if (!session.user || !session.profile) {
     throw new WorkspaceAccessError("UNAUTHENTICATED", "Anda harus login.");
@@ -211,12 +196,12 @@ export async function requireWorkspaceContext(
   });
 
   if (!workspace) {
-    return resolveWorkspaceAccess({
+    return {
       session,
       workspace: null,
       membership: null,
-      allowedRoles,
-    });
+      assignedCourseIds: [] as string[],
+    };
   }
 
   const [membership, pjAssignments] = await Promise.all([
@@ -251,12 +236,37 @@ export async function requireWorkspaceContext(
     }),
   ]);
 
-  return resolveWorkspaceAccess({
+  return {
     session,
     workspace,
     membership,
-    allowedRoles,
     assignedCourseIds: pjAssignments.map((item) => item.courseId),
+  };
+});
+
+/**
+ * Layer B: Validates access to an explicit workspace (`id` or `slug`) for the active user.
+ * Never reads global workspace cookies or falls back to the first membership.
+ */
+export async function requireWorkspaceContext(
+  workspaceIdOrSlug: string,
+  allowedRoles?: readonly WorkspaceRole[]
+): Promise<WorkspaceContext> {
+  const normalizedTarget = workspaceIdOrSlug?.trim();
+  if (!normalizedTarget) {
+    throw new WorkspaceAccessError(
+      "WORKSPACE_NOT_FOUND",
+      "Identitas ruang belajar wajib disertakan."
+    );
+  }
+
+  const data = await loadWorkspaceAccessData(normalizedTarget);
+  return resolveWorkspaceAccess({
+    session: data.session,
+    workspace: data.workspace,
+    membership: data.membership,
+    allowedRoles,
+    assignedCourseIds: data.assignedCourseIds,
   });
 }
 
