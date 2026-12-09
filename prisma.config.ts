@@ -3,7 +3,12 @@ dotenv.config({ path: ".env.local" });
 dotenv.config({ path: ".env" });
 import { defineConfig } from "prisma/config";
 
-const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+const isGenerateCommand = process.argv.includes("generate");
+const configuredUrl = process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim();
+const url =
+  configuredUrl ||
+  (isGenerateCommand ? "postgresql://postgres:postgres@localhost:5432/postgres" : undefined);
+
 if (!url) throw new Error("DIRECT_URL / DATABASE_URL belum di-set");
 
 export default defineConfig({
