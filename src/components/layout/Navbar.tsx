@@ -5,6 +5,7 @@ import Image from "next/image";
 import { logoutAction } from "@/actions/auth";
 import { CurrentUserSession } from "@/lib/auth/session";
 import { getWorkspaceRoleMeta } from "@/lib/workspace-labels";
+import { isPlatformStaffRole, PLATFORM_ROLE_META } from "@/lib/platform/permissions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,11 +30,10 @@ interface NavbarProps {
 export function Navbar({ session, activeWorkspace }: NavbarProps) {
   const badge = activeWorkspace
     ? getWorkspaceRoleMeta(activeWorkspace.role)
-    : session.profile?.platformRole === "SUPERADMIN"
+    : session.profile && isPlatformStaffRole(session.profile.platformRole)
       ? {
-          label: "SUPERADMIN",
-          badgeClass:
-            "bg-purple-100 text-purple-900 dark:bg-purple-950/60 dark:text-purple-300 border-purple-200 dark:border-purple-900",
+          label: PLATFORM_ROLE_META[session.profile.platformRole].label.toUpperCase(),
+          badgeClass: PLATFORM_ROLE_META[session.profile.platformRole].badgeClass,
         }
       : {
           label: "PRIBADI",
@@ -149,15 +149,15 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
                     </Link>
                   }
                 />
-                {session.profile.platformRole === "SUPERADMIN" && (
+                {isPlatformStaffRole(session.profile.platformRole) && (
                   <DropdownMenuItem
                     render={
                       <Link
-                        href="/admin/system-logs"
+                        href="/admin"
                         className="cursor-pointer flex items-center gap-2"
                       >
-                        <ShieldAlert className="h-3.5 w-3.5" />
-                        Log Sistem Platform
+                        <ShieldAlert className="h-3.5 w-3.5 text-purple-600" />
+                        Control Center Platform
                       </Link>
                     }
                   />

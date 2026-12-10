@@ -385,7 +385,10 @@ describe("Orbit Fase 1.6: Suite 10 Skenario Isolasi IDOR & Privasi Multi-Ruang",
     assert.equal(/ActivityScope\.SYSTEM|ActivityScope\.GLOBAL/.test(wsAuditPage), false);
 
     const sysLogsPage = readSrc("src/app/admin/system-logs/page.tsx");
-    assert.match(sysLogsPage, /requirePlatformRole\(\[PlatformRole\.SUPERADMIN\]\)/);
+    assert.match(
+      sysLogsPage,
+      /requirePlatformRole\(\[PlatformRole\.SUPERADMIN\]\)|requirePlatformPermission\("platform\.audit\.read"\)/
+    );
     assert.match(sysLogsPage, /scope:\s*ActivityScope\.SYSTEM/);
   });
 

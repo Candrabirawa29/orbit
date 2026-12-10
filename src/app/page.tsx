@@ -1,196 +1,105 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentSession } from "@/lib/auth/session";
-import { siteConfig } from "@/lib/config";
-import { Navbar } from "@/components/layout/Navbar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { isPlatformStaffRole } from "@/lib/platform/permissions";
 import {
-  ArrowRight,
-  BarChart2,
-  BookA,
-  CheckCircle2,
-  FolderKanban,
-  Layers,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  Timer,
-  Wind,
-} from "lucide-react";
+  getLivePublicPlatformStats,
+  getPublishedSiteNavigation,
+  getPublishedSitePage,
+  getPublishedSiteTheme,
+  isPlatformFeatureEnabled,
+} from "@/lib/platform/config-loader";
+import { DEFAULT_HOME_BLOCKS } from "@/lib/platform/defaults";
+import { SiteBlockRenderer } from "@/components/site/SiteBlockRenderer";
+import {
+  PublicSiteFooter,
+  PublicSiteHeader,
+} from "@/components/site/PublicSiteHeaderFooter";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, ShieldAlert, Wrench } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `${siteConfig.name} — ${siteConfig.title}`,
-  description: siteConfig.description,
-};
-
-const FEATURES = [
-  {
-    title: "Ruang Fokus Pomodoro",
-    desc: "Timer fokus & stopwatch dengan pencatatan sesi pribadi yang terpisah dari grup.",
-    icon: Timer,
-  },
-  {
-    title: "Box Breathing 4 Fase",
-    desc: "Regulasi stres visual & audio sebelum maupun di jeda sesi belajar.",
-    icon: Wind,
-  },
-  {
-    title: "Life Systems & Habit",
-    desc: "Template rutinitas harian adaptif yang memeriksa bentrok jadwal ruang belajar.",
-    icon: Layers,
-  },
-  {
-    title: "Knowledge Space & Leitner",
-    desc: "Catatan kaya Markdown/LaTeX tertaut ke kamus spaced-repetition.",
-    icon: BookA,
-  },
-  {
-    title: "Analitik & AI Study Coach",
-    desc: "Metrik belajar pribadi, heatmap aktivitas, dan mentor studi AI terkendali.",
-    icon: BarChart2,
-  },
-  {
-    title: "Ruang Kolaborasi Privat",
-    desc: "Multi-ruang dengan kontrol privasi StudyShareMode opt-in dan RBAC berjenjang.",
-    icon: FolderKanban,
-  },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const theme = await getPublishedSiteTheme();
+  return {
+    title: `${theme.appName} — ${theme.tagline}`,
+    description:
+      "Platform produktivitas belajar mandiri dan kolaborasi multi-ruang privat berbasis riset.",
+  };
+}
 
 export default async function LandingPage() {
-  const session = await getCurrentSession();
+  const [session, theme, headerNav, footerNav, homePage, liveStats, maintenanceMode] =
+    await Promise.all([
+      getCurrentSession(),
+      getPublishedSiteTheme(),
+      getPublishedSiteNavigation("HEADER"),
+      getPublishedSiteNavigation("FOOTER"),
+      getPublishedSitePage("home"),
+      getLivePublicPlatformStats(),
+      isPlatformFeatureEnabled("maintenance_mode"),
+    ]);
+
   const isLoggedIn = Boolean(session.user && session.profile);
+  const isStaff = isPlatformStaffRole(session.profile?.platformRole);
 
-  return (
-    <div className="min-h-screen flex flex-col bg-background overflow-x-clip">
-      <Navbar session={session} />
-
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14">
-        <section className="text-center max-w-3xl mx-auto space-y-5">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Badge variant="outline" className="text-[11px] gap-1 px-2.5 py-0.5">
-              <Sparkles className="h-3 w-3 text-primary" />
-              Personal-First · Multi-Workspace
-            </Badge>
-            <Badge variant="outline" className="text-[11px] gap-1 px-2.5 py-0.5">
-              <ShieldCheck className="h-3 w-3 text-emerald-600" />
-              Privasi Terbawa Sejak Awal
-            </Badge>
+  if (maintenanceMode && !isStaff) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 text-center">
+        <div className="max-w-md space-y-5 rounded-2xl border p-8 bg-card shadow-sm">
+          <div className="mx-auto h-12 w-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+            <Wrench className="h-6 w-6 text-amber-600 dark:text-amber-400" />
           </div>
-
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-            Produktivitas Belajar Mandiri &amp; Ruang Kolaborasi Privat
-          </h1>
-          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            {siteConfig.description} Mulai memakai seluruh alat belajar di{" "}
-            <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">/app</span> kapan
-            saja tanpa wajib bergabung ke kelas, lalu buat atau ikuti ruang belajar bila dibutuhkan.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {isLoggedIn ? (
-              <Link href="/app">
-                <Button size="default" className="gap-2 text-xs sm:text-sm">
-                  Buka Area Belajar Saya (/app)
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/register">
-                  <Button size="default" className="gap-2 text-xs sm:text-sm">
-                    Mulai Gratis (/app)
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button size="default" variant="outline" className="text-xs sm:text-sm">
-                    Masuk
-                  </Button>
-                </Link>
-              </>
-            )}
-            <Link href="/research">
-              <Button size="default" variant="ghost" className="text-xs sm:text-sm text-muted-foreground">
-                Landasan Riset Ilmiah
+          <div className="space-y-2">
+            <h1 className="text-xl font-bold tracking-tight">
+              {theme.appName} Sedang Dalam Pemeliharaan
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              Kami sedang melakukan pembaruan sistem terjadwal untuk menjaga keandalan dan keamanan
+              data belajar Anda. Silakan kembali beberapa saat lagi.
+            </p>
+          </div>
+          <div className="pt-2 flex justify-center">
+            <Link href="/login">
+              <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Masuk sebagai Pengelola
               </Button>
             </Link>
           </div>
-        </section>
+        </div>
+      </div>
+    );
+  }
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {FEATURES.map((feat) => {
-            const Icon = feat.icon;
-            return (
-              <Card key={feat.title} className="bg-card">
-                <CardHeader className="pb-2">
-                  <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center mb-2">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <CardTitle className="text-sm font-semibold">{feat.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-xs leading-relaxed">
-                    {feat.desc}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </section>
-
-        <section className="rounded-xl border bg-muted/20 p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold flex items-center gap-1.5">
-              <Lock className="h-4 w-4 text-primary" />
-              Privat Secara Default
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Setiap ruang baru disetel <span className="font-mono">isPublic = false</span> dan
-              statistik belajar anggota berstatus <span className="font-mono">HIDDEN</span> secara
-              default.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Berfungsi Tanpa Workspace
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Seluruh 5 modul produktivitas dan AI Study Coach berjalan penuh walau Anda memiliki 0
-              ruang kolaborasi.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold flex items-center gap-1.5">
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              Keamanan &amp; Akuntabilitas
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Isolasi multi-ruang ketat di server dan PostgreSQL RLS, validasi tautan{" "}
-              <span className="font-mono">https://</span>, dan log audit terpisah per ruang.
-            </p>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t py-5 px-4 text-center text-[11px] text-muted-foreground bg-muted/10 space-y-2">
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          <Link href="/privacy" className="hover:text-foreground underline underline-offset-4">
-            Kebijakan Privasi
-          </Link>
-          <Link href="/terms" className="hover:text-foreground underline underline-offset-4">
-            Ketentuan &amp; Etika PKWN
-          </Link>
-          <Link href="/research" className="hover:text-foreground underline underline-offset-4">
-            Landasan Riset &amp; Metodologi
+  return (
+    <div className="min-h-screen flex flex-col bg-background overflow-x-clip">
+      {maintenanceMode && isStaff && (
+        <div className="bg-amber-600 text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-2">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Maintenance Mode sedang AKTIF untuk pengunjung umum. Anda melihat situs ini karena
+            masuk sebagai pengelola platform.
+          </span>
+          <Link href="/admin/features" className="underline font-semibold">
+            Kelola di Control Center
           </Link>
         </div>
-        <p>{siteConfig.footerText}</p>
-      </footer>
+      )}
+
+      <PublicSiteHeader theme={theme} navItems={headerNav} session={session} />
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16">
+        <SiteBlockRenderer
+          blocks={homePage?.blocks ?? DEFAULT_HOME_BLOCKS}
+          theme={theme}
+          liveStats={liveStats}
+          isLoggedIn={isLoggedIn}
+        />
+      </main>
+
+      <PublicSiteFooter theme={theme} navItems={footerNav} isLoggedIn={isLoggedIn} />
     </div>
   );
 }

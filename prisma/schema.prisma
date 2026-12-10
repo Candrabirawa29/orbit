@@ -16,7 +16,9 @@ datasource db {
 
 enum PlatformRole {
   USER
+  CONTENT_EDITOR
   MODERATOR
+  PLATFORM_ADMIN
   SUPERADMIN
 }
 
@@ -267,6 +269,18 @@ model Profile {
   documentFolders        DocumentFolder[]       @relation("UserDocumentFolders")
   documentTags           DocumentTag[]          @relation("UserDocumentTags")
 
+  // Platform Control Center Governance (SetNull on delete to preserve audit/revision integrity)
+  platformAuditLogs       PlatformAuditLog[]         @relation("PlatformAuditActor")
+  updatedPlatformSettings PlatformSetting[]          @relation("PlatformSettingUpdater")
+  updatedFeatureFlags     FeatureFlag[]              @relation("FeatureFlagUpdater")
+  updatedWorkspaceFlags   WorkspaceFeatureOverride[] @relation("WorkspaceOverrideUpdater")
+  updatedSiteThemes       SiteThemeConfig[]          @relation("SiteThemeUpdater")
+  publishedSiteThemes     SiteThemeConfig[]          @relation("SiteThemePublisher")
+  updatedSiteNavs         SiteNavigationConfig[]     @relation("SiteNavUpdater")
+  publishedSiteNavs       SiteNavigationConfig[]     @relation("SiteNavPublisher")
+  authoredPageRevisions   SitePageRevision[]         @relation("SitePageRevisionAuthor")
+  authoredCmsRevisions    SiteCmsRevision[]          @relation("SiteCmsRevisionAuthor")
+
   @@index([platformRole])
   @@index([deletedAt])
   @@map("profiles")
@@ -303,6 +317,7 @@ model Workspace {
   glossaryTerms    GlossaryTerm[]
   activityLogs     ActivityLog[]
   contentReports   ContentReport[]
+  featureOverrides WorkspaceFeatureOverride[]
 
   @@index([slug])
   @@index([isPublic, archivedAt, deletedAt])
@@ -1061,4 +1076,177 @@ model DocumentLink {
   @@unique([sourceDocId, targetDocId])
   @@index([targetDocId])
   @@map("document_links")
+}
+
+// ==============================================================================
+// PLATFORM CONTROL CENTER, WEBSITE BUILDER, CMS, & FEATURE MANAGEMENT
+// ==============================================================================
+
+model PlatformAuditLog {
+  id             String   @id @default(uuid())
+  actorId        String?
+  action         String
+  targetType     String
+  targetId       String?
+  reason         String?
+  beforeSnapshot Json?
+  afterSnapshot  Json?
+  createdAt      DateTime @default(now())
+
+  actor Profile? @relation("PlatformAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("platform_audit_logs")
+}
+
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  category    String   @default("GENERAL")
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy Profile? @relation("PlatformSettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@map("platform_settings")
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(true)
+  scope       String   @default("ALL") // ALL | STAFF_ONLY | ALLOWLIST
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy Profile?                   @relation("FeatureFlagUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  overrides WorkspaceFeatureOverride[]
+
+  @@map("feature_flags")
+}
+
+model WorkspaceFeatureOverride {
+  id            String   @id @default(uuid())
+  workspaceId   String
+  featureKey    String
+  enabled       Boolean  @default(true)
+  limitOverride Json?
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  feature   FeatureFlag @relation(fields: [featureKey], references: [key], onDelete: Cascade)
+  updatedBy Profile?    @relation("WorkspaceOverrideUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, featureKey])
+  @@index([workspaceId])
+  @@index([featureKey])
+  @@map("workspace_feature_overrides")
+}
+
+model SiteThemeConfig {
+  key             String    @id @default("default")
+  draftTokens     Json
+  publishedTokens Json
+  version         Int       @default(1)
+  updatedById     String?
+  publishedById   String?
+  publishedAt     DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  updatedBy   Profile? @relation("SiteThemeUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy Profile? @relation("SiteThemePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@map("site_theme_configs")
+}
+
+model SiteNavigationConfig {
+  slot           String    @id // HEADER | FOOTER
+  draftItems     Json
+  publishedItems Json
+  version        Int       @default(1)
+  updatedById    String?
+  publishedById  String?
+  publishedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  updatedBy   Profile? @relation("SiteNavUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy Profile? @relation("SiteNavPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@map("site_navigation_configs")
+}
+
+model SitePage {
+  id                  String   @id @default(uuid())
+  slug                String   @unique // "home", "about", etc.
+  title               String
+  isSystemPage        Boolean  @default(false)
+  publishedRevisionId String?
+  draftRevisionId     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  revisions SitePageRevision[]
+
+  @@index([slug])
+  @@map("site_pages")
+}
+
+model SitePageRevision {
+  id          String   @id @default(uuid())
+  pageId      String
+  version     Int
+  status      String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  blocks      Json
+  seoMeta     Json?
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  page      SitePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdBy Profile? @relation("SitePageRevisionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([pageId, version])
+  @@index([pageId, createdAt])
+  @@map("site_page_revisions")
+}
+
+model SiteCmsDocument {
+  id                  String   @id @default(uuid())
+  slug                String   @unique // "privacy", "terms", "research", "faq", "changelog", etc.
+  title               String
+  category            String   @default("INFO") // LEGAL | RESEARCH | GUIDE | CHANGELOG | INFO
+  seoDescription      String?
+  publishedRevisionId String?
+  draftRevisionId     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  revisions SiteCmsRevision[]
+
+  @@index([category])
+  @@map("site_cms_documents")
+}
+
+model SiteCmsRevision {
+  id          String   @id @default(uuid())
+  documentId  String
+  version     Int
+  status      String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  content     Json
+  plainText   String   @default("") @db.Text
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  document  SiteCmsDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy Profile?        @relation("SiteCmsRevisionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([documentId, version])
+  @@index([documentId, createdAt])
+  @@map("site_cms_revisions")
 }

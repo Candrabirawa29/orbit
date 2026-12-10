@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CurrentUserSession } from "@/lib/auth/session";
 import { getWorkspaceTypeLabels } from "@/lib/workspace-labels";
-import { PlatformRole, WorkspaceRole } from "@prisma/client";
+import { isPlatformStaffRole } from "@/lib/platform/permissions";
+import { WorkspaceRole } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import {
   Activity,
@@ -172,12 +173,12 @@ export function SidebarNav({
         {personalLinks.map(renderLink)}
       </div>
 
-      {session.profile?.platformRole === PlatformRole.SUPERADMIN && (
+      {isPlatformStaffRole(session.profile?.platformRole) && (
         <div className="space-y-1 pt-2 border-t">
           <div className="px-3 py-1 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider">
-            Platform Admin
+            Platform Control
           </div>
-          {renderLink({ href: "/admin/system-logs", label: "System Logs", icon: ShieldAlert })}
+          {renderLink({ href: "/admin", label: "Control Center", icon: ShieldAlert })}
         </div>
       )}
     </nav>

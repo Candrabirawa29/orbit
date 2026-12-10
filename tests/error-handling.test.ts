@@ -101,7 +101,10 @@ describe("Error Handling, Sanitasi & Audit Error Logging", () => {
       "utf8"
     );
     assert.ok(systemLogsPage.includes("ActivityScope.SYSTEM"));
-    assert.ok(systemLogsPage.includes("PlatformRole.SUPERADMIN"));
+    assert.ok(
+      systemLogsPage.includes("PlatformRole.SUPERADMIN") ||
+        systemLogsPage.includes('requirePlatformPermission("platform.audit.read")')
+    );
 
     const auditClient = fs.readFileSync(
       path.join(ROOT, "src/components/audit/AuditLogClient.tsx"),
