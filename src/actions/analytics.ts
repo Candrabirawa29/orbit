@@ -1,6 +1,11 @@
 "use server";
 
-import { requireUser } from "@/lib/auth/session";
+import { revalidatePath } from "next/cache";
+import { Prisma, TaskStatus } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { assertCanMutate, requireUser } from "@/lib/auth/session";
+import { computeKnowledgeMasterySummary } from "@/lib/glossary/fsrs";
 import {
   wibDayKey,
   offsetDateKey,
@@ -29,7 +34,11 @@ import { getOrCreateStudyPreference } from "@/actions/focus";
 import { getAiQuotaStatus, getAiChatHistory } from "@/lib/analytics/ai-coach";
 import { hasUnlimitedAiQuota } from "@/lib/analytics/ai-persona";
 import { getRoutineAiSummary } from "@/lib/routines/routine-queries";
-import { StudyAnalyticsDashboardData, TrendChartPoint } from "@/types/analytics";
+import {
+  StudyAnalyticsDashboardData,
+  TrendChartPoint,
+  WeeklyLearningReviewDto,
+} from "@/types/analytics";
 
 export async function getStudyAnalyticsDashboard(
   filter: "7d" | "30d" | "year" = "7d"
@@ -85,6 +94,10 @@ export async function getStudyAnalyticsDashboard(
     coachChatHistory,
     breathingSummary,
     routineSummary,
+    glossaryCardsRaw,
+    personalTasksStatusRaw,
+    workspaceTaskProgressRaw,
+    existingWeeklyReview,
   ] = await Promise.all([
     getDailyStudyAggregation(userId, currentStartKey, currentEndKey),
     getDailyStudyAggregation(userId, prevStartKey, prevEndKey),
@@ -100,7 +113,50 @@ export async function getStudyAnalyticsDashboard(
     getAiChatHistory(userId, "COACH"),
     getBreathingAnalyticsSummary(userId, currentStartKey, currentEndKey),
     getRoutineAiSummary(userId),
+    prisma.glossaryTerm.findMany({
+      where: { userId, archivedAt: null },
+      select: {
+        box: true,
+        nextReviewAt: true,
+        fsrsStability: true,
+        fsrsDifficulty: true,
+        fsrsElapsedDays: true,
+        fsrsScheduledDays: true,
+        fsrsReps: true,
+        fsrsLapses: true,
+        fsrsState: true,
+        fsrsLastReviewAt: true,
+      },
+    }),
+    prisma.task.findMany({
+      where: { workspaceId: null, createdById: userId, deletedAt: null },
+      select: { status: true },
+    }),
+    prisma.taskProgress.findMany({
+      where: { profileId: userId, task: { deletedAt: null } },
+      select: { status: true },
+    }),
+    prisma.weeklyLearningReview.findUnique({
+      where: {
+        userId_weekStartKey: {
+          userId,
+          weekStartKey: thisWeekMondayKey,
+        },
+      },
+    }),
   ]);
+
+  const activeRecallMastery = computeKnowledgeMasterySummary(glossaryCardsRaw, new Date());
+  const allTrackedStatuses = [
+    ...personalTasksStatusRaw.map((t) => t.status),
+    ...workspaceTaskProgressRaw.map((t) => t.status),
+  ];
+  const totalTrackedTasksCount = allTrackedStatuses.length;
+  const completedTasksCount = allTrackedStatuses.filter((s) => s === TaskStatus.DONE).length;
+  const taskCompletionRatePercent =
+    totalTrackedTasksCount > 0
+      ? Math.round((completedTasksCount / totalTrackedTasksCount) * 100)
+      : null;
 
   // 3. Query data Heatmap (53 minggu ke belakang dari hari ini untuk streak & GitHub heatmap)
   const heatmapStartKey = offsetDateKey(todayKey, -370);
@@ -314,5 +370,96 @@ export async function getStudyAnalyticsDashboard(
     },
     breathingSummary,
     routineSummary,
+    outcomeMetrics: {
+      activeRecallMastery,
+      completedTasksCount,
+      totalTrackedTasksCount,
+      taskCompletionRatePercent,
+    },
+    currentWeekStartKey: thisWeekMondayKey,
+    currentWeeklyReview: existingWeeklyReview
+      ? {
+          id: existingWeeklyReview.id,
+          weekStartKey: existingWeeklyReview.weekStartKey,
+          winsText: existingWeeklyReview.winsText,
+          blockersText: existingWeeklyReview.blockersText,
+          nextWeekFocus: existingWeeklyReview.nextWeekFocus,
+          confidenceScore: existingWeeklyReview.confidenceScore,
+          updatedAt: existingWeeklyReview.updatedAt.toISOString(),
+        }
+      : null,
+  };
+}
+
+const weeklyReviewSchema = z.object({
+  weekStartKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format minggu tidak valid"),
+  winsText: z.string().trim().min(5, "Tuliskan minimal 5 karakter capaian minggu ini").max(2000),
+  blockersText: z.string().trim().max(2000).optional().nullable(),
+  nextWeekFocus: z.string().trim().max(1000).optional().nullable(),
+  confidenceScore: z.number().int().min(1).max(5).optional().nullable(),
+  snapshot: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
+ * Menyimpan Weekly Learning Review & Refleksi terpadu (AN-08 / TP-12 / FP-11) milik user.
+ */
+export async function saveWeeklyLearningReviewAction(rawInput: {
+  weekStartKey: string;
+  winsText: string;
+  blockersText?: string | null;
+  nextWeekFocus?: string | null;
+  confidenceScore?: number | null;
+  snapshot?: Record<string, unknown>;
+}): Promise<{ success: boolean; review?: WeeklyLearningReviewDto; error?: string }> {
+  const session = await requireUser();
+  assertCanMutate(session);
+  const userId = session.user!.id;
+
+  const parsed = weeklyReviewSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Input refleksi mingguan tidak valid.",
+    };
+  }
+
+  const data = parsed.data;
+  const saved = await prisma.weeklyLearningReview.upsert({
+    where: {
+      userId_weekStartKey: {
+        userId,
+        weekStartKey: data.weekStartKey,
+      },
+    },
+    create: {
+      userId,
+      weekStartKey: data.weekStartKey,
+      winsText: data.winsText,
+      blockersText: data.blockersText || null,
+      nextWeekFocus: data.nextWeekFocus || null,
+      confidenceScore: data.confidenceScore ?? null,
+      snapshotJson: data.snapshot ? (data.snapshot as Prisma.InputJsonValue) : Prisma.JsonNull,
+    },
+    update: {
+      winsText: data.winsText,
+      blockersText: data.blockersText || null,
+      nextWeekFocus: data.nextWeekFocus || null,
+      confidenceScore: data.confidenceScore ?? null,
+      snapshotJson: data.snapshot ? (data.snapshot as Prisma.InputJsonValue) : Prisma.JsonNull,
+    },
+  });
+
+  revalidatePath("/app/analytics");
+  return {
+    success: true,
+    review: {
+      id: saved.id,
+      weekStartKey: saved.weekStartKey,
+      winsText: saved.winsText,
+      blockersText: saved.blockersText,
+      nextWeekFocus: saved.nextWeekFocus,
+      confidenceScore: saved.confidenceScore,
+      updatedAt: saved.updatedAt.toISOString(),
+    },
   };
 }

@@ -390,7 +390,7 @@ export function StudyKpiCards({
           <div className="flex items-center gap-1.5 text-[10px]">
             <Flame className="h-3.5 w-3.5 text-amber-500" />
             <span>
-              Streak aktif: <strong className="text-foreground">{currentStreakDays} hari</strong>
+              Konsistensi aktif: <strong className="text-foreground">{currentStreakDays} hari</strong> (mode toleran)
             </span>
           </div>
         </div>

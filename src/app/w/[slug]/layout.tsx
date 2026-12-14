@@ -7,6 +7,12 @@ import {
   requireWorkspaceContext,
 } from "@/lib/auth/session";
 import { siteConfig } from "@/lib/config";
+import { MaintenanceNotice } from "@/components/site/MaintenanceNotice";
+import {
+  getPublishedSiteTheme,
+  isPlatformFeatureEnabled,
+} from "@/lib/platform/config-loader";
+import { isPlatformStaffRole } from "@/lib/platform/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,7 +29,15 @@ export default async function WorkspaceLayout({
   params,
 }: WorkspaceLayoutProps) {
   const { slug } = await params;
-  const session = await getCurrentSession();
+  const [session, maintenanceMode, theme] = await Promise.all([
+    getCurrentSession(),
+    isPlatformFeatureEnabled("maintenance_mode"),
+    getPublishedSiteTheme(),
+  ]);
+
+  if (maintenanceMode && !isPlatformStaffRole(session.profile?.platformRole)) {
+    return <MaintenanceNotice appName={theme.appName} />;
+  }
 
   const isMember = Boolean(
     session.user && session.workspaces.some((ws) => ws.slug === slug)
@@ -47,7 +61,11 @@ export default async function WorkspaceLayout({
     );
   }
 
-  // Tamu atau non-anggota hanya boleh mengakses etalase publik jika `isPublic === true`.
+  // Tamu atau non-anggota hanya boleh mengakses etalase publik jika feature flag & `isPublic === true`.
+  const publicShowcaseEnabled = await isPlatformFeatureEnabled("public_workspace_showcase");
+  if (!publicShowcaseEnabled) {
+    notFound();
+  }
   const publicPreview = await getPublicWorkspacePreview(slug);
   if (!publicPreview) {
     notFound();

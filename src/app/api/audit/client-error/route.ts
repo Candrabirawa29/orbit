@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ActivityAction, ActivityScope } from "@prisma/client";
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
 import { logSystemError } from "@/lib/activity";
+import { sanitizeClientStack, sanitizeClientUrl } from "@/lib/error-handling";
+import { LIMITS } from "@/lib/limits";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -19,6 +23,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 401 });
     }
 
+    const oneMinuteAgo = new Date(Date.now() - 60_000);
+    const recentCount = await prisma.activityLog.count({
+      where: {
+        actorId: session.user.id,
+        scope: ActivityScope.SYSTEM,
+        action: ActivityAction.SYSTEM_ERROR,
+        createdAt: { gte: oneMinuteAgo },
+      },
+    });
+    if (recentCount >= LIMITS.CLIENT_ERROR_RATE_PER_MINUTE) {
+      return NextResponse.json({ ok: false, rateLimited: true }, { status: 429 });
+    }
+
     const body = await req.json();
     const parsed = ClientErrorSchema.safeParse(body);
     if (!parsed.success) {
@@ -31,8 +48,8 @@ export async function POST(req: NextRequest) {
       source: source.startsWith("Client") || source.includes(":") ? source : `Client:${source}`,
       message,
       metadata: {
-        url: url ?? null,
-        clientStack: stack ?? null,
+        url: sanitizeClientUrl(url),
+        clientStack: sanitizeClientStack(stack),
         userAgent: req.headers.get("user-agent")?.slice(0, 180) ?? null,
       },
     });

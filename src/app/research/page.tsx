@@ -21,19 +21,19 @@ const RESEARCH_SLOTS = [
     icon: Clock,
   },
   {
-    module: "Box Breathing 4 Fase",
+    module: "Regulasi Napas (Cyclic Sighing, Slow 6 BPM & Box Breathing)",
     pillar: "Regulasi Stres & Kesiapan Emosional Pra-Belajar",
     hypothesis:
-      "Latihan pernapasan berirama lambat (tarik-tahan-hembus-tahan) menurunkan gejala kecemasan akademik sebelum menghadapi tugas berat atau sesi fokus mendalam.",
+      "Latihan pernapasan berirama lambat dan embusan panjang (termasuk Cyclic Sighing dan Slow 6 BPM tanpa tahan napas) membantu menurunkan ketegangan sebelum atau di sela sesi belajar.",
     metricsInApp: "Jumlah siklus selesai, durasi, serta refleksi suasana hati sebelum/sesudah.",
     icon: Wind,
   },
   {
-    module: "Kamus Belajar & Algoritma Leitner",
-    pillar: "Retensi Jangka Panjang & Retrieval Practice",
+    module: "Kamus Belajar & Pengulangan Berjarak (Leitner -> FSRS)",
+    pillar: "Retensi Jangka Panjang & Active Recall",
     hypothesis:
-      "Pengulangan berjarak adaptif (spaced repetition berbasis kotak penguasaan) memaksimalkan konsolidasi memori aktif dibanding membaca ulang secara pasif.",
-    metricsInApp: "Kotak penguasaan (Box 1–5), jadwal tinjauan berikutnya, dan tautan ke catatan.",
+      "Pengulangan berjarak adaptif (spaced repetition & active recall) memaksimalkan konsolidasi memori aktif dibanding membaca ulang secara pasif.",
+    metricsInApp: "Kotak penguasaan Leitner saat ini (menuju penjadwalan FSRS pada Fase 1), jadwal tinjauan berikutnya, dan tautan ke catatan.",
     icon: Brain,
   },
   {
@@ -81,18 +81,18 @@ export default function ResearchMethodologyPage() {
             </Badge>
             <Badge
               variant="outline"
-              className="text-[11px] border-amber-500/40 text-amber-700 dark:text-amber-300"
+              className="text-[11px] border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
             >
-              Slot Kurasi Jurnal — Sprint Riset 13–17 Des 2026
+              Audit Literatur &amp; Peta Kesenjangan Aktif
             </Badge>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Landasan Riset &amp; Korelasi Fitur Orbit
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Halaman ini mendokumentasikan arsitektur rasional desain dari lima modul inti Orbit.
-            Setiap bagian menyiapkan slot khusus untuk ditautkan ke referensi jurnal ilmiah
-            peer-reviewed beserta batasan empirisnya setelah sprint kurasi literatur selesai.
+            Halaman ini mendokumentasikan rasional desain dari lima modul inti Orbit beserta
+            kesenjangan implementasi yang sedang diselaraskan secara bertahap berdasarkan kajian
+            literatur learning science, psikologi kognitif, dan privasi digital.
           </p>
         </div>
 
@@ -131,8 +131,9 @@ export default function ResearchMethodologyPage() {
                   <div className="p-2.5 rounded border border-dashed bg-muted/20 text-[11px] text-muted-foreground flex items-center gap-2">
                     <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
                     <span>
-                      <strong>Bibliografi &amp; Batasan Studi:</strong> Menunggu penyelarasan
-                      rujukan jurnal terverifikasi pada fase riset (13–17 Desember 2026).
+                      <strong>Status Validasi:</strong> Rasional modul telah dipetakan terhadap
+                      literatur ilmiah; validasi hasil belajar longitudinal disiapkan pada fase
+                      evaluasi lapangan.
                     </span>
                   </div>
                 </CardContent>

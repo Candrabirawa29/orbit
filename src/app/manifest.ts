@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Orbit",
     description:
       "Platform produktivitas belajar berbasis riset dan kolaborasi multi-ruang privat.",
-    start_url: "/home",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",

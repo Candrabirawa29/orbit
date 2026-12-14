@@ -7,7 +7,10 @@ import {
   getPublishedSiteNavigation,
   getPublishedSitePage,
   getPublishedSiteTheme,
+  isPlatformFeatureEnabled,
 } from "@/lib/platform/config-loader";
+import { isPlatformStaffRole } from "@/lib/platform/permissions";
+import { MaintenanceNotice } from "@/components/site/MaintenanceNotice";
 import { SiteBlockRenderer } from "@/components/site/SiteBlockRenderer";
 import {
   PublicSiteFooter,
@@ -53,15 +56,21 @@ export default async function DynamicPlatformPublicPage({
 }) {
   const { slug } = await params;
 
-  const [session, theme, headerNav, footerNav, page, cmsDoc, liveStats] = await Promise.all([
-    getCurrentSession(),
-    getPublishedSiteTheme(),
-    getPublishedSiteNavigation("HEADER"),
-    getPublishedSiteNavigation("FOOTER"),
-    getPublishedSitePage(slug),
-    getPublishedCmsDocument(slug),
-    getLivePublicPlatformStats(),
-  ]);
+  const [session, theme, headerNav, footerNav, page, cmsDoc, liveStats, maintenanceMode] =
+    await Promise.all([
+      getCurrentSession(),
+      getPublishedSiteTheme(),
+      getPublishedSiteNavigation("HEADER"),
+      getPublishedSiteNavigation("FOOTER"),
+      getPublishedSitePage(slug),
+      getPublishedCmsDocument(slug),
+      getLivePublicPlatformStats(),
+      isPlatformFeatureEnabled("maintenance_mode"),
+    ]);
+
+  if (maintenanceMode && !isPlatformStaffRole(session.profile?.platformRole)) {
+    return <MaintenanceNotice appName={theme.appName} />;
+  }
 
   if (!page && !cmsDoc) {
     notFound();

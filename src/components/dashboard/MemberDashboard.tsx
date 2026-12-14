@@ -46,7 +46,7 @@ export interface MemberMaterialItem {
   id: string;
   title: string;
   materialType: string;
-  course: { name: string };
+  course: { name: string } | null;
 }
 
 export interface MemberAnnouncementItem {

@@ -11,6 +11,7 @@ import { StudyTrendAreaChart } from "@/components/analytics/StudyTrendAreaChart"
 import { StudyHourDayMatrix } from "@/components/analytics/StudyHourDayMatrix";
 import { StudySubjectTaskDistribution } from "@/components/analytics/StudySubjectTaskDistribution";
 import { StudyCoachChat } from "@/components/analytics/StudyCoachChat";
+import { WeeklyLearningReviewCard } from "@/components/analytics/WeeklyLearningReviewCard";
 import { FocusPreferenceDialog } from "@/components/focus/FocusPreferenceDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,8 @@ import {
   Lock,
   Wind,
   Layers,
+  Brain,
+  CheckSquare,
 } from "lucide-react";
 
 interface StudyAnalyticsClientProps {
@@ -176,6 +179,79 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
       {/* Tab 1: Dashboard Metrik & Visualisasi */}
       {activeTab === "dashboard" && (
         <div className={`space-y-6 transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
+          {/* Outcome-Oriented Summary Strip (Fase 1: Retensi, Penyelesaian Tugas, Konsistensi) */}
+          {data.outcomeMetrics && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="border bg-card/95 shadow-xs">
+                <CardContent className="p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Retensi Active Recall (FSRS)
+                    </p>
+                    <p className="text-xl font-bold tabular-nums mt-0.5">
+                      {data.outcomeMetrics.activeRecallMastery.avgRetrievabilityPercent}%
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {data.outcomeMetrics.activeRecallMastery.masteredCount}/
+                      {data.outcomeMetrics.activeRecallMastery.totalCards} dikuasai ·{" "}
+                      <Link href="/app/glossary" className="underline text-primary">
+                        {data.outcomeMetrics.activeRecallMastery.dueCount} jatuh tempo
+                      </Link>
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                    <Brain className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border bg-card/95 shadow-xs">
+                <CardContent className="p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Tingkat Penyelesaian Tugas
+                    </p>
+                    <p className="text-xl font-bold tabular-nums mt-0.5">
+                      {data.outcomeMetrics.taskCompletionRatePercent !== null
+                        ? `${data.outcomeMetrics.taskCompletionRatePercent}%`
+                        : "—"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {data.outcomeMetrics.completedTasksCount} dari{" "}
+                      {data.outcomeMetrics.totalTrackedTasksCount} tugas selesai ·{" "}
+                      <Link href="/app/tasks" className="underline text-primary">
+                        Buka tugas
+                      </Link>
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <CheckSquare className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border bg-card/95 shadow-xs">
+                <CardContent className="p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Konsistensi Mingguan Toleran
+                    </p>
+                    <p className="text-xl font-bold tabular-nums mt-0.5">
+                      {data.kpi.consistency.score}/100
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {data.kpi.consistency.activeDaysInWeek}/{data.preferences.activeDaysTarget}{" "}
+                      hari aktif · target {data.kpi.weeklyTargetMin} mnt/mgg
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
           {/* KPI Cards */}
           <StudyKpiCards
             todayMinutes={data.kpi.todayMinutes}
@@ -385,6 +461,20 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             courseData={data.courses}
             taskData={data.taskData}
           />
+
+          {/* Weekly Learning Review & Refleksi Terpadu (AN-08 / TP-12) */}
+          {data.currentWeekStartKey && (
+            <WeeklyLearningReviewCard
+              weekStartKey={data.currentWeekStartKey}
+              initialReview={data.currentWeeklyReview ?? null}
+              weeklySnapshot={{
+                thisWeekMinutes: data.kpi.thisWeekMinutes,
+                taskCompletionRatePercent: data.outcomeMetrics?.taskCompletionRatePercent ?? null,
+                avgRetrievabilityPercent:
+                  data.outcomeMetrics?.activeRecallMastery.avgRetrievabilityPercent ?? 0,
+              }}
+            />
+          )}
         </div>
       )}
 

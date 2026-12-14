@@ -3,6 +3,24 @@ import { CourseBreakdownRow, TaskBreakdownRow, HourDayMatrixRow } from "@/lib/an
 import { StudyPreferenceDto } from "@/types/focus";
 import type { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import type { BreathingSummaryDto } from "@/lib/focus/breathing-logic";
+import type { KnowledgeMasterySummary } from "@/lib/glossary/fsrs";
+
+export interface OutcomeMetricsDto {
+  activeRecallMastery: KnowledgeMasterySummary;
+  completedTasksCount: number;
+  totalTrackedTasksCount: number;
+  taskCompletionRatePercent: number | null;
+}
+
+export interface WeeklyLearningReviewDto {
+  id: string;
+  weekStartKey: string;
+  winsText: string;
+  blockersText: string | null;
+  nextWeekFocus: string | null;
+  confidenceScore: number | null;
+  updatedAt: string;
+}
 
 export interface AiChatMessageDto {
   id: string;
@@ -77,4 +95,7 @@ export interface StudyAnalyticsDashboardData {
     todayTotalCount: number;
     last7DaysCompletionPercent: number;
   } | null;
+  outcomeMetrics?: OutcomeMetricsDto;
+  currentWeekStartKey?: string;
+  currentWeeklyReview?: WeeklyLearningReviewDto | null;
 }

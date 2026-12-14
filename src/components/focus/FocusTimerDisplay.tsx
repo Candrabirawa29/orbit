@@ -42,12 +42,14 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { BoxBreathingStudio } from "@/components/focus/BoxBreathingStudio";
+import Link from "next/link";
 import { AmbientSoundPopover } from "@/components/focus/AmbientSoundPopover";
 import { Input } from "@/components/ui/input";
 import { FocusMode, FocusSessionStatus, CourseKind } from "@prisma/client";
 import {
   getFocusView,
   formatSecToMMSS,
+  computeFlowtimeBreakRecommendation,
 } from "@/lib/focus/session-logic";
 import {
   filterFocusCourses,
@@ -718,18 +720,28 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
                 >
                   <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <span>
-                    {selectedMode === FocusMode.STOPWATCH ? "Stopwatch" : "Pomodoro"}
+                    {selectedMode === FocusMode.FLOWTIME
+                      ? "Flowtime"
+                      : selectedMode === FocusMode.STOPWATCH
+                      ? "Stopwatch"
+                      : "Pomodoro"}
                   </span>
                   <ChevronDown className="h-3 w-3 opacity-50 shrink-0" />
                 </Button>
               }
             />
-            <DropdownMenuContent align="center" className="w-40">
+            <DropdownMenuContent align="center" className="w-44">
               <DropdownMenuItem
                 onClick={() => handleContextChange({ mode: FocusMode.FOCUS })}
                 className="text-xs"
               >
                 Pomodoro (Fokus)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleContextChange({ mode: FocusMode.FLOWTIME })}
+                className="text-xs"
+              >
+                Flowtime (Adaptif)
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => handleContextChange({ mode: FocusMode.STOPWATCH })}
@@ -840,6 +852,37 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
       {clockView.teksOverdue && (
         <div className="text-xs text-muted-foreground mt-1 mb-2 text-center select-none font-medium">
           {clockView.teksOverdue}
+        </div>
+      )}
+
+      {/* Rekomendasi Work-Rest Flowtime & Akses Cepat Regulasi Napas (Fase 1) */}
+      {(selectedMode === FocusMode.FLOWTIME || isBreakActive) && (
+        <div className="w-full max-w-md mt-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="leading-snug">
+            {selectedMode === FocusMode.FLOWTIME && !isBreakActive ? (
+              (() => {
+                const rec = computeFlowtimeBreakRecommendation(focusSec);
+                return (
+                  <span>
+                    <strong className="text-foreground">Saran Jeda Flowtime:</strong>{" "}
+                    {rec.recommendedBreakMin} mnt — {rec.rationale}
+                  </span>
+                );
+              })()
+            ) : (
+              <span>
+                <strong className="text-foreground">Jeda Pemulihan:</strong> Pulihkan atensi
+                dengan 1–2 menit Cyclic Sighing (tanpa tahan napas).
+              </span>
+            )}
+          </div>
+          <Link
+            href="/app/breathing"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline shrink-0"
+          >
+            <Wind className="h-3 w-3" />
+            Cyclic Sighing
+          </Link>
         </div>
       )}
 

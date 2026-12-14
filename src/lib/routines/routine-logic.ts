@@ -117,6 +117,40 @@ export interface RoutineSimulationResult {
   courseConflicts: RoutineScheduleConflict[];
   internalOverlapCount: number;
   overloadWarning: string | null;
+  habitOverloadWarning: string | null;
+}
+
+export interface GraceConsistencyResult {
+  completedDays: number;
+  targetDays: number;
+  graceDaysUsed: number;
+  effectiveConsistencyPercent: number;
+  isGoalMet: boolean;
+}
+
+/**
+ * Menghitung konsistensi mingguan dengan toleransi grace-day agar 1 hari terlewat tidak memicu efek "what-the-hell".
+ */
+export function calculateGraceRoutineConsistency(params: {
+  completedDaysInWeek: number;
+  targetDaysPerWeek?: number;
+  allowedGraceDays?: number;
+}): GraceConsistencyResult {
+  const targetDays = Math.max(1, Math.min(7, params.targetDaysPerWeek ?? 5));
+  const allowedGrace = Math.max(0, Math.min(2, params.allowedGraceDays ?? 1));
+  const completedDays = Math.max(0, Math.min(7, params.completedDaysInWeek));
+  const shortfall = Math.max(0, targetDays - completedDays);
+  const graceDaysUsed = Math.min(shortfall, allowedGrace);
+  const effectiveDays = Math.min(targetDays, completedDays + graceDaysUsed);
+  const effectiveConsistencyPercent = Math.round((effectiveDays / targetDays) * 100);
+
+  return {
+    completedDays,
+    targetDays,
+    graceDaysUsed,
+    effectiveConsistencyPercent,
+    isGoalMet: effectiveDays >= targetDays,
+  };
 }
 
 export function formatMinuteToHHMM(minute: number): string {
@@ -248,6 +282,11 @@ export function simulateRoutinePlan(
       ? `Total durasi rutinitas ${formatMinutesCompact(totalMinutes)}/hari tergolong sangat padat. Aktifkan Recovery Mode di hari kuliah berat agar tetap realistis.`
       : null;
 
+  const habitOverloadWarning =
+    activeItems.length > 5
+      ? `Anda mengaktifkan ${activeItems.length} kebiasaan sekaligus. Disarankan memulai dari 2–3 kebiasaan inti terlebih dahulu lalu tambah bertahap.`
+      : null;
+
   return {
     totalItems: activeItems.length,
     essentialItemsCount,
@@ -258,6 +297,7 @@ export function simulateRoutinePlan(
     courseConflicts,
     internalOverlapCount,
     overloadWarning,
+    habitOverloadWarning,
   };
 }
 

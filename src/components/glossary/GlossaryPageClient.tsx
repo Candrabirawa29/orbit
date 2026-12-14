@@ -15,8 +15,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GlossaryCard } from "./GlossaryCard";
 import { GlossaryFormDialog } from "./GlossaryFormDialog";
 import { GlossaryDetailDialog } from "./GlossaryDetailDialog";
-import { listGlossaryTerms, getGlossaryTerm, getGlossaryUserTags } from "@/actions/glossary";
+import { FsrsActiveRecallModal } from "./FsrsActiveRecallModal";
+import {
+  listGlossaryTerms,
+  getGlossaryTerm,
+  getGlossaryUserTags,
+  getDueGlossaryReviewQueueAction,
+} from "@/actions/glossary";
 import { GlossaryTermDto } from "@/types/glossary";
+import type { KnowledgeMasterySummary } from "@/lib/glossary/fsrs";
 import {
   CourseSearchCombobox,
   TagSearchCombobox,
@@ -24,6 +31,7 @@ import {
 import type { SearchableCourse } from "@/lib/focus/context-search";
 import {
   BookA,
+  Brain,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -63,6 +71,9 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
   const [termToEdit, setTermToEdit] = useState<GlossaryTermDto | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState<GlossaryTermDto | null>(null);
+  const [recallOpen, setRecallOpen] = useState(false);
+  const [dueTerms, setDueTerms] = useState<GlossaryTermDto[]>([]);
+  const [mastery, setMastery] = useState<KnowledgeMasterySummary | null>(null);
 
   // Debounce search 300ms
   useEffect(() => {
@@ -80,6 +91,16 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
       setAvailableTags(tags);
     } catch {
       // Abaikan jika gagal memuat tags tambahan
+    }
+  }, []);
+
+  const fetchRecallQueue = useCallback(async () => {
+    try {
+      const res = await getDueGlossaryReviewQueueAction(25);
+      setDueTerms(res.dueTerms);
+      setMastery(res.mastery);
+    } catch {
+      // Abaikan error sementara saat memuat antrean FSRS
     }
   }, []);
 
@@ -122,7 +143,8 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
 
   useEffect(() => {
     fetchTags();
-  }, [fetchTags]);
+    fetchRecallQueue();
+  }, [fetchTags, fetchRecallQueue]);
 
   const handleOpenCreate = () => {
     setTermToEdit(null);
@@ -154,6 +176,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
   const handleSavedTerm = (saved: GlossaryTermDto) => {
     loadTerms();
     fetchTags();
+    fetchRecallQueue();
     // Perbarui selectedTerm jika sedang membuka detail istilah yang sama
     if (selectedTerm && selectedTerm.id === saved.id) {
       setSelectedTerm(saved);
@@ -163,6 +186,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
   const handleTermUpdatedInDetail = (updated: GlossaryTermDto | null) => {
     loadTerms();
     fetchTags();
+    fetchRecallQueue();
     if (updated) {
       setSelectedTerm(updated);
     } else {
@@ -214,7 +238,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
               Kamus Istilah Pribadi
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Kelola istilah penting dan latih hafalan konsep dengan sistem Leitner.
+              Kelola istilah penting dan latih Active Recall berbasis penjadwalan FSRS.
             </p>
           </div>
         ) : (
@@ -500,6 +524,43 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         </div>
       )}
 
+      {/* Banner Penguasaan FSRS & Active Recall */}
+      {mastery && mastery.totalCards > 0 && (
+        <div className="rounded-xl border bg-card/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
+              <Brain className="w-4 h-4" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                Active Recall (FSRS) · {mastery.dueCount} kartu siap ditinjau
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Retensi rata-rata:{" "}
+                <strong className="text-foreground">{mastery.avgRetrievabilityPercent}%</strong> ·
+                Dikuasai stabil:{" "}
+                <strong className="text-foreground">
+                  {mastery.masteredCount}/{mastery.totalCards} ({mastery.masteryPercent}%)
+                </strong>
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={mastery.dueCount > 0 ? "default" : "outline"}
+            disabled={dueTerms.length === 0}
+            onClick={() => setRecallOpen(true)}
+            className="gap-1.5 text-xs shrink-0"
+          >
+            <Brain className="w-3.5 h-3.5" />
+            {dueTerms.length > 0
+              ? `Mulai Active Recall (${dueTerms.length})`
+              : "Semua Kartu Terjadwal"}
+          </Button>
+        </div>
+      )}
+
       {/* Dialog Form Tambah / Ubah */}
       <GlossaryFormDialog
         open={formOpen}
@@ -517,6 +578,17 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         term={selectedTerm}
         onEdit={handleOpenEdit}
         onTermUpdated={handleTermUpdatedInDetail}
+      />
+
+      {/* Modal Active Recall FSRS */}
+      <FsrsActiveRecallModal
+        open={recallOpen}
+        onOpenChange={setRecallOpen}
+        dueTerms={dueTerms}
+        onCompleted={() => {
+          loadTerms();
+          fetchRecallQueue();
+        }}
       />
     </div>
   );

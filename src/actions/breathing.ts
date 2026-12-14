@@ -13,7 +13,14 @@ import { wibDayKey, offsetDateKey } from "@/lib/datetime";
 import { getBreathingAnalyticsSummary } from "@/lib/analytics/study-queries";
 
 const RecordBreathingSchema = z.object({
-  patternKey: z.enum(["BOX_4444", "RESET_4242", "RELAX_478", "CUSTOM"]),
+  patternKey: z.enum([
+    "CYCLIC_SIGHING",
+    "SLOW_6BPM",
+    "BOX_4444",
+    "RESET_4242",
+    "RELAX_478",
+    "CUSTOM",
+  ]),
   inhaleSec: z.number().int().min(2).max(12),
   holdInSec: z.number().int().min(0).max(12),
   exhaleSec: z.number().int().min(2).max(15),

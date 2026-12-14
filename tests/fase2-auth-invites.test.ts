@@ -181,6 +181,6 @@ describe("Orbit Fase 2.1: Auth Mandiri, Token Undangan SHA-256, & Kebijakan Gabu
 
     const inviteActionSrc = readSrc("src/actions/invites.ts");
     assert.match(inviteActionSrc, /studyShareMode:\s*StudyShareMode\.HIDDEN/);
-    assert.match(inviteActionSrc, /LIMITS\.MAX_MEMBERS_PER_WORKSPACE/);
+    assert.match(inviteActionSrc, /platformLimits\.maxMembersPerWorkspace/);
   });
 });

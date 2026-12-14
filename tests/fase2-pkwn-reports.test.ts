@@ -24,8 +24,8 @@ describe("Orbit Fase 2.3: Kewarganegaraan Digital PKWN (/privacy, /terms, /resea
     assert.match(termsSrc, /https:\/\//);
 
     const researchSrc = readSrc("src/app/research/page.tsx");
-    assert.match(researchSrc, /Slot Kurasi Jurnal/);
-    assert.match(researchSrc, /13–17 Des/);
+    assert.match(researchSrc, /Audit Literatur/);
+    assert.match(researchSrc, /Cyclic Sighing/);
   });
 
   test("2. createContentReportSchema memvalidasi targetType & panjang alasan/detail dengan ketat", () => {

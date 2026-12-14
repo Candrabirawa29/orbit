@@ -176,8 +176,19 @@ export async function getCourseBreakdown(
   return rows;
 }
 
+export function isTaskAccessibleForBreakdown(
+  task: { workspaceId: string | null; createdById: string },
+  userId: string,
+  allowedWorkspaceIds: string[]
+): boolean {
+  if (task.workspaceId === null) {
+    return task.createdById === userId;
+  }
+  return allowedWorkspaceIds.includes(task.workspaceId);
+}
+
 /**
- * Distribusi fokus per Task.
+ * Distribusi fokus per Task (mencakup tugas pribadi `workspaceId = null` dan tugas ruang).
  * Aturan: Hanya dikembalikan jika jumlah distinct task yang dikerjakan >= 10.
  * Menghindari penarikan kesimpulan statistik dari sampel kecil.
  */
@@ -199,13 +210,10 @@ export async function getTaskBreakdownIfSufficient(
     wsIds = memberships.map((m) => m.workspaceId);
   }
 
-  if (wsIds.length === 0) {
-    return {
-      sufficientData: false,
-      tasks: [],
-      totalTasksCount: 0,
-    };
-  }
+  const workspaceScopeSql =
+    wsIds.length > 0
+      ? Prisma.sql`((t."workspaceId" IS NULL AND t."createdById" = ${userId}) OR t."workspaceId" IN (${Prisma.join(wsIds)}))`
+      : Prisma.sql`(t."workspaceId" IS NULL AND t."createdById" = ${userId})`;
 
   const rows = await prisma.$queryRaw<TaskBreakdownRow[]>(Prisma.sql`
     SELECT
@@ -221,7 +229,7 @@ export async function getTaskBreakdownIfSufficient(
     WHERE fs."userId" = ${userId}
       AND fs."taskId" IS NOT NULL
       AND t."deletedAt" IS NULL
-      AND t."workspaceId" IN (${Prisma.join(wsIds)})
+      AND ${workspaceScopeSql}
       AND (fs."status" = 'COMPLETED' OR (fs."status" = 'STOPPED_EARLY' AND fs."accumulatedSec" > 0))
       AND ${wibLocal('fs."startedAt"')} >= (${startDateKey} || ' 00:00:00')::timestamp
       AND ${wibLocal('fs."startedAt"')} <= (${endDateKey} || ' 23:59:59.999')::timestamp

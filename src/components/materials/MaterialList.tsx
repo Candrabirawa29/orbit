@@ -36,7 +36,7 @@ import { EditMaterialDialog } from "./EditMaterialDialog";
 
 export interface MaterialItem {
   id: string;
-  courseId: string;
+  courseId: string | null;
   topicId: string | null;
   title: string;
   description: string | null;
@@ -55,7 +55,7 @@ export interface MaterialItem {
     lecturer: string | null;
     kind?: "REGULAR" | "EXTRA" | null;
     ownerId?: string | null;
-  };
+  } | null;
   topic: { id: string; title: string } | null;
   uploadedBy: { id: string; name: string | null; email?: string | null } | null;
   downloadUrl?: string;
@@ -203,7 +203,7 @@ export function MaterialList({ materials, courses, context }: MaterialListProps)
                           {mat.title}
                         </span>
                         <Badge variant="secondary" className="text-[10px] font-normal py-0 h-4">
-                          {mat.course.name}
+                          {mat.course?.name ?? "Umum"}
                         </Badge>
                         {mat.topic && (
                           <Badge variant="outline" className="text-[10px] font-normal py-0 h-4">

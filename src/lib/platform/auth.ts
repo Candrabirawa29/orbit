@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertCanMutate, CurrentUserSession, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { LIMITS } from "@/lib/limits";
 import {
   hasPlatformPermission,
   isPlatformStaffRole,
@@ -14,11 +15,38 @@ export interface PlatformMfaStatus {
   hasTotpFactor: boolean;
 }
 
+export function evaluatePlatformMfaEnforcement(input: {
+  mfa: PlatformMfaStatus;
+  enforceStrict?: boolean;
+  demoOverride?: boolean;
+}): { allowed: boolean; reason?: string } {
+  if (input.demoOverride) {
+    return { allowed: true };
+  }
+  if (input.mfa.hasTotpFactor && input.mfa.currentLevel !== "aal2") {
+    return {
+      allowed: false,
+      reason:
+        "Verifikasi MFA (AAL2) diperlukan untuk menjalankan aksi administratif platform.",
+    };
+  }
+  if (input.enforceStrict && input.mfa.currentLevel !== "aal2") {
+    return {
+      allowed: false,
+      reason:
+        "Kebijakan keamanan platform mewajibkan MFA aktif (AAL2) untuk tindakan ini.",
+    };
+  }
+  return { allowed: true };
+}
+
 /**
  * Memastikan user memiliki peran staff platform aktif & permission granular spesifik.
+ * Secara default juga menegakkan guard MFA AAL2 bila TOTP telah terverifikasi atau mode strict aktif.
  */
 export async function requirePlatformPermission(
-  permission: PlatformPermission
+  permission: PlatformPermission,
+  options?: { enforceMfa?: boolean }
 ): Promise<CurrentUserSession> {
   const session = await requireUser();
   assertCanMutate(session);
@@ -27,6 +55,18 @@ export async function requirePlatformPermission(
     throw new Error(
       `Akses ditolak: Anda tidak memiliki izin platform (${permission}) untuk tindakan ini.`
     );
+  }
+
+  if (options?.enforceMfa !== false) {
+    const mfa = await getPlatformMfaStatus();
+    const mfaCheck = evaluatePlatformMfaEnforcement({
+      mfa,
+      enforceStrict: process.env.ENFORCE_PLATFORM_MFA === "true",
+      demoOverride: LIMITS.ENABLE_DEMO_OVERRIDE,
+    });
+    if (!mfaCheck.allowed) {
+      throw new Error(mfaCheck.reason || "Verifikasi MFA (AAL2) diperlukan.");
+    }
   }
 
   return session;

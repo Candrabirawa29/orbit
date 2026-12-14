@@ -112,9 +112,9 @@ export const DEFAULT_HOME_BLOCKS: SiteBlock[] = [
         },
         {
           icon: "wind",
-          title: "Box Breathing 4 Fase",
+          title: "Regulasi Napas Terpandu",
           description:
-            "Latihan regulasi napas visual & audio untuk menurunkan kecemasan pra-belajar.",
+            "Latihan Cyclic Sighing, Slow 6 BPM, dan Box Breathing untuk menurunkan ketegangan pra-belajar (non-medis).",
         },
         {
           icon: "layers",
@@ -124,9 +124,9 @@ export const DEFAULT_HOME_BLOCKS: SiteBlock[] = [
         },
         {
           icon: "book",
-          title: "Knowledge Space & Kamus Leitner",
+          title: "Knowledge Space & Kamus Belajar",
           description:
-            "Catatan Markdown/Tiptap, backlink antar-konsep, dan flashcard spaced repetition pribadi.",
+            "Catatan Markdown/Tiptap, backlink antar-konsep, dan flashcard pengulangan berjarak pribadi.",
         },
         {
           icon: "brain",

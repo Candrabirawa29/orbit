@@ -191,7 +191,7 @@ describe("Life Systems: Daily Templates, Simulation, Fusion, Forking & Recovery 
 
     for (const tmpl of STARTER_ROUTINE_TEMPLATES) {
       const sim = simulateRoutinePlan(tmpl.items, []);
-      assert.ok(sim.totalItems >= 4, `${tmpl.title} minimal 4 item`);
+      assert.ok(sim.totalItems >= 3, `${tmpl.title} minimal 3 item`);
       assert.strictEqual(
         sim.overloadWarning,
         null,

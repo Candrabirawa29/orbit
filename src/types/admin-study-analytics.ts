@@ -2,6 +2,13 @@ import { StudyShareMode, WorkspaceRole } from "@prisma/client";
 
 export type AdminStudyPeriod = "7d" | "14d" | "30d" | "90d" | "year";
 
+export interface CohortPrivacyPolicyStatus {
+  cohortThreshold: number;
+  isCohortSufficient: boolean;
+  canDisplayCohortAggregates: boolean;
+  isDemoRelaxed: boolean;
+}
+
 export interface WorkspaceStudyOverviewKpis {
   workspaceId: string;
   totalMembers: number;
@@ -12,6 +19,7 @@ export interface WorkspaceStudyOverviewKpis {
   totalStudyMinutes: number;
   avgMinutesPerSharedUser: number;
   shareParticipationRate: number; // 0 - 100 (%)
+  cohortPrivacy: CohortPrivacyPolicyStatus;
   prevPeriod: {
     activeSharedUsers: number;
     totalCompletedSessions: number;

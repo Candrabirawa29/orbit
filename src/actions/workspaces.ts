@@ -23,6 +23,7 @@ import {
   canTransferOwnership,
 } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/activity";
+import { getEffectivePlatformQuotaLimits } from "@/lib/platform/config-loader";
 import { LIMITS, isDemoOverrideEmail } from "@/lib/limits";
 import { generateShortInviteCode } from "@/lib/auth/invite-logic";
 import { createWorkspaceSchema, updateWorkspaceSchema } from "@/lib/validations";
@@ -49,16 +50,19 @@ export async function createWorkspaceAction(data: {
   const bypassLimits = isDemoOverrideEmail(session.profile.email);
 
   if (!bypassLimits) {
-    const ownedCount = await prisma.workspaceMember.count({
-      where: {
-        profileId: session.user.id,
-        role: WorkspaceRole.OWNER,
-        workspace: { deletedAt: null },
-      },
-    });
-    if (ownedCount >= LIMITS.MAX_OWNED_WORKSPACES) {
+    const [ownedCount, platformLimits] = await Promise.all([
+      prisma.workspaceMember.count({
+        where: {
+          profileId: session.user.id,
+          role: WorkspaceRole.OWNER,
+          workspace: { deletedAt: null },
+        },
+      }),
+      getEffectivePlatformQuotaLimits(),
+    ]);
+    if (ownedCount >= platformLimits.maxOwnedWorkspaces) {
       throw new Error(
-        `Batas tercapai: Maksimal ${LIMITS.MAX_OWNED_WORKSPACES} ruang aktif yang dapat dimiliki per akun.`
+        `Batas tercapai: Maksimal ${platformLimits.maxOwnedWorkspaces} ruang aktif yang dapat dimiliki per akun.`
       );
     }
 

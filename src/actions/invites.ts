@@ -9,6 +9,7 @@ import {
   WorkspaceRole,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getEffectivePlatformQuotaLimits } from "@/lib/platform/config-loader";
 import {
   assertCanMutate,
   assertCanMutateWorkspace,
@@ -26,7 +27,7 @@ import {
   normalizeInviteCode,
 } from "@/lib/auth/invite-logic";
 import { logActivity } from "@/lib/activity";
-import { LIMITS, isDemoOverrideEmail } from "@/lib/limits";
+import { isDemoOverrideEmail } from "@/lib/limits";
 import { createInviteSchema, joinByCodeSchema } from "@/lib/validations";
 
 function revalidateJoinPaths(slug: string) {
@@ -380,15 +381,18 @@ export async function joinWorkspaceByCodeAction(rawCode: string) {
 
   const bypassLimits = isDemoOverrideEmail(session.profile.email);
   if (!bypassLimits) {
-    const activeMembers = await prisma.workspaceMember.count({
-      where: {
-        workspaceId: workspace.id,
-        profile: { isActive: true, deletedAt: null },
-      },
-    });
-    if (activeMembers >= LIMITS.MAX_MEMBERS_PER_WORKSPACE) {
+    const [activeMembers, platformLimits] = await Promise.all([
+      prisma.workspaceMember.count({
+        where: {
+          workspaceId: workspace.id,
+          profile: { isActive: true, deletedAt: null },
+        },
+      }),
+      getEffectivePlatformQuotaLimits(),
+    ]);
+    if (activeMembers >= platformLimits.maxMembersPerWorkspace) {
       throw new Error(
-        `Kapasitas anggota ruang penuh (maksimal ${LIMITS.MAX_MEMBERS_PER_WORKSPACE} anggota).`
+        `Kapasitas anggota ruang penuh (maksimal ${platformLimits.maxMembersPerWorkspace} anggota).`
       );
     }
   }
@@ -488,15 +492,18 @@ export async function reviewJoinRequestAction(
     }
 
     const bypassLimits = isDemoOverrideEmail(req.profile.email);
-    const activeMembers = await prisma.workspaceMember.count({
-      where: {
-        workspaceId: ctx.workspace.id,
-        profile: { isActive: true, deletedAt: null },
-      },
-    });
-    if (!bypassLimits && activeMembers >= LIMITS.MAX_MEMBERS_PER_WORKSPACE) {
+    const [activeMembers, platformLimits] = await Promise.all([
+      prisma.workspaceMember.count({
+        where: {
+          workspaceId: ctx.workspace.id,
+          profile: { isActive: true, deletedAt: null },
+        },
+      }),
+      getEffectivePlatformQuotaLimits(),
+    ]);
+    if (!bypassLimits && activeMembers >= platformLimits.maxMembersPerWorkspace) {
       throw new Error(
-        `Kapasitas ruang penuh (maksimal ${LIMITS.MAX_MEMBERS_PER_WORKSPACE} anggota).`
+        `Kapasitas ruang penuh (maksimal ${platformLimits.maxMembersPerWorkspace} anggota).`
       );
     }
 

@@ -1,7 +1,16 @@
-export type BreathingPatternKey = "BOX_4444" | "RESET_4242" | "RELAX_478" | "CUSTOM";
+export type BreathingPatternKey =
+  | "CYCLIC_SIGHING"
+  | "SLOW_6BPM"
+  | "BOX_4444"
+  | "RESET_4242"
+  | "RELAX_478"
+  | "CUSTOM";
 export type BreathPhase = "INHALE" | "HOLD_IN" | "EXHALE" | "HOLD_OUT";
 export type BreathingSource = "STANDALONE" | "POMODORO_BREAK" | "PRE_FOCUS" | "AI_COACH";
 export type BreathingMoodKey = "TEGANG" | "LELAH" | "BIASA" | "TENANG" | "FOKUS";
+
+export const BREATHING_SAFETY_NOTICE =
+  "Alat regulasi napas non-medis untuk relaksasi belajar. Hindari menahan napas terlalu lama bila Anda memiliki riwayat asma, gangguan panik, pusing, atau kondisi kardiovaskular — gunakan pola tanpa tahan napas (Cyclic Sighing / Slow 6 BPM) dan hentikan segera bila merasa tidak nyaman.";
 
 export interface BreathingPatternConfig {
   key: BreathingPatternKey;
@@ -16,6 +25,30 @@ export interface BreathingPatternConfig {
 }
 
 export const BREATHING_PRESETS: BreathingPatternConfig[] = [
+  {
+    key: "CYCLIC_SIGHING",
+    label: "Cyclic Sighing (Tarik Ganda + Hembus Panjang)",
+    shortLabel: "Cyclic Sigh (Aman)",
+    badge: "Tanpa Tahan · Rekomendasi",
+    description:
+      "Tarik napas ganda lewat hidung lalu hembuskan panjang perlahan lewat mulut (tanpa menahan napas) untuk menurunkan ketegangan secara cepat.",
+    inhaleSec: 4,
+    holdInSec: 0,
+    exhaleSec: 8,
+    holdOutSec: 0,
+  },
+  {
+    key: "SLOW_6BPM",
+    label: "Pernapasan Lambat 6 BPM (4-0-6-0)",
+    shortLabel: "Slow 6 BPM",
+    badge: "Tanpa Tahan · HRV",
+    description:
+      "Ritme 6 napas per menit (tarik 4 detik, hembus 6 detik) tanpa menahan napas, nyaman untuk regulasi tenang sebelum belajar.",
+    inhaleSec: 4,
+    holdInSec: 0,
+    exhaleSec: 6,
+    holdOutSec: 0,
+  },
   {
     key: "BOX_4444",
     label: "Box Breathing Klasik (4-4-4-4)",
@@ -63,10 +96,12 @@ export const BREATHING_PRESETS: BreathingPatternConfig[] = [
 ];
 
 export const BREATHING_PRESET_MAP: Record<BreathingPatternKey, BreathingPatternConfig> = {
-  BOX_4444: BREATHING_PRESETS[0],
-  RESET_4242: BREATHING_PRESETS[1],
-  RELAX_478: BREATHING_PRESETS[2],
-  CUSTOM: BREATHING_PRESETS[3],
+  CYCLIC_SIGHING: BREATHING_PRESETS[0],
+  SLOW_6BPM: BREATHING_PRESETS[1],
+  BOX_4444: BREATHING_PRESETS[2],
+  RESET_4242: BREATHING_PRESETS[3],
+  RELAX_478: BREATHING_PRESETS[4],
+  CUSTOM: BREATHING_PRESETS[5],
 };
 
 export const BREATHING_TARGET_MINUTES_OPTIONS = [

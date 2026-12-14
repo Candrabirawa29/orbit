@@ -118,3 +118,31 @@ export function extractSanitizedErrorDetails(err: unknown): {
     stackPreview: null,
   };
 }
+
+/**
+ * Strip query string & hash fragment dari URL client agar token/code tidak tersimpan di log.
+ */
+export function sanitizeClientUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed, "https://orbit.local");
+    return `${parsed.pathname}`.slice(0, 200);
+  } catch {
+    return sanitizeSensitiveText(trimmed.split(/[?#]/)[0] || "").slice(0, 200) || null;
+  }
+}
+
+export function sanitizeClientStack(rawStack: string | null | undefined): string | null {
+  if (!rawStack) return null;
+  const cleaned = sanitizeSensitiveText(
+    rawStack
+      .split("\n")
+      .slice(0, 5)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(" | ")
+  ).slice(0, 500);
+  return cleaned || null;
+}

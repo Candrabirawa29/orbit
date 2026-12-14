@@ -13,6 +13,7 @@ import { assertCanMutateWorkspace, requireWorkspaceContext } from "@/lib/auth/se
 import { canUploadMaterial } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/activity";
 import { isDemoOverrideEmail } from "@/lib/limits";
+import { isPlatformFeatureEnabled } from "@/lib/platform/config-loader";
 import {
   computeBackupExpiryDate,
   evaluateBackupBlobQuota,
@@ -23,6 +24,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
+    const backupEnabled = await isPlatformFeatureEnabled("emergency_db_backup");
+    if (!backupEnabled) {
+      return NextResponse.json(
+        { error: "Cadangan darurat DB sedang dinonaktifkan oleh pengelola platform." },
+        { status: 503 }
+      );
+    }
+
     const formData = await req.formData();
     const workspaceId = String(formData.get("workspaceId") || "").trim();
     const courseId = String(formData.get("courseId") || "").trim();

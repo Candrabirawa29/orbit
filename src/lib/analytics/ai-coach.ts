@@ -40,11 +40,16 @@ export function evaluateAiPerMinuteRateLimit(params: {
 
 export async function checkAiPerMinuteRateLimit(
   userId: string,
-  options?: { isUnlimited?: boolean }
+  options?: { isUnlimited?: boolean; limitPerMinute?: number }
 ) {
   const isUnlimited = Boolean(options?.isUnlimited);
+  const limitPerMinute = options?.limitPerMinute ?? PER_MINUTE_AI_MESSAGE_LIMIT;
   if (isUnlimited) {
-    return evaluateAiPerMinuteRateLimit({ recentCountInLastMinute: 0, isUnlimited: true });
+    return evaluateAiPerMinuteRateLimit({
+      recentCountInLastMinute: 0,
+      limitPerMinute,
+      isUnlimited: true,
+    });
   }
 
   const oneMinuteAgo = new Date(Date.now() - 60_000);
@@ -58,6 +63,7 @@ export async function checkAiPerMinuteRateLimit(
 
   return evaluateAiPerMinuteRateLimit({
     recentCountInLastMinute: recentCount,
+    limitPerMinute,
     isUnlimited: false,
   });
 }
@@ -68,7 +74,7 @@ export async function checkAiPerMinuteRateLimit(
  */
 export async function checkAndConsumeAiQuota(
   userId: string,
-  options?: { isUnlimited?: boolean }
+  options?: { isUnlimited?: boolean; dailyLimit?: number }
 ): Promise<{
   allowed: boolean;
   remaining: number | null;
@@ -77,6 +83,7 @@ export async function checkAndConsumeAiQuota(
   isUnlimited: boolean;
 }> {
   const isUnlimited = Boolean(options?.isUnlimited);
+  const effectiveDailyLimit = options?.dailyLimit ?? DAILY_AI_MESSAGE_LIMIT;
   const todayKey = wibDayKey(new Date());
 
   const usage = await prisma.aiUsage.findUnique({
@@ -89,11 +96,11 @@ export async function checkAndConsumeAiQuota(
   });
 
   const used = usage?.count || 0;
-  if (!isUnlimited && used >= DAILY_AI_MESSAGE_LIMIT) {
+  if (!isUnlimited && used >= effectiveDailyLimit) {
     return {
       allowed: false,
       remaining: 0,
-      limit: DAILY_AI_MESSAGE_LIMIT,
+      limit: effectiveDailyLimit,
       used,
       isUnlimited: false,
     };
@@ -131,8 +138,8 @@ export async function checkAndConsumeAiQuota(
 
   return {
     allowed: true,
-    remaining: Math.max(0, DAILY_AI_MESSAGE_LIMIT - updated.count),
-    limit: DAILY_AI_MESSAGE_LIMIT,
+    remaining: Math.max(0, effectiveDailyLimit - updated.count),
+    limit: effectiveDailyLimit,
     used: updated.count,
     isUnlimited: false,
   };

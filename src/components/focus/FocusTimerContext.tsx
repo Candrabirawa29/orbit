@@ -40,6 +40,7 @@ import {
   FocusClockPhase,
   formatSecToMMSS,
   reconcileFocusSessionState,
+  parsePersistedBreakState,
 } from "@/lib/focus/session-logic";
 import { sanitizeClientErrorMessage } from "@/lib/error-handling";
 import { toast } from "sonner";
@@ -64,6 +65,11 @@ function reportFocusClientError(source: string, err: unknown) {
 
 export type BreakType = "SHORT_BREAK" | "LONG_BREAK" | "NONE";
 
+/**
+ * Fase 0 boundary note (persisted in Fase 1): `ClientBreakState` saat ini bersifat ephemeral di
+ * React state. Pada Fase 1, state ini akan diserialisasikan dengan schema tervalidasi ke
+ * `localStorage` (`orbit:break-state:v1`) dan disinkronkan saat recovery lintas tab.
+ */
 export interface ClientBreakState {
   type: BreakType;
   plannedSec: number;
@@ -143,7 +149,7 @@ interface FocusTimerContextType {
   cancel: () => Promise<void>;
 
   // Break actions
-  startBreak: (type: "SHORT_BREAK" | "LONG_BREAK") => void;
+  startBreak: (type: "SHORT_BREAK" | "LONG_BREAK", customPlannedSec?: number) => void;
   pauseBreak: () => void;
   resumeBreak: () => void;
   skipBreak: () => void;
@@ -321,16 +327,9 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
         }
       }
 
-      const savedBreak = localStorage.getItem(STORAGE_KEY_BREAK);
-      if (savedBreak) {
-        try {
-          const parsed = JSON.parse(savedBreak) as ClientBreakState;
-          if (parsed.type !== "NONE" && parsed.status !== "COMPLETED") {
-            setBreakState(parsed);
-          }
-        } catch {
-          // ignore
-        }
+      const restoredBreak = parsePersistedBreakState(localStorage.getItem(STORAGE_KEY_BREAK));
+      if (restoredBreak) {
+        setBreakState(restoredBreak);
       }
     }
 
@@ -531,7 +530,7 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
     overdueSec = evaluation.overdueSec;
     isOverdue = evaluation.overdueSec > 0;
 
-    if (activeSession.mode === FocusMode.STOPWATCH) {
+    if (activeSession.mode === FocusMode.STOPWATCH || activeSession.mode === FocusMode.FLOWTIME) {
       remainingSec = 0;
       progressPercent = 100;
     } else {
@@ -641,12 +640,18 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
       };
     }
 
-    // 3. Sesi Fokus Aktif (Pomodoro atau Stopwatch)
+    // 3. Sesi Fokus Aktif (Pomodoro, Flowtime, atau Stopwatch)
     if (activeSession && !isBreakActive) {
       const isRunning = activeSession.status === FocusSessionStatus.RUNNING;
-      const isStopwatch = activeSession.mode === FocusMode.STOPWATCH;
-      const timeText = isStopwatch ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec);
-      const modeLabel = isStopwatch ? "Stopwatch" : "Fokus";
+      const isOpenEnded =
+        activeSession.mode === FocusMode.STOPWATCH || activeSession.mode === FocusMode.FLOWTIME;
+      const timeText = isOpenEnded ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec);
+      const modeLabel =
+        activeSession.mode === FocusMode.FLOWTIME
+          ? "Flowtime"
+          : activeSession.mode === FocusMode.STOPWATCH
+          ? "Stopwatch"
+          : "Fokus";
 
       if (isRunning) {
         document.title = `(${timeText}) ${modeLabel} | ${baseTitle}`;
@@ -971,14 +976,40 @@ export function FocusTimerProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
-  // Action: Start Break helper
-  const startBreak = (type: "SHORT_BREAK" | "LONG_BREAK") => {
+  // Sinkronisasi state istirahat lintas tab secara aman (Fase 1)
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY_BREAK) return;
+      const synced = parsePersistedBreakState(e.newValue);
+      if (synced) {
+        setBreakState(synced);
+      } else {
+        setBreakState({
+          type: "NONE",
+          plannedSec: 300,
+          accumulatedSec: 0,
+          lastResumedAt: null,
+          status: "COMPLETED",
+        });
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  // Action: Start Break helper (mendukung durasi proporsional Flowtime)
+  const startBreak = (type: "SHORT_BREAK" | "LONG_BREAK", customPlannedSec?: number) => {
     stopAlarm();
     if (soundEnabled) soundEffects.playClick();
-    const plannedSec =
+    const defaultPlanned =
       type === "LONG_BREAK"
         ? preferences?.longBreakDuration || 900
         : preferences?.shortBreakDuration || 300;
+    const plannedSec =
+      customPlannedSec && Number.isFinite(customPlannedSec) && customPlannedSec >= 60
+        ? Math.round(customPlannedSec)
+        : defaultPlanned;
 
     notifiedBreakRef.current = false;
     setBreakState({

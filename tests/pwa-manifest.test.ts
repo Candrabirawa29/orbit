@@ -11,7 +11,7 @@ describe("PWA Manifest, Icons & Public Access Verification", () => {
     assert.strictEqual(m.name, "Orbit");
     assert.strictEqual(m.short_name, "Orbit");
     assert.ok(m.description && m.description.length > 10, "description wajib diisi");
-    assert.strictEqual(m.start_url, "/home");
+    assert.strictEqual(m.start_url, "/app");
     assert.strictEqual(m.scope, "/");
     assert.strictEqual(m.display, "standalone");
     assert.strictEqual(m.background_color, "#ffffff");

@@ -16,6 +16,10 @@ import {
   checkAiPerMinuteRateLimit,
   checkAndConsumeAiQuota,
 } from "@/lib/analytics/ai-coach";
+import {
+  getEffectivePlatformQuotaLimits,
+  isPlatformFeatureEnabled,
+} from "@/lib/platform/config-loader";
 
 export const runtime = "nodejs";
 
@@ -145,8 +149,22 @@ export async function POST() {
       );
     }
 
+    const [aiCoachEnabled, platformLimits] = await Promise.all([
+      isPlatformFeatureEnabled("ai_coach"),
+      getEffectivePlatformQuotaLimits(),
+    ]);
+    if (!aiCoachEnabled) {
+      return NextResponse.json(
+        { error: "AI Study Coach sedang dinonaktifkan oleh pengelola platform." },
+        { status: 503 }
+      );
+    }
+
     const isUnlimited = hasUnlimitedAiQuota(session);
-    const rateCheck = await checkAiPerMinuteRateLimit(userId, { isUnlimited });
+    const rateCheck = await checkAiPerMinuteRateLimit(userId, {
+      isUnlimited,
+      limitPerMinute: platformLimits.aiPerMinuteLimit,
+    });
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak permintaan pembaruan memori dalam 1 menit." },
@@ -154,7 +172,10 @@ export async function POST() {
       );
     }
 
-    const quotaCheck = await checkAndConsumeAiQuota(userId, { isUnlimited });
+    const quotaCheck = await checkAndConsumeAiQuota(userId, {
+      isUnlimited,
+      dailyLimit: platformLimits.aiDailyLimit,
+    });
     if (!quotaCheck.allowed) {
       return NextResponse.json(
         { error: "Kuota harian AI Study Coach telah habis untuk hari ini." },

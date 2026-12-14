@@ -70,6 +70,7 @@ export function WorkspaceStudyAnalyticsClient({
   };
 
   const kpi = dashboard.overviewKpis;
+  const cohortPrivacy = kpi.cohortPrivacy;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -163,37 +164,72 @@ export function WorkspaceStudyAnalyticsClient({
         </Card>
       </div>
 
-      {/* Ringkasan Harian Ringkas */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold">Agregat Harian Ruang</CardTitle>
-          <CardDescription className="text-xs">
-            Ringkasan total menit &amp; sesi harian anggota SHARED tanpa rincian per jam.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 text-xs">
-            {dashboard.activityTrends.slice(-14).map((pt) => (
-              <div
-                key={pt.dateKey}
-                className="rounded-md border p-2.5 bg-muted/15 flex flex-col justify-between gap-1"
-              >
-                <span className="text-[10px] text-muted-foreground">{pt.label}</span>
-                <span className="font-semibold text-sm">{pt.totalMinutes} mnt</span>
-                <span className="text-[10px] text-muted-foreground">{pt.completedSessions} sesi</span>
-              </div>
-            ))}
+      {/* Banner Kebijakan Privasi Kohort (k-Anonymity n >= 15) */}
+      {cohortPrivacy.isDemoRelaxed && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-semibold">
+              Mode Demo Non-Produksi: Ambang k-Anonymity Dilonggarkan
+            </p>
+            <p className="text-[11px] opacity-90 mt-0.5">
+              Saat ini terdapat {kpi.sharedMembersCount} anggota SHARED (ambang produksi{" "}
+              <span className="font-mono">n &gt;= {cohortPrivacy.cohortThreshold}</span>). Data
+              agregat kohort ditampilkan khusus demo tanpa tabel menit per individu.
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Tabel Anggota */}
+      {!cohortPrivacy.canDisplayCohortAggregates ? (
+        <Card className="border-dashed">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Lock className="h-4 w-4 text-primary" />
+              Agregat Kohort Dilindungi (Minimum {cohortPrivacy.cohortThreshold} Anggota SHARED)
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Untuk mencegah re-identitas pada ruang kecil, metrik total menit dan tren harian hanya
+              ditampilkan jika minimal {cohortPrivacy.cohortThreshold} anggota mengaktifkan mode{" "}
+              <span className="font-mono">SHARED</span> (saat ini: {kpi.sharedMembersCount} dari{" "}
+              {kpi.totalMembers} anggota).
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">Agregat Harian Ruang</CardTitle>
+            <CardDescription className="text-xs">
+              Ringkasan total menit &amp; sesi harian anggota SHARED tanpa rincian per jam maupun
+              per individu.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 text-xs">
+              {dashboard.activityTrends.slice(-14).map((pt) => (
+                <div
+                  key={pt.dateKey}
+                  className="rounded-md border p-2.5 bg-muted/15 flex flex-col justify-between gap-1"
+                >
+                  <span className="text-[10px] text-muted-foreground">{pt.label}</span>
+                  <span className="font-semibold text-sm">{pt.totalMinutes} mnt</span>
+                  <span className="text-[10px] text-muted-foreground">{pt.completedSessions} sesi</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Status Opt-In Anggota (Tanpa Rincian Menit Individu) */}
       <Card>
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-sm font-semibold">Ringkasan per Anggota</CardTitle>
+            <CardTitle className="text-sm font-semibold">Status Partisipasi Opt-In Anggota</CardTitle>
             <CardDescription className="text-xs">
-              Anggota dengan mode HIDDEN disamarkan sepenuhnya.
+              Menampilkan status persetujuan berbagi (<span className="font-mono">SHARED</span> /{" "}
+              <span className="font-mono">HIDDEN</span>) tanpa membuka durasi belajar per individu.
             </CardDescription>
           </div>
           <form
@@ -247,16 +283,10 @@ export function WorkspaceStudyAnalyticsClient({
                   </div>
 
                   {isShared ? (
-                    <div className="flex items-center gap-4 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <Badge variant="default" className="text-[10px] h-5">
-                        SHARED
+                        SHARED (Agregat Kohort)
                       </Badge>
-                      <span className="font-semibold tabular-nums">
-                        {m.totalStudyMinutes ?? 0} menit
-                      </span>
-                      <span className="text-muted-foreground tabular-nums">
-                        {m.completedSessionsCount ?? 0} sesi selesai
-                      </span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 text-muted-foreground shrink-0">

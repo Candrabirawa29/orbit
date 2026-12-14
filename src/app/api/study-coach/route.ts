@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
-  DAILY_AI_MESSAGE_LIMIT,
-  PER_MINUTE_AI_MESSAGE_LIMIT,
+  getEffectivePlatformQuotaLimits,
+  isPlatformFeatureEnabled,
+} from "@/lib/platform/config-loader";
+import {
   checkAiPerMinuteRateLimit,
   checkAndConsumeAiQuota,
   getAiQuotaStatus,
@@ -287,26 +289,45 @@ export async function POST(req: NextRequest) {
     );
     const temperature = 0.4;
 
-    // 4. Periksa Rate Limit per Menit & Kuota Harian (Admin demo override dibatasi lewat env/LIMITS)
+    // 4. Periksa Feature Flag & Rate Limit per Menit & Kuota Harian (Admin demo override dibatasi lewat env/LIMITS)
+    const [aiCoachEnabled, platformLimits] = await Promise.all([
+      isPlatformFeatureEnabled("ai_coach"),
+      getEffectivePlatformQuotaLimits(),
+    ]);
+    if (!aiCoachEnabled) {
+      return NextResponse.json(
+        {
+          error: "AI Study Coach sedang dinonaktifkan oleh pengelola platform.",
+        },
+        { status: 503 }
+      );
+    }
+
     const isUnlimited = hasUnlimitedAiQuota(session);
-    const rateCheck = await checkAiPerMinuteRateLimit(userId, { isUnlimited });
+    const rateCheck = await checkAiPerMinuteRateLimit(userId, {
+      isUnlimited,
+      limitPerMinute: platformLimits.aiPerMinuteLimit,
+    });
     if (!rateCheck.allowed) {
       return NextResponse.json(
         {
           error: "Terlalu banyak permintaan dalam 1 menit.",
-          message: `Anda mengirim pesan terlalu cepat (maksimal ${PER_MINUTE_AI_MESSAGE_LIMIT} pesan per menit). Tunggu sebentar sebelum mengirim ulang.`,
+          message: `Anda mengirim pesan terlalu cepat (maksimal ${platformLimits.aiPerMinuteLimit} pesan per menit). Tunggu sebentar sebelum mengirim ulang.`,
           rateLimited: true,
         },
         { status: 429 }
       );
     }
 
-    const quotaCheck = await checkAndConsumeAiQuota(userId, { isUnlimited });
+    const quotaCheck = await checkAndConsumeAiQuota(userId, {
+      isUnlimited,
+      dailyLimit: platformLimits.aiDailyLimit,
+    });
     if (!quotaCheck.allowed) {
       return NextResponse.json(
         {
           error: "Batas kuota harian tercapai.",
-          message: `Anda telah mencapai batas ${DAILY_AI_MESSAGE_LIMIT} pesan per hari untuk AI Study Coach. Kuota akan direset otomatis besok (WIB).`,
+          message: `Anda telah mencapai batas ${platformLimits.aiDailyLimit} pesan per hari untuk AI Study Coach. Kuota akan direset otomatis besok (WIB).`,
           quotaExceeded: true,
         },
         { status: 429 }

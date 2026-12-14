@@ -13,6 +13,7 @@ import { assertCanMutate, requireUser } from "@/lib/auth/session";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
 import { logActivity } from "@/lib/activity";
 import { parseWibLocal } from "@/lib/datetime";
+import { isPlatformFeatureEnabled } from "@/lib/platform/config-loader";
 import {
   isPersonalTaskOwnedByUser,
   personalTaskInputSchema,
@@ -57,6 +58,10 @@ export async function createPersonalTaskAction(data: {
 }) {
   const session = await requireUser();
   assertCanMutate(session);
+  const personalTasksEnabled = await isPlatformFeatureEnabled("personal_tasks");
+  if (!personalTasksEnabled) {
+    throw new Error("Fitur tugas pribadi sedang dinonaktifkan oleh pengelola platform.");
+  }
   const userId = session.user!.id;
 
   const parsed = personalTaskInputSchema.parse({
@@ -114,6 +119,10 @@ export async function updatePersonalTaskAction(
 ) {
   const session = await requireUser();
   assertCanMutate(session);
+  const personalTasksEnabled = await isPlatformFeatureEnabled("personal_tasks");
+  if (!personalTasksEnabled) {
+    throw new Error("Fitur tugas pribadi sedang dinonaktifkan oleh pengelola platform.");
+  }
   const userId = session.user!.id;
 
   const existing = await prisma.task.findFirst({
@@ -178,6 +187,10 @@ export async function updatePersonalTaskAction(
 export async function setPersonalTaskStatusAction(taskId: string, status: TaskStatus) {
   const session = await requireUser();
   assertCanMutate(session);
+  const personalTasksEnabled = await isPlatformFeatureEnabled("personal_tasks");
+  if (!personalTasksEnabled) {
+    throw new Error("Fitur tugas pribadi sedang dinonaktifkan oleh pengelola platform.");
+  }
   const userId = session.user!.id;
 
   const parsed = personalTaskStatusSchema.parse({ status });
@@ -213,6 +226,10 @@ export async function setPersonalTaskStatusAction(taskId: string, status: TaskSt
 export async function deletePersonalTaskAction(taskId: string) {
   const session = await requireUser();
   assertCanMutate(session);
+  const personalTasksEnabled = await isPlatformFeatureEnabled("personal_tasks");
+  if (!personalTasksEnabled) {
+    throw new Error("Fitur tugas pribadi sedang dinonaktifkan oleh pengelola platform.");
+  }
   const userId = session.user!.id;
 
   const existing = await prisma.task.findFirst({

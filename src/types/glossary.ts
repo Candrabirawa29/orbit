@@ -1,3 +1,5 @@
+import type { FsrsState, KnowledgeMasterySummary } from "@/lib/glossary/fsrs";
+
 export interface GlossaryTermDto {
   id: string;
   userId: string;
@@ -11,6 +13,14 @@ export interface GlossaryTermDto {
   verified: boolean;
   box: number;
   nextReviewAt: string | null;
+  fsrsStability: number;
+  fsrsDifficulty: number;
+  fsrsElapsedDays: number;
+  fsrsScheduledDays: number;
+  fsrsReps: number;
+  fsrsLapses: number;
+  fsrsState: FsrsState;
+  fsrsLastReviewAt: string | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -19,6 +29,15 @@ export interface GlossaryTermDto {
     name: string;
     code: string | null;
   } | null;
+  linkedDocuments?: {
+    id: string;
+    title: string;
+  }[];
+}
+
+export interface DueGlossaryReviewQueueResult {
+  dueTerms: GlossaryTermDto[];
+  mastery: KnowledgeMasterySummary;
 }
 
 export interface CreateGlossaryTermInput {

@@ -19,7 +19,14 @@ import {
   ListGlossaryTermsQuery,
   ListGlossaryTermsResult,
   GlossaryActionResult,
+  DueGlossaryReviewQueueResult,
 } from "@/types/glossary";
+import {
+  computeKnowledgeMasterySummary,
+  FsrsRating,
+  FsrsState,
+  scheduleFsrsReview,
+} from "@/lib/glossary/fsrs";
 
 function serializeGlossaryTerm(term: {
   id: string;
@@ -34,10 +41,19 @@ function serializeGlossaryTerm(term: {
   verified: boolean;
   box: number;
   nextReviewAt: Date | null;
+  fsrsStability?: number;
+  fsrsDifficulty?: number;
+  fsrsElapsedDays?: number;
+  fsrsScheduledDays?: number;
+  fsrsReps?: number;
+  fsrsLapses?: number;
+  fsrsState?: FsrsState;
+  fsrsLastReviewAt?: Date | null;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   course?: { id: string; name: string; code: string | null } | null;
+  documentLinks?: { document: { id: string; title: string } }[];
 }): GlossaryTermDto {
   return {
     id: term.id,
@@ -52,6 +68,14 @@ function serializeGlossaryTerm(term: {
     verified: term.verified,
     box: term.box,
     nextReviewAt: term.nextReviewAt ? term.nextReviewAt.toISOString() : null,
+    fsrsStability: term.fsrsStability ?? 0,
+    fsrsDifficulty: term.fsrsDifficulty ?? 0,
+    fsrsElapsedDays: term.fsrsElapsedDays ?? 0,
+    fsrsScheduledDays: term.fsrsScheduledDays ?? 0,
+    fsrsReps: term.fsrsReps ?? 0,
+    fsrsLapses: term.fsrsLapses ?? 0,
+    fsrsState: term.fsrsState ?? "NEW",
+    fsrsLastReviewAt: term.fsrsLastReviewAt ? term.fsrsLastReviewAt.toISOString() : null,
     archivedAt: term.archivedAt ? term.archivedAt.toISOString() : null,
     createdAt: term.createdAt.toISOString(),
     updatedAt: term.updatedAt.toISOString(),
@@ -62,6 +86,10 @@ function serializeGlossaryTerm(term: {
           code: term.course.code,
         }
       : null,
+    linkedDocuments: term.documentLinks?.map((dl) => ({
+      id: dl.document.id,
+      title: dl.document.title,
+    })),
   };
 }
 
@@ -528,4 +556,127 @@ export async function getGlossaryUserTags(): Promise<string[]> {
   }
 
   return Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Mengambil antrean kartu jatuh tempo untuk sesi Active Recall (FSRS) + ringkasan Knowledge Mastery.
+ */
+export async function getDueGlossaryReviewQueueAction(
+  limit = 20
+): Promise<DueGlossaryReviewQueueResult> {
+  const user = await requireUser();
+  const userId = user.user!.id;
+  const now = new Date();
+  const safeLimit = Math.min(50, Math.max(1, Math.round(limit)));
+
+  const [allActiveCards, dueRecords] = await Promise.all([
+    prisma.glossaryTerm.findMany({
+      where: { userId, archivedAt: null },
+      select: {
+        box: true,
+        nextReviewAt: true,
+        fsrsStability: true,
+        fsrsDifficulty: true,
+        fsrsElapsedDays: true,
+        fsrsScheduledDays: true,
+        fsrsReps: true,
+        fsrsLapses: true,
+        fsrsState: true,
+        fsrsLastReviewAt: true,
+      },
+    }),
+    prisma.glossaryTerm.findMany({
+      where: {
+        userId,
+        archivedAt: null,
+        OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
+      },
+      orderBy: [{ nextReviewAt: "asc" }, { createdAt: "asc" }],
+      take: safeLimit,
+      include: {
+        course: { select: { id: true, name: true, code: true } },
+        documentLinks: {
+          take: 3,
+          include: {
+            document: { select: { id: true, title: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    dueTerms: dueRecords.map(serializeGlossaryTerm),
+    mastery: computeKnowledgeMasterySummary(allActiveCards, now),
+  };
+}
+
+/**
+ * Mencatat hasil Active Recall untuk 1 kartu GlossaryTerm menggunakan algoritma FSRS-4.5.
+ */
+export async function reviewGlossaryTermFsrsAction(input: {
+  termId: string;
+  rating: FsrsRating;
+}): Promise<GlossaryActionResult> {
+  const user = await requireUser();
+  assertCanMutate(user);
+  const userId = user.user!.id;
+
+  if (![1, 2, 3, 4].includes(input.rating)) {
+    return { success: false, error: "Nilai penilaian recall harus antara 1 (Ulangi) hingga 4 (Mudah)." };
+  }
+
+  const existing = await prisma.glossaryTerm.findFirst({
+    where: { id: input.termId, userId, archivedAt: null },
+    include: {
+      course: { select: { id: true, name: true, code: true } },
+      documentLinks: {
+        take: 3,
+        include: {
+          document: { select: { id: true, title: true } },
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    return { success: false, error: "Istilah tidak ditemukan atau sudah diarsipkan." };
+  }
+
+  const scheduled = scheduleFsrsReview(existing, input.rating, new Date());
+
+  const updated = await prisma.glossaryTerm.update({
+    where: { id: existing.id },
+    data: {
+      fsrsStability: scheduled.fsrsStability,
+      fsrsDifficulty: scheduled.fsrsDifficulty,
+      fsrsElapsedDays: scheduled.fsrsElapsedDays,
+      fsrsScheduledDays: scheduled.fsrsScheduledDays,
+      fsrsReps: scheduled.fsrsReps,
+      fsrsLapses: scheduled.fsrsLapses,
+      fsrsState: scheduled.fsrsState,
+      fsrsLastReviewAt: scheduled.fsrsLastReviewAt,
+      nextReviewAt: scheduled.nextReviewAt,
+      box: scheduled.derivedLeitnerBox,
+    },
+    include: {
+      course: { select: { id: true, name: true, code: true } },
+      documentLinks: {
+        take: 3,
+        include: {
+          document: { select: { id: true, title: true } },
+        },
+      },
+    },
+  });
+
+  revalidatePath("/app/glossary");
+  revalidatePath("/app/knowledge");
+  revalidatePath("/app/analytics");
+
+  return {
+    success: true,
+    data: serializeGlossaryTerm(updated),
+    term: serializeGlossaryTerm(updated),
+  };
 }

@@ -26,7 +26,7 @@ import { Loader2, Edit3, Link2, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 export interface EditMaterialTarget {
   id: string;
-  courseId: string;
+  courseId: string | null;
   topicId: string | null;
   title: string;
   description: string | null;

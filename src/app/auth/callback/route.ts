@@ -4,6 +4,7 @@ import { PlatformRole } from "@prisma/client";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { sanitizeRedirectNext } from "@/lib/auth/invite-logic";
+import { isPlatformFeatureEnabled } from "@/lib/platform/config-loader";
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "signup",
@@ -35,6 +36,12 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
 
   if (code) {
+    const googleOAuthEnabled = await isPlatformFeatureEnabled("google_oauth");
+    if (!googleOAuthEnabled) {
+      return NextResponse.redirect(
+        new URL("/login?error=oauth_disabled", origin)
+      );
+    }
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       return NextResponse.redirect(new URL("/login?error=callback_invalid", origin));

@@ -28,10 +28,12 @@ import { logActivity } from "@/lib/activity";
 import { LIMITS, isDemoOverrideEmail } from "@/lib/limits";
 import { createMaterialSchema, strictHttpsUrlSchema } from "@/lib/validations";
 
-function revalidateMaterialPaths(slug: string, courseId: string) {
+function revalidateMaterialPaths(slug: string, courseId: string | null) {
   revalidatePath(`/w/${slug}`, "layout");
   revalidatePath(`/w/${slug}/materials`);
-  revalidatePath(`/w/${slug}/materials/${courseId}`);
+  if (courseId) {
+    revalidatePath(`/w/${slug}/materials/${courseId}`);
+  }
   revalidatePath(`/p/${slug}`);
 }
 
@@ -73,7 +75,7 @@ export async function getCloudinaryUploadSignatureAction(
     });
     if ((wsStorage?.storageUsedBytes ?? 0) >= LIMITS.WORKSPACE_STORAGE_MAX_BYTES) {
       throw new Error(
-        "Kuota penyimpanan ruang belajar (100 MB) sudah penuh. Gunakan tautan eksternal atau hapus materi lama."
+        "Kuota penyimpanan ruang belajar sudah penuh. Gunakan tautan eksternal atau hapus materi lama."
       );
     }
   }
@@ -309,6 +311,9 @@ export async function updateMaterialAction(
       : existing.topicId;
 
   if (nextTopicId && nextTopicId !== existing.topicId) {
+    if (!existing.courseId) {
+      throw new Error("Materi ini tidak terikat pada mata kuliah.");
+    }
     const topic = await prisma.topic.findFirst({
       where: { id: nextTopicId, courseId: existing.courseId },
       select: { id: true },

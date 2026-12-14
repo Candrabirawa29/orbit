@@ -51,7 +51,7 @@ import { formatDateIndo } from "@/lib/date";
 
 export interface MaterialItem {
   id: string;
-  courseId: string;
+  courseId: string | null;
   topicId: string | null;
   title: string;
   description: string | null;

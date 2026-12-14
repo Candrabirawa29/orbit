@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MaterialProvider, MaterialVisibility } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireWorkspaceContext } from "@/lib/auth/session";
+import { getCurrentSession, requireWorkspaceContext } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 
@@ -32,24 +32,41 @@ export async function GET(
     },
   });
 
-  if (!material || !material.backupBlob || material.workspace.deletedAt || material.course.deletedAt) {
+  if (
+    !material ||
+    !material.backupBlob ||
+    material.workspace?.deletedAt ||
+    material.course?.deletedAt
+  ) {
     return NextResponse.json({ error: "Berkas materi tidak ditemukan." }, { status: 404 });
   }
 
-  const isPubliclyAccessible =
-    material.workspace.isPublic &&
-    material.visibility === MaterialVisibility.PUBLIC &&
-    !material.workspace.archivedAt &&
-    !material.course.archivedAt;
+  const isPubliclyAccessible = Boolean(
+    material.workspace &&
+      material.workspace.isPublic &&
+      material.visibility === MaterialVisibility.PUBLIC &&
+      !material.workspace.archivedAt &&
+      !material.course?.archivedAt
+  );
 
   if (!isPubliclyAccessible) {
-    try {
-      await requireWorkspaceContext(material.workspaceId);
-    } catch {
-      return NextResponse.json(
-        { error: "Akses ditolak: Anda harus menjadi anggota ruang untuk mengunduh berkas ini." },
-        { status: 403 }
-      );
+    if (!material.workspaceId) {
+      const session = await getCurrentSession();
+      if (!session.user || session.user.id !== material.uploadedById) {
+        return NextResponse.json(
+          { error: "Akses ditolak: Berkas materi pribadi hanya dapat diunduh oleh pemiliknya." },
+          { status: 403 }
+        );
+      }
+    } else {
+      try {
+        await requireWorkspaceContext(material.workspaceId);
+      } catch {
+        return NextResponse.json(
+          { error: "Akses ditolak: Anda harus menjadi anggota ruang untuk mengunduh berkas ini." },
+          { status: 403 }
+        );
+      }
     }
   }
 

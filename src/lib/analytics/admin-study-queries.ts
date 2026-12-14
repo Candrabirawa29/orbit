@@ -1,5 +1,6 @@
 import { Prisma, StudyShareMode, WorkspaceRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 import { wibLocal } from "@/lib/analytics/study-queries";
 import {
   formatWib,
@@ -9,11 +10,29 @@ import {
 } from "@/lib/datetime";
 import {
   AdminStudyPeriod,
+  CohortPrivacyPolicyStatus,
   WorkspaceActivityTrendPoint,
   WorkspaceMemberStudySummaryListResponse,
   WorkspaceMemberStudySummaryRow,
   WorkspaceStudyOverviewKpis,
 } from "@/types/admin-study-analytics";
+
+export function evaluateCohortPrivacyPolicy(params: {
+  sharedMembersCount: number;
+  minCohortSize?: number;
+  demoOverride?: boolean;
+}): CohortPrivacyPolicyStatus {
+  const cohortThreshold = params.minCohortSize ?? LIMITS.COHORT_K_ANONYMITY_MIN;
+  const isCohortSufficient = params.sharedMembersCount >= cohortThreshold;
+  const demoAllowed = Boolean(params.demoOverride);
+  const canDisplayCohortAggregates = isCohortSufficient || demoAllowed;
+  return {
+    cohortThreshold,
+    isCohortSufficient,
+    canDisplayCohortAggregates,
+    isDemoRelaxed: !isCohortSufficient && demoAllowed,
+  };
+}
 
 function calculatePercentDelta(current: number, previous: number): number | null {
   if (previous === 0) return null;
@@ -198,6 +217,39 @@ export async function getWorkspaceStudyOverviewKpis(
   const shareParticipationRate =
     totalMembers > 0 ? Math.round((sharedMembersCount / totalMembers) * 100) : 0;
 
+  const cohortPrivacy = evaluateCohortPrivacyPolicy({
+    sharedMembersCount,
+    minCohortSize: LIMITS.COHORT_K_ANONYMITY_MIN,
+    demoOverride: LIMITS.ENABLE_DEMO_OVERRIDE,
+  });
+
+  if (!cohortPrivacy.canDisplayCohortAggregates) {
+    return {
+      workspaceId,
+      totalMembers,
+      sharedMembersCount,
+      hiddenMembersCount,
+      activeSharedUsers: 0,
+      totalCompletedSessions: 0,
+      totalStudyMinutes: 0,
+      avgMinutesPerSharedUser: 0,
+      shareParticipationRate,
+      cohortPrivacy,
+      prevPeriod: {
+        activeSharedUsers: 0,
+        totalCompletedSessions: 0,
+        totalStudyMinutes: 0,
+        avgMinutesPerSharedUser: 0,
+      },
+      deltas: {
+        activeUsersPercent: null,
+        completedSessionsPercent: null,
+        studyMinutesPercent: null,
+        avgMinutesPercent: null,
+      },
+    };
+  }
+
   const currentPeriodRows = await prisma.$queryRaw<
     {
       active_users: number;
@@ -267,6 +319,7 @@ export async function getWorkspaceStudyOverviewKpis(
     totalStudyMinutes,
     avgMinutesPerSharedUser,
     shareParticipationRate,
+    cohortPrivacy,
     prevPeriod: {
       activeSharedUsers: prevActiveUsers,
       totalCompletedSessions: prevCompletedSessions,
@@ -301,6 +354,18 @@ export async function getWorkspaceActivityTrends(
   prevStartKey?: string,
   prevEndKey?: string
 ): Promise<WorkspaceActivityTrendPoint[]> {
+  const sharedMembersCount = await prisma.workspaceMember.count({
+    where: { workspaceId, studyShareMode: StudyShareMode.SHARED },
+  });
+  const cohortPrivacy = evaluateCohortPrivacyPolicy({
+    sharedMembersCount,
+    minCohortSize: LIMITS.COHORT_K_ANONYMITY_MIN,
+    demoOverride: LIMITS.ENABLE_DEMO_OVERRIDE,
+  });
+  if (!cohortPrivacy.canDisplayCohortAggregates) {
+    return [];
+  }
+
   const currentRows = await prisma.$queryRaw<
     {
       day_key: string;
@@ -404,7 +469,7 @@ export async function getWorkspaceMemberStudySummaryList(params: {
   startDateKey: string;
   endDateKey: string;
 }): Promise<WorkspaceMemberStudySummaryListResponse> {
-  const { workspaceId, startDateKey, endDateKey } = params;
+  const { workspaceId } = params;
   const searchTerm = params.search?.trim().toLowerCase() ?? "";
 
   const memberRecords = await prisma.workspaceMember.findMany({
@@ -431,42 +496,10 @@ export async function getWorkspaceMemberStudySummaryList(params: {
     },
   });
 
-  const sessionAggRows = await prisma.$queryRaw<
-    {
-      user_id: string;
-      total_minutes: number;
-      completed_sessions: number;
-    }[]
-  >(Prisma.sql`
-    SELECT
-      fs."userId" AS user_id,
-      ROUND(COALESCE(SUM(fs."accumulatedSec") FILTER (WHERE fs."status" = 'COMPLETED' OR (fs."status" = 'STOPPED_EARLY' AND fs."accumulatedSec" > 0)), 0) / 60.0)::integer AS total_minutes,
-      COUNT(fs.id) FILTER (WHERE fs."status" = 'COMPLETED')::integer AS completed_sessions
-    FROM "focus_sessions" fs
-    INNER JOIN "workspace_members" wm
-      ON wm."profileId" = fs."userId"
-      AND wm."workspaceId" = ${workspaceId}
-      AND wm."studyShareMode" = 'SHARED'
-    WHERE fs."workspaceId" = ${workspaceId}
-      AND fs."status" != 'CANCELLED'
-      AND ${wibLocal('fs."startedAt"')} >= (${startDateKey} || ' 00:00:00')::timestamp
-      AND ${wibLocal('fs."startedAt"')} <= (${endDateKey} || ' 23:59:59.999')::timestamp
-    GROUP BY fs."userId";
-  `);
-
-  const statsMap = new Map(
-    sessionAggRows.map((r) => [
-      r.user_id,
-      {
-        minutes: Number(r.total_minutes) || 0,
-        sessions: Number(r.completed_sessions) || 0,
-      },
-    ])
-  );
-
   let sharedCount = 0;
   let hiddenCount = 0;
 
+  // Privasi k-anonymity: daftar anggota TIDAK pernah mengembalikan menit/sesi per individu.
   const allRows: WorkspaceMemberStudySummaryRow[] = memberRecords.map((m) => {
     const isShared = m.studyShareMode === StudyShareMode.SHARED;
     if (isShared) {
@@ -474,15 +507,14 @@ export async function getWorkspaceMemberStudySummaryList(params: {
     } else {
       hiddenCount += 1;
     }
-    const stat = isShared ? statsMap.get(m.profileId) : undefined;
     return {
       profileId: m.profileId,
       name: m.profile.name?.trim() || "Anggota",
       avatarUrl: m.profile.avatarUrl,
       role: m.role,
       studyShareMode: m.studyShareMode,
-      totalStudyMinutes: isShared ? (stat?.minutes ?? 0) : null,
-      completedSessionsCount: isShared ? (stat?.sessions ?? 0) : null,
+      totalStudyMinutes: null,
+      completedSessionsCount: null,
     };
   });
 

@@ -21,6 +21,7 @@ import {
 import {
   BREATHING_PRESETS,
   BREATHING_PRESET_MAP,
+  BREATHING_SAFETY_NOTICE,
   BREATHING_TARGET_MINUTES_OPTIONS,
   BREATHING_MOODS,
   BreathingMoodKey,
@@ -96,7 +97,7 @@ const PHASE_VISUALS: Record<
 export function BoxBreathingStudio({
   initialVolume = 80,
   source = "STANDALONE",
-  defaultPattern = "BOX_4444",
+  defaultPattern = "CYCLIC_SIGHING",
   defaultTargetMinutes = 2,
   compact = false,
   onSessionSaved,
@@ -753,6 +754,10 @@ export function BoxBreathingStudio({
               );
             })}
           </div>
+
+          <p className="text-[11px] text-center text-muted-foreground max-w-xl mx-auto rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 leading-relaxed">
+            {BREATHING_SAFETY_NOTICE}
+          </p>
 
           {/* Kustomisasi detik bila pola CUSTOM aktif */}
           {patternKey === "CUSTOM" && canSwitchPattern && (

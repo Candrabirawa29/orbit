@@ -5,10 +5,11 @@ import { visibleCoursesWhere } from "@/lib/courses/course-filter";
 import { canCreateTask } from "@/lib/auth/rbac";
 import { TaskKanban } from "@/components/tasks/TaskKanban";
 import { TaskList } from "@/components/tasks/TaskList";
+import { TaskCalendar } from "@/components/tasks/TaskCalendar";
 import { TaskFormDialog } from "@/components/tasks/TaskFormDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { CheckSquare, Kanban, List } from "lucide-react";
+import { CalendarDays, CheckSquare, Kanban, List } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,10 @@ export default async function WorkspaceTasksPage({ params }: WorkspaceTasksPageP
             <List className="h-3.5 w-3.5" />
             Daftar Tugas
           </TabsTrigger>
+          <TabsTrigger value="calendar" className="text-xs gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5" />
+            Kalender Tenggat
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="kanban">
@@ -113,6 +118,10 @@ export default async function WorkspaceTasksPage({ params }: WorkspaceTasksPageP
 
         <TabsContent value="list">
           <TaskList context={ctx} tasks={tasks} courses={courses} members={members} />
+        </TabsContent>
+
+        <TabsContent value="calendar">
+          <TaskCalendar context={ctx} tasks={tasks} courses={courses} members={members} />
         </TabsContent>
       </Tabs>
     </div>

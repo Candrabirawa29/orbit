@@ -169,6 +169,14 @@ enum ActivityAction {
 enum FocusMode {
   FOCUS
   STOPWATCH
+  FLOWTIME
+}
+
+enum FsrsCardState {
+  NEW
+  LEARNING
+  REVIEW
+  RELEARNING
 }
 
 enum FocusSessionStatus {
@@ -268,6 +276,7 @@ model Profile {
   reviewedStudyDocuments StudyDocument[]        @relation("ReviewedStudyDocuments")
   documentFolders        DocumentFolder[]       @relation("UserDocumentFolders")
   documentTags           DocumentTag[]          @relation("UserDocumentTags")
+  weeklyLearningReviews  WeeklyLearningReview[] @relation("UserWeeklyLearningReviews")
 
   // Platform Control Center Governance (SetNull on delete to preserve audit/revision integrity)
   platformAuditLogs       PlatformAuditLog[]         @relation("PlatformAuditActor")
@@ -473,8 +482,8 @@ model Topic {
 
 model Material {
   id           String             @id @default(uuid())
-  workspaceId  String
-  courseId     String
+  workspaceId  String? // null = Materi Pribadi (solo, 0 workspace memberships)
+  courseId     String? // null = Materi Mandiri tanpa mata kuliah
   topicId      String? // null = "Umum"
   title        String
   description  String?
@@ -493,13 +502,14 @@ model Material {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  workspace  Workspace?      @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  course     Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
   topic      Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
   uploadedBy Profile?        @relation("MaterialUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   backupBlob FileBackupBlob?
 
   @@index([workspaceId, deletedAt])
+  @@index([uploadedById, workspaceId, deletedAt])
   @@index([courseId])
   @@index([topicId])
   @@index([visibility])
@@ -789,12 +799,20 @@ model GlossaryTerm {
   courseId        String?
   tags            String[]
   source          String?
-  verified        Boolean   @default(false)
-  box             Int       @default(1)
+  verified        Boolean       @default(false)
+  box             Int           @default(1) // Legacy Leitner compatibility (derived from FSRS)
   nextReviewAt    DateTime?
-  archivedAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  fsrsStability     Float         @default(0)
+  fsrsDifficulty    Float         @default(0)
+  fsrsElapsedDays   Int           @default(0)
+  fsrsScheduledDays Int           @default(0)
+  fsrsReps          Int           @default(0)
+  fsrsLapses        Int           @default(0)
+  fsrsState         FsrsCardState @default(NEW)
+  fsrsLastReviewAt  DateTime?
+  archivedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   user          Profile            @relation("UserGlossaryTerms", fields: [userId], references: [id], onDelete: Cascade)
   workspace     Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
@@ -803,11 +821,31 @@ model GlossaryTerm {
 
   @@unique([userId, termKey])
   @@index([userId, archivedAt])
+  @@index([userId, nextReviewAt])
   @@index([userId, workspaceId])
   @@index([userId, courseId])
   @@index([courseId])
   @@index([workspaceId])
   @@map("glossary_terms")
+}
+
+model WeeklyLearningReview {
+  id              String   @id @default(uuid())
+  userId          String
+  weekStartKey    String // YYYY-MM-DD (Senin WIB)
+  winsText        String   @db.Text
+  blockersText    String?  @db.Text
+  nextWeekFocus   String?  @db.Text
+  confidenceScore Int? // 1..5 self-rated mastery readiness
+  snapshotJson    Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user Profile @relation("UserWeeklyLearningReviews", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStartKey])
+  @@index([userId, weekStartKey])
+  @@map("weekly_learning_reviews")
 }
 
 model BreathingSession {

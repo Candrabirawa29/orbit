@@ -42,7 +42,7 @@ export interface PublicWorkspacePreviewData {
       id: string;
       name: string;
       code: string | null;
-    };
+    } | null;
   }>;
 }
 
@@ -183,7 +183,7 @@ export function PublicWorkspacePreview({
                       <div className="min-w-0">
                         <p className="font-semibold text-sm truncate">{mat.title}</p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                          {mat.course.name}
+                          {mat.course?.name ?? "Umum"}
                         </p>
                       </div>
                       <Badge variant="outline" className="text-[10px] shrink-0">

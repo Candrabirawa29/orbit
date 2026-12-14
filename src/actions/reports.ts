@@ -69,7 +69,7 @@ export async function createContentReportAction(input: {
         workspace: { select: { id: true, slug: true, isPublic: true, deletedAt: true } },
       },
     });
-    if (!mat || mat.workspace.deletedAt) {
+    if (!mat || !mat.workspace || mat.workspace.deletedAt) {
       throw new Error("Materi target laporan tidak ditemukan.");
     }
     const isMember = session.workspaces.some((w) => w.id === mat.workspaceId);

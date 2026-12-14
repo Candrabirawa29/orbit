@@ -8,7 +8,7 @@ import {
 } from "@/types/focus";
 
 export interface FocusSessionInput {
-  mode: "FOCUS" | "STOPWATCH";
+  mode: "FOCUS" | "STOPWATCH" | "FLOWTIME";
   plannedSec: number;
   initialPlannedSec?: number | null;
   startedAt: Date | string | number;
@@ -43,7 +43,7 @@ export interface FocusClockResult {
 }
 
 export interface FocusClockSessionInput {
-  mode?: "FOCUS" | "STOPWATCH" | null;
+  mode?: "FOCUS" | "STOPWATCH" | "FLOWTIME" | null;
   status: "RUNNING" | "PAUSED" | "COMPLETED" | "STOPPED_EARLY" | "CANCELLED" | string;
   accumulatedSec: number;
   plannedSec?: number | null;
@@ -115,7 +115,7 @@ export function getFocusClock(
   const accumulatedSec = rawAccumulated;
   const plannedSec = rawPlanned;
 
-  const isFocusMode = (session.mode ?? "FOCUS") !== "STOPWATCH";
+  const isFocusMode = (session.mode ?? "FOCUS") === "FOCUS";
   const isRunning = session.status === "RUNNING";
   const isPaused = session.status === "PAUSED";
   const isCompleted = session.status === "COMPLETED";
@@ -563,15 +563,15 @@ export function reconcileFocusSessionState({
 export function deriveStatus(
   focusSec: number,
   plannedSec: number,
-  mode: "FOCUS" | "STOPWATCH",
+  mode: "FOCUS" | "STOPWATCH" | "FLOWTIME",
   initialPlannedSec?: number | null
 ): "COMPLETED" | "STOPPED_EARLY" | null {
   if (focusSec < 60) {
     return null; // Di bawah 60 detik tidak disimpan
   }
 
-  if (mode === "STOPWATCH") {
-    return "COMPLETED"; // Stopwatch tidak punya target
+  if (mode === "STOPWATCH" || mode === "FLOWTIME") {
+    return "COMPLETED"; // Stopwatch & Flowtime bersifat fleksibel tanpa batas kaku
   }
 
   const targetToCheck = initialPlannedSec ?? plannedSec;
@@ -631,7 +631,7 @@ export interface FocusActionButton {
 
 export interface FocusViewStateInput {
   kind?: FocusStateKind;
-  mode?: "FOCUS" | "STOPWATCH" | null;
+  mode?: "FOCUS" | "STOPWATCH" | "FLOWTIME" | null;
   status?: "RUNNING" | "PAUSED" | "COMPLETED" | "STOPPED_EARLY" | "CANCELLED" | string;
   focusSec?: number;
   plannedSec?: number;
@@ -676,8 +676,8 @@ export function resolveFocusStateKind(input: FocusViewStateInput): FocusStateKin
     return "READY";
   }
 
-  const isStopwatch = (input.mode ?? "FOCUS") === "STOPWATCH";
-  if (!isStopwatch && (input.isTargetReached || input.clockPhase === "TARGET_REACHED")) {
+  const isOpenEnded = (input.mode ?? "FOCUS") !== "FOCUS";
+  if (!isOpenEnded && (input.isTargetReached || input.clockPhase === "TARGET_REACHED")) {
     return "TARGET_REACHED";
   }
 
@@ -707,7 +707,8 @@ export function resolveFocusStateKind(input: FocusViewStateInput): FocusStateKin
  */
 export function getFocusView(state: FocusViewStateInput): FocusViewResult {
   const kind = resolveFocusStateKind(state);
-  const isStopwatch = (state.mode ?? "FOCUS") === "STOPWATCH";
+  const isOpenEnded = (state.mode ?? "FOCUS") !== "FOCUS";
+  const isFlowtime = state.mode === "FLOWTIME";
   const focusSec = Math.max(0, state.focusSec ?? 0);
   const plannedSec = Math.max(0, state.plannedSec ?? 1500);
   const remainingSec = Math.max(0, state.remainingSec ?? 0);
@@ -730,8 +731,12 @@ export function getFocusView(state: FocusViewStateInput): FocusViewResult {
     case "RUNNING":
       return {
         kind: "RUNNING",
-        pesan: isStopwatch ? "Stopwatch berjalan" : "Sedang fokus belajar",
-        teksTengah: isStopwatch ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec),
+        pesan: isFlowtime
+          ? "Flowtime berjalan"
+          : isOpenEnded
+          ? "Stopwatch berjalan"
+          : "Sedang fokus belajar",
+        teksTengah: isOpenEnded ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec),
         teksKecil: `Akumulasi: ${formatSecToMMSS(focusSec)}`,
         teksOverdue: null,
         tombolUtama: { action: "PAUSE", label: "Jeda" },
@@ -743,7 +748,7 @@ export function getFocusView(state: FocusViewStateInput): FocusViewResult {
       return {
         kind: "PAUSED",
         pesan: "Sesi dijeda",
-        teksTengah: isStopwatch ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec),
+        teksTengah: isOpenEnded ? formatSecToMMSS(focusSec) : formatSecToMMSS(remainingSec),
         teksKecil: `Akumulasi: ${formatSecToMMSS(focusSec)}`,
         teksOverdue: null,
         tombolUtama: { action: "RESUME", label: "Lanjut" },
@@ -793,5 +798,108 @@ export function getFocusView(state: FocusViewStateInput): FocusViewResult {
         tombolSekunder: [],
         menuLainnya: [],
       };
+  }
+}
+
+export interface FlowtimeBreakRecommendation {
+  recommendedBreakMin: number;
+  recommendedBreakSec: number;
+  breakType: "SHORT_BREAK" | "LONG_BREAK";
+  rationale: string;
+}
+
+/**
+ * Rekomendasi jeda proporsional Work-Rest (Flowtime / WB-07) berdasarkan durasi fokus aktual.
+ */
+export function computeFlowtimeBreakRecommendation(
+  elapsedFocusSec: number
+): FlowtimeBreakRecommendation {
+  const focusMin = Math.max(0, Math.floor(elapsedFocusSec / 60));
+  if (focusMin < 25) {
+    return {
+      recommendedBreakMin: 5,
+      recommendedBreakSec: 5 * 60,
+      breakType: "SHORT_BREAK",
+      rationale: "Fokus < 25 mnt -> jeda singkat 5 menit (cocok dengan Cyclic Sighing 1–2 mnt).",
+    };
+  }
+  if (focusMin < 50) {
+    return {
+      recommendedBreakMin: 8,
+      recommendedBreakSec: 8 * 60,
+      breakType: "SHORT_BREAK",
+      rationale: "Fokus 25–49 mnt -> jeda pemulihan 8 menit untuk menjaga atensi berkelanjutan.",
+    };
+  }
+  if (focusMin < 90) {
+    return {
+      recommendedBreakMin: 12,
+      recommendedBreakSec: 12 * 60,
+      breakType: "SHORT_BREAK",
+      rationale: "Fokus 50–89 mnt -> jeda sedang 12 menit (bangun, hidrasi, & relaksasi mata).",
+    };
+  }
+  return {
+    recommendedBreakMin: 18,
+    recommendedBreakSec: 18 * 60,
+    breakType: "LONG_BREAK",
+    rationale: "Fokus >= 90 mnt -> jeda panjang 18 menit untuk memulihkan kelelahan kognitif.",
+  };
+}
+
+export interface PersistedBreakPayload {
+  type: "SHORT_BREAK" | "LONG_BREAK" | "NONE";
+  plannedSec: number;
+  accumulatedSec: number;
+  lastResumedAt: number | null;
+  status: "RUNNING" | "PAUSED" | "COMPLETED";
+}
+
+/**
+ * Memvalidasi & memulihkan state istirahat persisten dari localStorage secara aman
+ * (menolak payload rusak dan menandai selesai bila kedaluwarsa jauh melampaui plannedSec).
+ */
+export function parsePersistedBreakState(
+  raw: string | null | undefined,
+  nowMs: number = Date.now()
+): PersistedBreakPayload | null {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    if (!obj || typeof obj !== "object") return null;
+
+    const type = obj.type;
+    const status = obj.status;
+    const plannedSec = Number(obj.plannedSec);
+    const accumulatedSec = Number(obj.accumulatedSec);
+    const lastResumedAt =
+      obj.lastResumedAt === null || obj.lastResumedAt === undefined
+        ? null
+        : Number(obj.lastResumedAt);
+
+    if (type !== "SHORT_BREAK" && type !== "LONG_BREAK") return null;
+    if (status !== "RUNNING" && status !== "PAUSED") return null;
+    if (!Number.isFinite(plannedSec) || plannedSec < 30 || plannedSec > 7200) return null;
+    if (!Number.isFinite(accumulatedSec) || accumulatedSec < 0 || accumulatedSec > 7200) return null;
+    if (status === "RUNNING" && (lastResumedAt === null || !Number.isFinite(lastResumedAt))) {
+      return null;
+    }
+
+    if (status === "RUNNING" && lastResumedAt !== null) {
+      const elapsedSinceResume = Math.max(0, Math.floor((nowMs - lastResumedAt) / 1000));
+      if (accumulatedSec + elapsedSinceResume > plannedSec + 7200) {
+        return null;
+      }
+    }
+
+    return {
+      type,
+      plannedSec: Math.round(plannedSec),
+      accumulatedSec: Math.round(accumulatedSec),
+      lastResumedAt: lastResumedAt !== null ? Math.round(lastResumedAt) : null,
+      status,
+    };
+  } catch {
+    return null;
   }
 }
