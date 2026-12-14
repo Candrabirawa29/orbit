@@ -729,19 +729,164 @@ export async function getSharedStudyDocumentDetail(
   };
 }
 
+export function isDocumentAccessibleForAi(
+  doc: {
+    ownerId: string;
+    visibility: string;
+    workspaceId: string | null;
+    archivedAt?: Date | null;
+    deletedAt?: Date | null;
+  },
+  actor: {
+    userId: string;
+    activeWorkspaceIds: string[];
+    aiConsent: boolean;
+  }
+): boolean {
+  if (!actor.aiConsent) return false;
+  if (doc.archivedAt || doc.deletedAt) return false;
+  if (doc.ownerId === actor.userId) return true;
+  if (
+    doc.visibility === "WORKSPACE" &&
+    doc.workspaceId !== null &&
+    actor.activeWorkspaceIds.includes(doc.workspaceId)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * Helper aman untuk integrasi AI Study Coach di masa depan:
- * Hanya membaca teks dokumen apabila user adalah pemilik sah DAN aiConsent aktif.
+ * Helper aman untuk integrasi AI Study Coach (Fase 2 Tenant-Scoped RAG):
+ * Hanya membaca teks dokumen apabila aiConsent aktif DAN dokumen dimiliki user sendiri
+ * atau bertanda WORKSPACE di ruang tempat user terverifikasi aktif.
  */
-export async function getDocumentContextForAi(userId: string, docId: string) {
+export async function getDocumentContextForAi(
+  userId: string,
+  docId: string,
+  activeWorkspaceIds: string[] = []
+) {
   const [pref, doc] = await Promise.all([
     prisma.studyPreference.findUnique({ where: { userId }, select: { aiConsent: true } }),
     prisma.studyDocument.findFirst({
-      where: { id: docId, ownerId: userId, archivedAt: null, deletedAt: null },
-      select: { id: true, title: true, type: true, plainText: true, wordCount: true },
+      where: {
+        id: docId,
+        archivedAt: null,
+        deletedAt: null,
+        OR: [
+          { ownerId: userId },
+          ...(activeWorkspaceIds.length > 0
+            ? [{ visibility: ContentScope.WORKSPACE, workspaceId: { in: activeWorkspaceIds } }]
+            : []),
+        ],
+      },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        plainText: true,
+        wordCount: true,
+        ownerId: true,
+        visibility: true,
+        workspaceId: true,
+        archivedAt: true,
+        deletedAt: true,
+      },
     }),
   ]);
 
-  if (!pref?.aiConsent || !doc) return null;
-  return doc;
+  if (
+    !doc ||
+    !isDocumentAccessibleForAi(doc, {
+      userId,
+      activeWorkspaceIds,
+      aiConsent: Boolean(pref?.aiConsent),
+    })
+  ) {
+    return null;
+  }
+
+  return {
+    id: doc.id,
+    title: doc.title,
+    type: doc.type,
+    plainText: doc.plainText.slice(0, 2000),
+    wordCount: doc.wordCount,
+  };
+}
+
+/**
+ * Mencari hingga `limit` dokumen relevan secara aman dalam scope tenant user (owner sendiri / workspace aktif).
+ */
+export async function searchRelevantDocumentsForAi(
+  userId: string,
+  query: string,
+  activeWorkspaceIds: string[] = [],
+  limit = 2
+) {
+  const pref = await prisma.studyPreference.findUnique({
+    where: { userId },
+    select: { aiConsent: true },
+  });
+  if (!pref?.aiConsent) return [];
+
+  const keywords = query
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .slice(0, 4);
+
+  const scopeFilter: Prisma.StudyDocumentWhereInput[] = [
+    { ownerId: userId },
+    ...(activeWorkspaceIds.length > 0
+      ? [{ visibility: ContentScope.WORKSPACE, workspaceId: { in: activeWorkspaceIds } }]
+      : []),
+  ];
+
+  const docs = await prisma.studyDocument.findMany({
+    where: {
+      archivedAt: null,
+      deletedAt: null,
+      AND: [
+        { OR: scopeFilter },
+        ...(keywords.length > 0
+          ? [
+              {
+                OR: keywords.flatMap((kw) => [
+                  { title: { contains: kw, mode: "insensitive" as const } },
+                  { plainText: { contains: kw, mode: "insensitive" as const } },
+                ]),
+              },
+            ]
+          : []),
+      ],
+    },
+    orderBy: { updatedAt: "desc" },
+    take: Math.min(3, Math.max(1, limit)),
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      plainText: true,
+      ownerId: true,
+      visibility: true,
+      workspaceId: true,
+    },
+  });
+
+  return docs
+    .filter((d) =>
+      isDocumentAccessibleForAi(d, {
+        userId,
+        activeWorkspaceIds,
+        aiConsent: true,
+      })
+    )
+    .map((d) => ({
+      id: d.id,
+      title: d.title,
+      type: d.type,
+      excerpt: d.plainText.slice(0, 1200),
+    }));
 }

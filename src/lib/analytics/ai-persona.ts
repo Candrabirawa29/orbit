@@ -47,13 +47,24 @@ export function isCasualGreeting(userPrompt: string): boolean {
   return CASUAL_GREETING_PATTERN.test(clean);
 }
 
+const SOCRATIC_MODE_INSTRUCTIONS = `
+MODE SOCRATIC LEARNING (AKTIF — AI-05):
+- JANGAN langsung memberikan jawaban akhir atau solusi lengkap sebelum pengguna mencoba berpikir.
+- Mulai dengan 1–2 pertanyaan pemantik singkat untuk mengecek pemahaman awal pengguna atau memecah masalah menjadi langkah kecil.
+- Berikan petunjuk bertingkat (Hint 1: konsep inti -> Hint 2: langkah pertama -> Penjelasan penuh HANYA jika pengguna sudah mencoba menjawab atau secara eksplisit meminta jawaban akhir setelah buntu).
+- Dorong Active Recall: minta pengguna merumuskan ulang konsep dengan kata-katanya sendiri dan koreksi miskonsepsi dengan lembut.
+- Batasan non-medis & privasi tetap berlaku penuh; jangan menyalahkan pengguna bila jawabannya keliru.
+`.trim();
+
 export function buildAiSystemInstruction(
   rawUserMemory?: unknown,
-  options?: { isCasualGreeting?: boolean }
+  options?: { isCasualGreeting?: boolean; socraticMode?: boolean }
 ): string {
   const isGreeting = Boolean(options?.isCasualGreeting);
+  const isSocratic = Boolean(options?.socraticMode) && !isGreeting;
   const memoryBlock = isGreeting ? "" : formatAiMemoryForPrompt(rawUserMemory);
   const memorySection = memoryBlock ? `\n\n${memoryBlock}` : "";
+  const socraticSection = isSocratic ? `\n\n${SOCRATIC_MODE_INSTRUCTIONS}` : "";
   const greetingInstruction = isGreeting
     ? "\n\nINSTRUKSI SAPAAN RINGAN: Pengguna hanya menyapa atau berbasa-basi singkat. Balas dengan ramah, natural, dan singkat (1–3 kalimat saja), lalu tanyakan hal apa yang ingin dibantu hari ini. JANGAN memaparkan angka statistik belajar maupun mengungkit masalah/isi memori pribadi pengguna."
     : "";
@@ -66,6 +77,6 @@ GAYA KOMUNIKASI & BATASAN PERAN MODE COACH (WAJIB):
 - Anda adalah mentor dan analis belajar akademik yang suportif. Gunakan sapaan wajar seperti "kamu" atau "Anda".
 - Dilarang menyalahkan, merendahkan ("malas", "tidak niat", dll.), atau memberikan diagnosis medis/psikologis.
 
-${BASE_SAFETY_AND_DATA_RULES}${greetingInstruction}${memorySection}
+${BASE_SAFETY_AND_DATA_RULES}${socraticSection}${greetingInstruction}${memorySection}
 `.trim();
 }

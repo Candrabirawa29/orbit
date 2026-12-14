@@ -4,6 +4,16 @@ import { StudyPreferenceDto } from "@/types/focus";
 import type { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import type { BreathingSummaryDto } from "@/lib/focus/breathing-logic";
 import type { KnowledgeMasterySummary } from "@/lib/glossary/fsrs";
+import type { LightweightKnowledgeMapSummary } from "@/lib/experiments/knowledge-graph-logic";
+import type { AdaptiveStudyPlanResult } from "@/lib/experiments/adaptive-planner-logic";
+
+export interface GatedExperimentsPayload {
+  knowledgeLinksEnabled: boolean;
+  adaptivePlannerEnabled: boolean;
+  readinessCheckInEnabled: boolean;
+  knowledgeMap: LightweightKnowledgeMapSummary | null;
+  adaptivePlan: AdaptiveStudyPlanResult | null;
+}
 
 export interface OutcomeMetricsDto {
   activeRecallMastery: KnowledgeMasterySummary;
@@ -98,4 +108,5 @@ export interface StudyAnalyticsDashboardData {
   outcomeMetrics?: OutcomeMetricsDto;
   currentWeekStartKey?: string;
   currentWeeklyReview?: WeeklyLearningReviewDto | null;
+  experiments?: GatedExperimentsPayload;
 }

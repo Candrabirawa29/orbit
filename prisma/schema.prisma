@@ -179,6 +179,12 @@ enum FsrsCardState {
   RELEARNING
 }
 
+enum GoalCheckInStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
 enum FocusSessionStatus {
   RUNNING
   PAUSED
@@ -277,6 +283,7 @@ model Profile {
   documentFolders        DocumentFolder[]       @relation("UserDocumentFolders")
   documentTags           DocumentTag[]          @relation("UserDocumentTags")
   weeklyLearningReviews  WeeklyLearningReview[] @relation("UserWeeklyLearningReviews")
+  goalCheckIns           WorkspaceGoalCheckIn[] @relation("UserWorkspaceGoalCheckIns")
 
   // Platform Control Center Governance (SetNull on delete to preserve audit/revision integrity)
   platformAuditLogs       PlatformAuditLog[]         @relation("PlatformAuditActor")
@@ -327,6 +334,7 @@ model Workspace {
   activityLogs     ActivityLog[]
   contentReports   ContentReport[]
   featureOverrides WorkspaceFeatureOverride[]
+  goalCheckIns     WorkspaceGoalCheckIn[]
 
   @@index([slug])
   @@index([isPublic, archivedAt, deletedAt])
@@ -846,6 +854,25 @@ model WeeklyLearningReview {
   @@unique([userId, weekStartKey])
   @@index([userId, weekStartKey])
   @@map("weekly_learning_reviews")
+}
+
+model WorkspaceGoalCheckIn {
+  id           String            @id @default(uuid())
+  workspaceId  String
+  profileId    String
+  weekStartKey String // YYYY-MM-DD (Senin WIB)
+  goalText     String            @db.Text
+  status       GoalCheckInStatus @default(PLANNED)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profile   Profile   @relation("UserWorkspaceGoalCheckIns", fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, profileId, weekStartKey])
+  @@index([workspaceId, weekStartKey])
+  @@index([profileId])
+  @@map("workspace_goal_checkins")
 }
 
 model BreathingSession {

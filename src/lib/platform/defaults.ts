@@ -256,6 +256,30 @@ export const DEFAULT_FEATURE_FLAGS: readonly DefaultFeatureFlagSpec[] = [
     scope: "ALL",
     danger: true,
   },
+  {
+    key: "exp_knowledge_links",
+    label: "Eksperimen: Knowledge Links & Concept Map (LM-10/11)",
+    description:
+      "Menampilkan peta tautan eksplisit antar-StudyDocument dan istilah FSRS tanpa graf berat.",
+    defaultEnabled: false,
+    scope: "ALL",
+  },
+  {
+    key: "exp_adaptive_planner",
+    label: "Eksperimen: Adaptive Study Planner (TP-09/10)",
+    description:
+      "Menyusun saran alokasi blok belajar berbasis deadline & kapasitas fokus historis (tanpa auto-overwrite jadwal).",
+    defaultEnabled: false,
+    scope: "ALL",
+  },
+  {
+    key: "exp_readiness_checkin",
+    label: "Eksperimen: Brief Study Readiness Check-in (WB-06)",
+    description:
+      "Check-in kesiapan belajar opt-in (1–5) non-diagnostik sebelum sesi berat untuk menyesuaikan ritme fokus.",
+    defaultEnabled: false,
+    scope: "ALL",
+  },
 ] as const;
 
 export const DEFAULT_QUOTA_LIMITS: PlatformQuotaLimits = {

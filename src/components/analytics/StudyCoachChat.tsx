@@ -96,6 +96,7 @@ export function StudyCoachChat({
   const [isLoading, setIsLoading] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
   const [includeNotes, setIncludeNotes] = React.useState(false);
+  const [socraticMode, setSocraticMode] = React.useState(false);
   const [isConsentUpdating, setIsConsentUpdating] = React.useState(false);
   const [isMemoryOpen, setIsMemoryOpen] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
@@ -249,6 +250,7 @@ export function StudyCoachChat({
               content: m.content,
             })),
             includeNotes,
+            socraticMode,
             mode: sendMode,
           }),
         });
@@ -325,7 +327,7 @@ export function StudyCoachChat({
         setIsLoading(false);
       }
     },
-    [histories, includeNotes]
+    [histories, includeNotes, socraticMode]
   );
 
   const handleSendMessage = React.useCallback(
@@ -753,16 +755,31 @@ export function StudyCoachChat({
 
         {/* Input area */}
         <CardFooter className="p-3 border-t bg-card/80 flex flex-col gap-2">
-          <div className="flex items-center justify-between w-full text-[11px] text-muted-foreground px-1">
-            <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground transition-colors">
-              <input
-                type="checkbox"
-                checked={includeNotes}
-                onChange={(e) => setIncludeNotes(e.target.checked)}
-                className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
-              />
-              <span>Sertakan catatan sesi belajar untuk dianalisis</span>
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full text-[11px] text-muted-foreground px-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground transition-colors">
+                <input
+                  type="checkbox"
+                  checked={includeNotes}
+                  onChange={(e) => setIncludeNotes(e.target.checked)}
+                  className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
+                />
+                <span>Sertakan catatan &amp; Knowledge Space</span>
+              </label>
+              <label
+                className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  socraticMode ? "text-primary font-medium" : "hover:text-foreground"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={socraticMode}
+                  onChange={(e) => setSocraticMode(e.target.checked)}
+                  className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
+                />
+                <span>Mode Socratic (Bimbingan Bertahap)</span>
+              </label>
+            </div>
             <span className="text-[10px]">Shift + Enter untuk baris baru</span>
           </div>
 

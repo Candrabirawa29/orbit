@@ -6,6 +6,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { assertCanMutate, requireUser } from "@/lib/auth/session";
 import { computeKnowledgeMasterySummary } from "@/lib/glossary/fsrs";
+import { isPlatformFeatureEnabled } from "@/lib/platform/config-loader";
+import { buildLightweightKnowledgeMap } from "@/lib/experiments/knowledge-graph-logic";
+import { buildAdaptiveStudyPlanSuggestions } from "@/lib/experiments/adaptive-planner-logic";
 import {
   wibDayKey,
   offsetDateKey,
@@ -339,6 +342,67 @@ export async function getStudyAnalyticsDashboard(
     prevCursor = offsetDateKey(prevCursor, 1);
   }
 
+  const [knowledgeLinksEnabled, adaptivePlannerEnabled, readinessCheckInEnabled] =
+    await Promise.all([
+      isPlatformFeatureEnabled("exp_knowledge_links"),
+      isPlatformFeatureEnabled("exp_adaptive_planner"),
+      isPlatformFeatureEnabled("exp_readiness_checkin"),
+    ]);
+
+  let knowledgeMap = null;
+  if (knowledgeLinksEnabled) {
+    const [docs, docLinks, termLinks] = await Promise.all([
+      prisma.studyDocument.findMany({
+        where: { ownerId: userId, archivedAt: null, deletedAt: null },
+        select: { id: true, title: true },
+        take: 100,
+      }),
+      prisma.documentLink.findMany({
+        where: { sourceDoc: { ownerId: userId, deletedAt: null } },
+        select: { sourceDocId: true, targetDocId: true },
+        take: 300,
+      }),
+      prisma.documentTermLink.findMany({
+        where: { document: { ownerId: userId, deletedAt: null } },
+        select: { documentId: true, termId: true },
+        take: 300,
+      }),
+    ]);
+    knowledgeMap = buildLightweightKnowledgeMap({
+      documents: docs,
+      docLinks,
+      termLinks,
+    });
+  }
+
+  let adaptivePlan = null;
+  if (adaptivePlannerEnabled) {
+    const userWsIds = session.workspaces.map((w) => w.id);
+    const activeTasks = await prisma.task.findMany({
+      where: {
+        deletedAt: null,
+        status: { not: TaskStatus.DONE },
+        OR: [
+          { workspaceId: null, createdById: userId },
+          ...(userWsIds.length > 0 ? [{ workspaceId: { in: userWsIds } }] : []),
+        ],
+      },
+      select: { id: true, title: true, priority: true, deadline: true },
+      orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+      take: 25,
+    });
+    const avgDailyMinutes = Math.round(thisWeekMinutes / Math.max(1, todayDow));
+    adaptivePlan = buildAdaptiveStudyPlanSuggestions({
+      tasks: activeTasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        priority: t.priority,
+        deadlineIso: t.deadline ? t.deadline.toISOString() : null,
+      })),
+      historicalDailyAvgMinutes: avgDailyMinutes,
+    });
+  }
+
   return {
     filter,
     kpi: {
@@ -388,6 +452,13 @@ export async function getStudyAnalyticsDashboard(
           updatedAt: existingWeeklyReview.updatedAt.toISOString(),
         }
       : null,
+    experiments: {
+      knowledgeLinksEnabled,
+      adaptivePlannerEnabled,
+      readinessCheckInEnabled,
+      knowledgeMap,
+      adaptivePlan,
+    },
   };
 }
 

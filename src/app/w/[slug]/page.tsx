@@ -14,6 +14,8 @@ import { MemberDashboard } from "@/components/dashboard/MemberDashboard";
 import { ActiveTaskProgressData } from "@/components/dashboard/TaskProgressStackedBar";
 import { WeeklyActivityPoint } from "@/components/dashboard/TasksWeeklyAreaChart";
 import { PublicWorkspacePreview } from "@/components/workspace/PublicWorkspacePreview";
+import { WorkspaceGoalCheckInCard } from "@/components/workspace/WorkspaceGoalCheckInCard";
+import { getWorkspaceWeeklyCheckInsAction } from "@/actions/workspace-checkins";
 
 export const dynamic = "force-dynamic";
 
@@ -214,20 +216,31 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
       })
     );
 
+    const weeklyCheckIns = await getWorkspaceWeeklyCheckInsAction(wsId);
+
     return (
-      <AdminPjDashboard
-        context={ctx}
-        stats={{
-          totalMembers,
-          totalTasks,
-          totalMaterials,
-          totalAnnouncements,
-        }}
-        myTaskStats={myTaskStats}
-        activeTaskProgressData={activeTaskProgressData}
-        weeklyActivityData={weeklyActivityData}
-        recentActivities={recentActivities}
-      />
+      <div className="space-y-6">
+        <AdminPjDashboard
+          context={ctx}
+          stats={{
+            totalMembers,
+            totalTasks,
+            totalMaterials,
+            totalAnnouncements,
+          }}
+          myTaskStats={myTaskStats}
+          activeTaskProgressData={activeTaskProgressData}
+          weeklyActivityData={weeklyActivityData}
+          recentActivities={recentActivities}
+        />
+        <div className="max-w-6xl mx-auto">
+          <WorkspaceGoalCheckInCard
+            workspaceId={wsId}
+            weekStartKey={weeklyCheckIns.weekStartKey}
+            initialItems={weeklyCheckIns.items}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -296,18 +309,29 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
     else if (diffDays <= 27) week4 += 1;
   }
 
+  const weeklyCheckIns = await getWorkspaceWeeklyCheckInsAction(wsId);
+
   return (
-    <MemberDashboard
-      context={ctx}
-      tasks={tasks}
-      materials={materials}
-      announcements={announcements}
-      deadlineWeeksData={[
-        { week: "M1", label: "0–6 Hari", count: week1 },
-        { week: "M2", label: "7–13 Hari", count: week2 },
-        { week: "M3", label: "14–20 Hari", count: week3 },
-        { week: "M4", label: "21–27 Hari", count: week4 },
-      ]}
-    />
+    <div className="space-y-6">
+      <MemberDashboard
+        context={ctx}
+        tasks={tasks}
+        materials={materials}
+        announcements={announcements}
+        deadlineWeeksData={[
+          { week: "M1", label: "0–6 Hari", count: week1 },
+          { week: "M2", label: "7–13 Hari", count: week2 },
+          { week: "M3", label: "14–20 Hari", count: week3 },
+          { week: "M4", label: "21–27 Hari", count: week4 },
+        ]}
+      />
+      <div className="max-w-6xl mx-auto">
+        <WorkspaceGoalCheckInCard
+          workspaceId={wsId}
+          weekStartKey={weeklyCheckIns.weekStartKey}
+          initialItems={weeklyCheckIns.items}
+        />
+      </div>
+    </div>
   );
 }

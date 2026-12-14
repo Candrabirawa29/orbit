@@ -12,6 +12,7 @@ import { StudyHourDayMatrix } from "@/components/analytics/StudyHourDayMatrix";
 import { StudySubjectTaskDistribution } from "@/components/analytics/StudySubjectTaskDistribution";
 import { StudyCoachChat } from "@/components/analytics/StudyCoachChat";
 import { WeeklyLearningReviewCard } from "@/components/analytics/WeeklyLearningReviewCard";
+import { GatedExperimentsPanel } from "@/components/analytics/GatedExperimentsPanel";
 import { FocusPreferenceDialog } from "@/components/focus/FocusPreferenceDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -461,6 +462,9 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             courseData={data.courses}
             taskData={data.taskData}
           />
+
+          {/* Modul Eksperimen Riset (Feature-Flag Gated) */}
+          <GatedExperimentsPanel experiments={data.experiments} />
 
           {/* Weekly Learning Review & Refleksi Terpadu (AN-08 / TP-12) */}
           {data.currentWeekStartKey && (
