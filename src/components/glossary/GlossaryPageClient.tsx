@@ -263,6 +263,43 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         </Button>
       </div>
 
+      {/* Banner Penguasaan FSRS & Active Recall (Tampil di Atas agar Langsung Terjangkau) */}
+      {mastery && mastery.totalCards > 0 && (
+        <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-primary/15 text-primary shrink-0 mt-0.5">
+              <Brain className="w-4 h-4" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                Active Recall (FSRS) · {mastery.dueCount} kartu siap ditinjau
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Retensi rata-rata:{" "}
+                <strong className="text-foreground">{mastery.avgRetrievabilityPercent}%</strong> ·
+                Dikuasai stabil:{" "}
+                <strong className="text-foreground">
+                  {mastery.masteredCount}/{mastery.totalCards} ({mastery.masteryPercent}%)
+                </strong>
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={mastery.dueCount > 0 ? "default" : "outline"}
+            disabled={dueTerms.length === 0}
+            onClick={() => setRecallOpen(true)}
+            className="gap-1.5 text-xs shrink-0"
+          >
+            <Brain className="w-3.5 h-3.5" />
+            {dueTerms.length > 0
+              ? `Mulai Active Recall (${dueTerms.length})`
+              : "Semua Kartu Terjadwal"}
+          </Button>
+        </div>
+      )}
+
       {/* Tabs: Aktif vs Arsip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3">
         <Tabs
@@ -521,43 +558,6 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Banner Penguasaan FSRS & Active Recall */}
-      {mastery && mastery.totalCards > 0 && (
-        <div className="rounded-xl border bg-card/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
-              <Brain className="w-4 h-4" />
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-foreground">
-                Active Recall (FSRS) · {mastery.dueCount} kartu siap ditinjau
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Retensi rata-rata:{" "}
-                <strong className="text-foreground">{mastery.avgRetrievabilityPercent}%</strong> ·
-                Dikuasai stabil:{" "}
-                <strong className="text-foreground">
-                  {mastery.masteredCount}/{mastery.totalCards} ({mastery.masteryPercent}%)
-                </strong>
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={mastery.dueCount > 0 ? "default" : "outline"}
-            disabled={dueTerms.length === 0}
-            onClick={() => setRecallOpen(true)}
-            className="gap-1.5 text-xs shrink-0"
-          >
-            <Brain className="w-3.5 h-3.5" />
-            {dueTerms.length > 0
-              ? `Mulai Active Recall (${dueTerms.length})`
-              : "Semua Kartu Terjadwal"}
-          </Button>
         </div>
       )}
 

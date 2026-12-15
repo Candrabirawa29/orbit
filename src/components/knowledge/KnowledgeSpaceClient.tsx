@@ -7,6 +7,7 @@ import {
   Archive,
   ArchiveRestore,
   BookOpen,
+  Brain,
   ChevronDown,
   Clock,
   Compass,
@@ -419,11 +420,27 @@ export function KnowledgeSpaceClient({
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Catatan kuliah, ringkasan materi, cheat sheet, panduan belajar, ide, dan
-            kamus istilah Leitner dalam satu tempat.
+            kamus istilah Active Recall (FSRS) dalam satu tempat.
           </p>
         </div>
 
-        <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setActiveTab("GLOSSARY")}
+            className="gap-2 rounded-xl px-4 text-xs font-semibold"
+          >
+            <Brain className="h-4 w-4 text-primary" />
+            Active Recall (FSRS)
+            {stats.totalGlossaryTerms > 0 && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                {stats.totalGlossaryTerms}
+              </span>
+            )}
+          </Button>
+
+          <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger
             render={
               <Button type="button" className="gap-2 rounded-xl px-4 text-xs font-semibold">
@@ -462,6 +479,7 @@ export function KnowledgeSpaceClient({
             </div>
           </PopoverContent>
         </Popover>
+        </div>
       </div>
 
       {/* Error Notice */}
@@ -489,15 +507,22 @@ export function KnowledgeSpaceClient({
             {stats.totalDocuments}
           </div>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <button
+          type="button"
+          onClick={() => setActiveTab("GLOSSARY")}
+          className="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:bg-muted/20 cursor-pointer"
+        >
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Istilah Kamus</span>
+            <span>Istilah Kamus (FSRS)</span>
             <BookOpen className="h-4 w-4 text-emerald-500" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-foreground">
-            {stats.totalGlossaryTerms}
+          <div className="mt-2 flex items-baseline justify-between gap-2">
+            <span className="text-2xl font-bold text-foreground">
+              {stats.totalGlossaryTerms}
+            </span>
+            <span className="text-[11px] font-medium text-primary">Latih →</span>
           </div>
-        </div>
+        </button>
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Catatan & Kuliah</span>
