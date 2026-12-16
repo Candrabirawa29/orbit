@@ -233,13 +233,13 @@ describe("Life Systems: Daily Templates, Simulation, Fusion, Forking & Recovery 
       path.join(process.cwd(), "src/components/layout/Sidebar.tsx"),
       "utf8"
     );
-    const analyticsSource = fs.readFileSync(
-      path.join(process.cwd(), "src/components/analytics/StudyAnalyticsClient.tsx"),
+    const analyticsActionSource = fs.readFileSync(
+      path.join(process.cwd(), "src/actions/analytics.ts"),
       "utf8"
     );
 
     assert.ok(sidebarSource.includes("/app/routines"));
     assert.ok(sidebarSource.includes("Life Systems"));
-    assert.ok(analyticsSource.includes("routineSummary"));
+    assert.ok(analyticsActionSource.includes("routineSummary"));
   });
 });

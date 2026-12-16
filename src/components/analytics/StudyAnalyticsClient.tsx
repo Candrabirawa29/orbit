@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { getStudyAnalyticsDashboard } from "@/actions/analytics";
 import { StudyAnalyticsDashboardData } from "@/types/analytics";
-import { getPatternSummaryLabel } from "@/lib/focus/breathing-logic";
 import { StudyKpiCards } from "@/components/analytics/StudyKpiCards";
 import { StudyContributionHeatmap } from "@/components/analytics/StudyContributionHeatmap";
 import { StudyTrendAreaChart } from "@/components/analytics/StudyTrendAreaChart";
@@ -21,13 +20,7 @@ import {
   BarChart3,
   Sparkles,
   Settings,
-  ArrowUpRight,
-  ArrowDownRight,
-  Minus,
-  Clock,
   Lock,
-  Wind,
-  Layers,
   Brain,
   CheckSquare,
 } from "lucide-react";
@@ -77,8 +70,6 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
       previousSessions: d.previousSessionCount ?? 0,
     }));
   }, [data.trendChartData]);
-
-  const { periodComparison } = data.kpi;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -268,181 +259,6 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             currentStreakDays={data.kpi.streak.currentStreakDays}
             filterPeriodLabel={periodLabel}
           />
-
-          {/* Period Comparison Card: Dua Batang (Periode Ini vs Sebelumnya) & Selisih */}
-          <Card className="border shadow-xs bg-muted/20">
-            <CardContent className="p-4 space-y-3 text-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-foreground text-sm">
-                      Perbandingan Periode
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Membandingkan durasi fokus {periodLabel} dengan periode sebelumnya berdurasi sama.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Selisih Badge */}
-                <div className="flex items-center gap-2">
-                  {periodComparison.previousMinutes > 0 ? (
-                    periodComparison.percentChange !== null ? (
-                      periodComparison.percentChange > 0 ? (
-                        <Badge variant="outline" className="border-emerald-500 text-emerald-600 dark:text-emerald-400 gap-1 font-mono">
-                          <ArrowUpRight className="h-3 w-3" />
-                          +{Math.round(((periodComparison.currentMinutes - periodComparison.previousMinutes) / 60) * 10) / 10}j (+{periodComparison.percentChange}%)
-                        </Badge>
-                      ) : periodComparison.percentChange < 0 ? (
-                        <Badge variant="outline" className="border-amber-500 text-amber-600 dark:text-amber-400 gap-1 font-mono">
-                          <ArrowDownRight className="h-3 w-3" />
-                          {Math.round(((periodComparison.currentMinutes - periodComparison.previousMinutes) / 60) * 10) / 10}j ({periodComparison.percentChange}%)
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="gap-1 font-mono">
-                          <Minus className="h-3 w-3" />
-                          Stabil (0%)
-                        </Badge>
-                      )
-                    ) : null
-                  ) : (
-                    <span className="text-xs text-muted-foreground italic">belum ada pembanding</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Dua Batang Visual */}
-              <div className="space-y-2 pt-1">
-                {(() => {
-                  const currentHours = Math.round((periodComparison.currentMinutes / 60) * 10) / 10;
-                  const prevHours = Math.round((periodComparison.previousMinutes / 60) * 10) / 10;
-                  const maxMinutes = Math.max(1, periodComparison.currentMinutes, periodComparison.previousMinutes);
-
-                  if (periodComparison.previousMinutes === 0) {
-                    return (
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-medium text-foreground">Periode ini ({periodLabel})</span>
-                          <span className="font-mono font-semibold text-foreground">{currentHours} jam</span>
-                        </div>
-                        <div className="w-full bg-muted/60 h-2.5 rounded-full overflow-hidden">
-                          <div className="bg-primary h-full rounded-full w-full transition-all duration-300" />
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const currentPct = Math.min(100, Math.round((periodComparison.currentMinutes / maxMinutes) * 100));
-                  const prevPct = Math.min(100, Math.round((periodComparison.previousMinutes / maxMinutes) * 100));
-
-                  return (
-                    <div className="space-y-2.5">
-                      {/* Batang 1: Periode Ini */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-medium text-foreground">Periode ini ({periodLabel})</span>
-                          <span className="font-mono font-semibold text-foreground">{currentHours} jam</span>
-                        </div>
-                        <div className="w-full bg-muted/60 h-2.5 rounded-full overflow-hidden">
-                          <div
-                            style={{ width: `${Math.max(2, currentPct)}%` }}
-                            className="bg-primary h-full rounded-full transition-all duration-300"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Batang 2: Periode Sebelumnya */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-medium text-muted-foreground">Periode sebelumnya</span>
-                          <span className="font-mono text-muted-foreground">{prevHours} jam</span>
-                        </div>
-                        <div className="w-full bg-muted/60 h-2.5 rounded-full overflow-hidden">
-                          <div
-                            style={{ width: `${Math.max(2, prevPct)}%` }}
-                            className="bg-muted-foreground/45 h-full rounded-full transition-all duration-300"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Kartu Ringkasan Pemulihan Napas (Box Breathing) */}
-          {data.breathingSummary && (
-            <Card className="border shadow-xs bg-sky-500/5 border-sky-500/20">
-              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-start gap-2.5">
-                  <div className="p-2 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                    <Wind className="h-4 w-4" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <div className="font-semibold text-foreground text-sm flex flex-wrap items-center gap-2">
-                      <span>Pemulihan Napas (Box Breathing)</span>
-                      <Badge variant="outline" className="text-[10px] font-normal">
-                        {periodLabel}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      {data.breathingSummary.totalSessions > 0
-                        ? `${data.breathingSummary.totalSessions} sesi (${data.breathingSummary.totalMinutes} menit · ${data.breathingSummary.totalCycles} siklus) · ${data.breathingSummary.moodImprovedCount} sesi bikin mood membaik${
-                            data.breathingSummary.favoritePatternKey
-                              ? ` · Pola utama: ${getPatternSummaryLabel(data.breathingSummary.favoritePatternKey)}`
-                              : ""
-                          }`
-                        : "Belum ada sesi Box Breathing pada periode ini. Sempatkan jeda napas 1–2 menit saat otak mulai penat."}
-                    </p>
-                  </div>
-                </div>
-
-                <Link href="/app/breathing" className="shrink-0">
-                  <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
-                    <Wind className="h-3.5 w-3.5 text-sky-500" />
-                    Buka Ruang Napas
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Kartu Ringkasan Life Systems (Rutinitas Harian) */}
-          <Card className="border shadow-xs bg-primary/4 border-primary/20">
-            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-start gap-2.5">
-                <div className="p-2 rounded-lg bg-primary/12 text-primary shrink-0">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-foreground text-sm flex flex-wrap items-center gap-2">
-                    <span>Life Systems (Rutinitas Harian)</span>
-                    {data.routineSummary?.recoveryMode && (
-                      <Badge variant="outline" className="text-[10px]">
-                        Recovery Mode
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {data.routineSummary
-                      ? `Aktif: ${data.routineSummary.activeRoutineTitle} · Hari ini ${data.routineSummary.todayCompletedCount}/${data.routineSummary.todayTotalCount} selesai · Konsistensi 7h: ${data.routineSummary.last7DaysCompletionPercent}%`
-                      : "Belum ada template rutinitas diadopsi. Eksplorasi template seperti Perfect Man Routine atau Academic Weapon."}
-                  </p>
-                </div>
-              </div>
-
-              <Link href="/app/routines" className="shrink-0">
-                <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
-                  <Layers className="h-3.5 w-3.5 text-primary" />
-                  Buka Life Systems
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
 
           {/* Area Chart: Tren Fokus Harian */}
           <StudyTrendAreaChart data={areaChartData} periodLabel={periodLabel} />

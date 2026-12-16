@@ -175,14 +175,14 @@ describe("Box Breathing Meditation Engine & Ecosystem Integration", () => {
       path.join(process.cwd(), "src/components/focus/FocusTimerDisplay.tsx"),
       "utf8"
     );
-    const analyticsClientSource = fs.readFileSync(
-      path.join(process.cwd(), "src/components/analytics/StudyAnalyticsClient.tsx"),
+    const analyticsActionSource = fs.readFileSync(
+      path.join(process.cwd(), "src/actions/analytics.ts"),
       "utf8"
     );
 
     assert.ok(sidebarSource.includes("/app/breathing"));
     assert.ok(focusDisplaySource.includes("POMODORO_BREAK"));
-    assert.ok(analyticsClientSource.includes("breathingSummary"));
+    assert.ok(analyticsActionSource.includes("breathingSummary"));
   });
 
   test("6. AMBIENT_SOUND_PRESETS menyediakan seluruh 7 suasana suara & visual Zen Mode lengkap", () => {
