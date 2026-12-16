@@ -10,6 +10,7 @@ import {
   ArchiveRestore,
   ArrowLeft,
   BookOpen,
+  Brain,
   Check,
   CheckCircle2,
   Clock,
@@ -49,6 +50,8 @@ import {
   updateStudyDocumentMetadataAction,
   updateStudyDocumentSharingAction,
 } from "@/actions/knowledge";
+import { FsrsActiveRecallModal } from "@/components/glossary/FsrsActiveRecallModal";
+import { GlossaryFormDialog } from "@/components/glossary/GlossaryFormDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -133,10 +136,16 @@ export function LearningEditorClient({
   const [tagDraft, setTagDraft] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
 
-  // Knowledge Connections state
+  // Knowledge Connections & In-Note Active Recall state
   const [linkingBusy, setLinkingBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [recallCardDialogOpen, setRecallCardDialogOpen] = useState(false);
+  const [recallCardPrefill, setRecallCardPrefill] = useState<{
+    term?: string;
+    body?: string;
+  }>({});
+  const [recallModalOpen, setRecallModalOpen] = useState(false);
 
   // Sharing modal state
   const [shareOpen, setShareOpen] = useState(false);
@@ -698,6 +707,23 @@ export function LearningEditorClient({
     }
   };
 
+  const handleOpenCreateRecallCard = () => {
+    let prefill: { term?: string; body?: string } = {};
+    if (editor) {
+      const { from, to, empty } = editor.state.selection;
+      if (!empty) {
+        const selected = editor.state.doc.textBetween(from, to, " ").trim();
+        if (selected.length > 0 && selected.length <= 120) {
+          prefill = { term: selected, body: "" };
+        } else if (selected.length > 120) {
+          prefill = { term: "", body: selected };
+        }
+      }
+    }
+    setRecallCardPrefill(prefill);
+    setRecallCardDialogOpen(true);
+  };
+
   const typeMeta = DOCUMENT_TYPE_MAP[doc.type];
   const unlinkedTerms = availableTerms.filter(
     (t) => !doc.linkedTerms.some((lt) => lt.id === t.id)
@@ -792,6 +818,35 @@ export function LearningEditorClient({
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={handleOpenCreateRecallCard}
+            title="Buat kartu Active Recall dari catatan ini (blok teks dulu untuk isi otomatis)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-muted"
+          >
+            <Plus className="h-3.5 w-3.5 text-primary" />
+            <span className="hidden sm:inline">Kartu Recall</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRecallModalOpen(true)}
+            title="Mulai latihan Active Recall (FSRS) khusus catatan ini"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
+              doc.linkedTerms.length > 0
+                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
+                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            <Brain className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Latih</span>
+            {doc.linkedTerms.length > 0 && (
+              <span className="rounded-full bg-primary/15 px-1.5 py-0.2 text-[10px] font-semibold">
+                {doc.linkedTerms.length}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -1100,11 +1155,34 @@ export function LearningEditorClient({
               </Button>
             </div>
 
-            {/* Linked Glossary Terms */}
+            {/* Linked Glossary Terms / Active Recall Cards */}
             <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <BookOpen className="h-4 w-4 text-indigo-500" />
-                Istilah Terkait ({doc.linkedTerms.length})
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <BookOpen className="h-4 w-4 text-indigo-500" />
+                  <span>Kartu Recall ({doc.linkedTerms.length})</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateRecallCard}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] font-medium text-foreground transition hover:bg-muted"
+                    title="Buat kartu recall baru langsung tertaut ke catatan ini"
+                  >
+                    <Plus className="h-3 w-3 text-primary" />
+                    <span>Buat</span>
+                  </button>
+                  {doc.linkedTerms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setRecallModalOpen(true)}
+                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary/10 px-2 text-[11px] font-semibold text-primary transition hover:bg-primary/20"
+                    >
+                      <Brain className="h-3 w-3" />
+                      <span>Latih</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {doc.linkedTerms.length > 0 ? (
@@ -1138,7 +1216,7 @@ export function LearningEditorClient({
                 </ul>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Belum ada istilah kamus yang ditautkan ke dokumen ini.
+                  Belum ada kartu recall di catatan ini. Blok teks penting lalu klik <strong>+ Buat</strong> untuk menjadikannya kartu FSRS.
                 </p>
               )}
 
@@ -1450,6 +1528,48 @@ export function LearningEditorClient({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* In-Note Create Active Recall Card Dialog */}
+      <GlossaryFormDialog
+        open={recallCardDialogOpen}
+        onOpenChange={setRecallCardDialogOpen}
+        courses={courses}
+        defaultDocumentId={doc.id}
+        defaultDocumentTitle={title || doc.title}
+        defaultCourseId={metaCourseId || doc.courseId || undefined}
+        defaultTerm={recallCardPrefill.term}
+        defaultBody={recallCardPrefill.body}
+        onSuccess={(createdTerm) => {
+          setDoc((prev) => {
+            if (prev.linkedTerms.some((lt) => lt.id === createdTerm.id)) {
+              return prev;
+            }
+            return {
+              ...prev,
+              linkedTerms: [
+                ...prev.linkedTerms,
+                {
+                  id: createdTerm.id,
+                  term: createdTerm.term,
+                  shortDefinition: createdTerm.shortDefinition,
+                },
+              ],
+            };
+          });
+        }}
+      />
+
+      {/* In-Note Scoped Active Recall (FSRS) Modal */}
+      <FsrsActiveRecallModal
+        open={recallModalOpen}
+        onOpenChange={setRecallModalOpen}
+        courses={courses}
+        initialDocumentId={doc.id}
+        initialDocumentTitle={title || doc.title}
+        initialCourseId={metaCourseId || doc.courseId || "all"}
+        startInSetup={doc.linkedTerms.length === 0}
+        onCompleted={() => router.refresh()}
+      />
     </div>
   );
 }

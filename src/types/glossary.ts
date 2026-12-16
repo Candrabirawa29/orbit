@@ -35,9 +35,19 @@ export interface GlossaryTermDto {
   }[];
 }
 
+export interface ActiveRecallScopeQuery {
+  limit?: number;
+  courseId?: string;
+  documentId?: string;
+  tag?: string;
+  practiceAll?: boolean;
+}
+
 export interface DueGlossaryReviewQueueResult {
   dueTerms: GlossaryTermDto[];
   mastery: KnowledgeMasterySummary;
+  totalInScope: number;
+  availableDocuments: { id: string; title: string; cardCount: number }[];
 }
 
 export interface CreateGlossaryTermInput {
@@ -45,6 +55,7 @@ export interface CreateGlossaryTermInput {
   shortDefinition?: string | null;
   body: string;
   courseId?: string | null;
+  documentId?: string | null;
   tags?: string[];
   source?: string | null;
   verified?: boolean;

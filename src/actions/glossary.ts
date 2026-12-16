@@ -13,6 +13,7 @@ import {
   extractSummaryFromBody,
 } from "@/lib/glossary/glossary-logic";
 import {
+  ActiveRecallScopeQuery,
   GlossaryTermDto,
   CreateGlossaryTermInput,
   UpdateGlossaryTermInput,
@@ -151,6 +152,29 @@ export async function createGlossaryTerm(
     resolvedWorkspaceId = course.workspaceId ?? null;
   }
 
+  // 2b. Jika dibuat dari dalam catatan StudyDocument, pastikan kepemilikan sah & tautkan otomatis
+  let validDocumentId: string | null = null;
+  let resolvedCourseId = data.courseId || null;
+  if (data.documentId) {
+    const ownedDoc = await prisma.studyDocument.findFirst({
+      where: { id: data.documentId, ownerId: userId, deletedAt: null },
+      select: { id: true, courseId: true, workspaceId: true },
+    });
+    if (!ownedDoc) {
+      return {
+        success: false,
+        error: "Catatan terkait tidak ditemukan atau Anda tidak memiliki akses.",
+      };
+    }
+    validDocumentId = ownedDoc.id;
+    if (!resolvedCourseId && ownedDoc.courseId) {
+      resolvedCourseId = ownedDoc.courseId;
+    }
+    if (!resolvedWorkspaceId && ownedDoc.workspaceId) {
+      resolvedWorkspaceId = ownedDoc.workspaceId;
+    }
+  }
+
   // 3. Ringkasan kosong otomatis diambil dari kalimat pertama catatan (maks 200 karakter), tanpa AI.
   const finalShortDef =
     data.shortDefinition?.trim() || extractSummaryFromBody(data.body);
@@ -163,24 +187,44 @@ export async function createGlossaryTerm(
       termKey,
       shortDefinition: finalShortDef || null,
       body: data.body.trim(),
-      courseId: data.courseId || null,
+      courseId: resolvedCourseId,
       tags: data.tags,
       source: data.source || null,
       verified: data.verified,
+      ...(validDocumentId
+        ? {
+            documentLinks: {
+              create: {
+                documentId: validDocumentId,
+              },
+            },
+          }
+        : {}),
     },
     include: {
       course: {
         select: { id: true, name: true, code: true },
       },
+      documentLinks: {
+        take: 3,
+        include: {
+          document: { select: { id: true, title: true } },
+        },
+      },
     },
   });
 
   revalidatePath("/app/knowledge");
+  if (validDocumentId) {
+    revalidatePath(`/app/knowledge/${validDocumentId}`);
+  }
   revalidatePath("/home/kosakata");
 
   return {
     success: true,
-    message: "Istilah berhasil ditambahkan ke kamus.",
+    message: validDocumentId
+      ? "Kartu Active Recall berhasil dibuat & ditautkan ke catatan."
+      : "Istilah berhasil ditambahkan ke kamus.",
     data: serializeGlossaryTerm(created),
     term: serializeGlossaryTerm(created),
   };
@@ -559,19 +603,41 @@ export async function getGlossaryUserTags(): Promise<string[]> {
 }
 
 /**
- * Mengambil antrean kartu jatuh tempo untuk sesi Active Recall (FSRS) + ringkasan Knowledge Mastery.
+ * Mengambil antrean kartu untuk sesi Active Recall (FSRS) dengan dukungan filter scope:
+ * semua kartu, per mata kuliah (`courseId`), per catatan (`documentId`), per tag,
+ * dan mode latihan bebas / pra-ujian (`practiceAll`).
  */
 export async function getDueGlossaryReviewQueueAction(
-  limit = 20
+  limitOrQuery: number | ActiveRecallScopeQuery = 20
 ): Promise<DueGlossaryReviewQueueResult> {
   const user = await requireUser();
   const userId = user.user!.id;
   const now = new Date();
-  const safeLimit = Math.min(50, Math.max(1, Math.round(limit)));
 
-  const [allActiveCards, dueRecords] = await Promise.all([
+  const query: ActiveRecallScopeQuery =
+    typeof limitOrQuery === "number" ? { limit: limitOrQuery } : limitOrQuery ?? {};
+  const safeLimit = Math.min(50, Math.max(1, Math.round(query.limit ?? 25)));
+
+  const scopeWhere: Prisma.GlossaryTermWhereInput = {
+    userId,
+    archivedAt: null,
+    ...(query.courseId && query.courseId !== "all" ? { courseId: query.courseId } : {}),
+    ...(query.tag && query.tag !== "all" ? { tags: { has: query.tag } } : {}),
+    ...(query.documentId && query.documentId !== "all"
+      ? { documentLinks: { some: { documentId: query.documentId } } }
+      : {}),
+  };
+
+  const queueWhere: Prisma.GlossaryTermWhereInput = query.practiceAll
+    ? scopeWhere
+    : {
+        ...scopeWhere,
+        OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
+      };
+
+  const [allScopedCards, dueRecords, linkedDocsRaw] = await Promise.all([
     prisma.glossaryTerm.findMany({
-      where: { userId, archivedAt: null },
+      where: scopeWhere,
       select: {
         box: true,
         nextReviewAt: true,
@@ -586,11 +652,7 @@ export async function getDueGlossaryReviewQueueAction(
       },
     }),
     prisma.glossaryTerm.findMany({
-      where: {
-        userId,
-        archivedAt: null,
-        OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
-      },
+      where: queueWhere,
       orderBy: [{ nextReviewAt: "asc" }, { createdAt: "asc" }],
       take: safeLimit,
       include: {
@@ -603,11 +665,38 @@ export async function getDueGlossaryReviewQueueAction(
         },
       },
     }),
+    prisma.documentTermLink.findMany({
+      where: {
+        term: { userId, archivedAt: null },
+        document: { ownerId: userId, deletedAt: null, archivedAt: null },
+      },
+      select: {
+        document: { select: { id: true, title: true } },
+      },
+    }),
   ]);
+
+  const docCountMap = new Map<string, { id: string; title: string; cardCount: number }>();
+  for (const row of linkedDocsRaw) {
+    const existing = docCountMap.get(row.document.id);
+    if (existing) {
+      existing.cardCount += 1;
+    } else {
+      docCountMap.set(row.document.id, {
+        id: row.document.id,
+        title: row.document.title,
+        cardCount: 1,
+      });
+    }
+  }
 
   return {
     dueTerms: dueRecords.map(serializeGlossaryTerm),
-    mastery: computeKnowledgeMasterySummary(allActiveCards, now),
+    mastery: computeKnowledgeMasterySummary(allScopedCards, now),
+    totalInScope: allScopedCards.length,
+    availableDocuments: Array.from(docCountMap.values()).sort(
+      (a, b) => b.cardCount - a.cardCount || a.title.localeCompare(b.title)
+    ),
   };
 }
 

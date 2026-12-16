@@ -9,6 +9,7 @@ import {
   previewFsrsIntervals,
   scheduleFsrsReview,
 } from "../src/lib/glossary/fsrs";
+import { CreateGlossaryTermSchema } from "../src/lib/glossary/glossary-logic";
 import {
   computeFlowtimeBreakRecommendation,
   deriveStatus,
@@ -214,5 +215,29 @@ describe("Fase 1: FSRS, Flowtime/Break Persistence, Solo Material 25 MB, Routine
     assert.match(migrationSql, /ALTER TABLE "weekly_learning_reviews" ENABLE ROW LEVEL SECURITY;/);
     assert.doesNotMatch(migrationSql, /USING\s*\(\s*true\s*\)/i);
     assert.match(migrationSql, /ALTER TABLE "materials" ALTER COLUMN "workspaceId" DROP NOT NULL;/);
+  });
+
+  test("8. CreateGlossaryTermSchema menerima documentId UUID opsional untuk penautan kartu recall langsung dari catatan", () => {
+    const validWithDoc = CreateGlossaryTermSchema.safeParse({
+      term: "Retrieval Practice",
+      shortDefinition: "Melatih ingatan secara aktif tanpa melihat catatan.",
+      body: "Proses menarik kembali informasi dari memori jangka panjang untuk memperkuat jejak retensi.",
+      documentId: "550e8400-e29b-41d4-a716-446655440000",
+    });
+    assert.equal(validWithDoc.success, true);
+
+    const validWithoutDoc = CreateGlossaryTermSchema.safeParse({
+      term: "Spacing Effect",
+      shortDefinition: "Jeda antar sesi belajar meningkatkan retensi jangka panjang.",
+      body: "Menyebar latihan dalam beberapa sesi jauh lebih efektif daripada sistem kebut semalam.",
+    });
+    assert.equal(validWithoutDoc.success, true);
+
+    const invalidDocId = CreateGlossaryTermSchema.safeParse({
+      term: "Bad Link",
+      body: "Isi valid tetapi documentId bukan UUID.",
+      documentId: "not-a-uuid",
+    });
+    assert.equal(invalidDocId.success, false);
   });
 });

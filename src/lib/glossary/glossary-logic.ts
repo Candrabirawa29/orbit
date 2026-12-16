@@ -70,6 +70,13 @@ export const CreateGlossaryTermSchema = z.object({
     .nullable()
     .or(z.literal(""))
     .transform((val) => (val && val.length > 0 ? val : null)),
+  documentId: z
+    .string()
+    .uuid("ID catatan tidak valid")
+    .optional()
+    .nullable()
+    .or(z.literal(""))
+    .transform((val) => (val && val.length > 0 ? val : null)),
   tags: z
     .array(
       z

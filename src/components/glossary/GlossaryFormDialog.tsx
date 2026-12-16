@@ -36,6 +36,11 @@ interface GlossaryFormDialogProps {
   onOpenChange: (open: boolean) => void;
   termToEdit?: GlossaryTermDto | null;
   courses: SearchableCourse[];
+  defaultDocumentId?: string | null;
+  defaultDocumentTitle?: string | null;
+  defaultCourseId?: string | null;
+  defaultTerm?: string;
+  defaultBody?: string;
   onSuccess: (savedTerm: GlossaryTermDto) => void;
   onSelectExisting?: (existingId: string) => void;
 }
@@ -45,6 +50,11 @@ export function GlossaryFormDialog({
   onOpenChange,
   termToEdit,
   courses,
+  defaultDocumentId,
+  defaultDocumentTitle,
+  defaultCourseId,
+  defaultTerm,
+  defaultBody,
   onSuccess,
   onSelectExisting,
 }: GlossaryFormDialogProps) {
@@ -88,10 +98,10 @@ export function GlossaryFormDialog({
           )
         );
       } else {
-        setTerm("");
-        setBody("");
+        setTerm(defaultTerm || "");
+        setBody(defaultBody || "");
         setShortDefinition("");
-        setCourseId("none");
+        setCourseId(defaultCourseId || "none");
         setTagInput("");
         setTags([]);
         setSource("");
@@ -101,7 +111,7 @@ export function GlossaryFormDialog({
       setActiveTab("write");
       setDuplicateError(null);
     }
-  }, [open, termToEdit]);
+  }, [open, termToEdit, defaultTerm, defaultBody, defaultCourseId]);
 
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === ",") {
@@ -188,13 +198,18 @@ export function GlossaryFormDialog({
           body: trimmedBody,
           shortDefinition: shortDefinition.trim() || undefined,
           courseId: selectedCourseId,
+          documentId: defaultDocumentId || undefined,
           tags,
-          source: source.trim() || undefined,
+          source: source.trim() || (defaultDocumentTitle ? `Catatan: ${defaultDocumentTitle}` : undefined),
           verified,
         });
 
         if (res.success && res.data) {
-          toast.success("Istilah baru berhasil disimpan.");
+          toast.success(
+            defaultDocumentId
+              ? "Kartu Active Recall disimpan & ditautkan ke catatan."
+              : "Kartu Active Recall / istilah baru berhasil disimpan."
+          );
           onSuccess(res.data);
           onOpenChange(false);
         } else {

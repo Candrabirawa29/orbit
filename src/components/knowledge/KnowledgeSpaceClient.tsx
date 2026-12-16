@@ -19,10 +19,8 @@ import {
   FolderPlus,
   GitFork,
   Globe,
-  Layers,
   Lightbulb,
   Loader2,
-  NotebookPen,
   Plus,
   RotateCcw,
   Search,
@@ -46,6 +44,8 @@ import {
   toggleStudyDocumentFavoriteAction,
 } from "@/actions/knowledge";
 import { listGlossaryTerms } from "@/actions/glossary";
+import { FsrsActiveRecallModal } from "@/components/glossary/FsrsActiveRecallModal";
+import { GlossaryFormDialog } from "@/components/glossary/GlossaryFormDialog";
 import { GlossaryPageClient } from "@/components/glossary/GlossaryPageClient";
 import { Button } from "@/components/ui/button";
 import {
@@ -86,13 +86,8 @@ import {
   TagSearchCombobox,
 } from "./KnowledgeComboboxes";
 
-type HubTab =
-  | "ALL"
-  | "GLOSSARY"
-  | "EXPLORE"
-  | "FAVORITES"
-  | "ARCHIVED"
-  | StudyDocumentType;
+type TopView = "DOCS" | "CARDS" | "EXPLORE";
+type DocStatusScope = "ACTIVE" | "FAVORITES" | "ARCHIVED";
 
 interface KnowledgeSpaceClientProps {
   courses: SearchableCourse[];
@@ -103,20 +98,6 @@ interface KnowledgeSpaceClientProps {
   initialDocs: StudyDocumentCardDto[];
   workspaces?: { id: string; name: string; slug: string }[];
 }
-
-const HUB_TABS: { id: HubTab; label: string }[] = [
-  { id: "ALL", label: "Semua" },
-  { id: "NOTE", label: "Catatan" },
-  { id: "SUMMARY", label: "Ringkasan" },
-  { id: "GLOSSARY", label: "Kamus Istilah" },
-  { id: "CHEAT_SHEET", label: "Cheat Sheet" },
-  { id: "LECTURE_NOTE", label: "Catatan Kuliah" },
-  { id: "STUDY_GUIDE", label: "Panduan Belajar" },
-  { id: "IDEA", label: "Ide" },
-  { id: "RESOURCE", label: "Referensi" },
-  { id: "FAVORITES", label: "Favorit" },
-  { id: "ARCHIVED", label: "Diarsipkan" },
-];
 
 const SORT_LABELS: Record<"updated_desc" | "created_desc" | "title_asc", string> = {
   updated_desc: "Terbaru Diubah",
@@ -134,7 +115,9 @@ export function KnowledgeSpaceClient({
   workspaces = [],
 }: KnowledgeSpaceClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<HubTab>("ALL");
+  const [activeView, setActiveView] = useState<TopView>("DOCS");
+  const [docTypeFilter, setDocTypeFilter] = useState<"ALL" | StudyDocumentType>("ALL");
+  const [docStatus, setDocStatus] = useState<DocStatusScope>("ACTIVE");
   const [stats, setStats] = useState<KnowledgeOverviewStatsDto>(initialStats);
   const [folders, setFolders] = useState<DocumentFolderDto[]>(initialFolders);
   const [tags, setTags] = useState<DocumentTagDto[]>(initialTags);
@@ -152,6 +135,21 @@ export function KnowledgeSpaceClient({
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [creatingType, setCreatingType] = useState<StudyDocumentType | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Create Glossary / Active Recall Card dialog & Scoped FSRS Modal
+  const [glossaryDialogOpen, setGlossaryDialogOpen] = useState(false);
+  const [glossaryRefreshKey, setGlossaryRefreshKey] = useState(0);
+  const [recallModalOpen, setRecallModalOpen] = useState(false);
+  const [recallScopeConfig, setRecallScopeConfig] = useState<{
+    documentId: string;
+    documentTitle?: string;
+    courseId: string;
+    startInSetup: boolean;
+  }>({
+    documentId: "all",
+    courseId: "all",
+    startInSetup: true,
+  });
 
   // Folder manager modal
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -190,6 +188,8 @@ export function KnowledgeSpaceClient({
 
   const hasActiveFilter = Boolean(
     search.trim() ||
+      docTypeFilter !== "ALL" ||
+      docStatus !== "ACTIVE" ||
       courseFilter ||
       folderFilter ||
       tagFilter ||
@@ -198,24 +198,38 @@ export function KnowledgeSpaceClient({
 
   const resetFilters = () => {
     setSearch("");
+    setDocTypeFilter("ALL");
+    setDocStatus("ACTIVE");
     setCourseFilter("");
     setFolderFilter("");
     setTagFilter("");
     setSortBy("updated_desc");
   };
 
+  const openRecallSetup = (opts?: {
+    documentId?: string;
+    documentTitle?: string;
+    courseId?: string;
+    startInSetup?: boolean;
+  }) => {
+    setRecallScopeConfig({
+      documentId: opts?.documentId || "all",
+      documentTitle: opts?.documentTitle,
+      courseId: opts?.courseId || courseFilter || "all",
+      startInSetup: opts?.startInSetup ?? true,
+    });
+    setRecallModalOpen(true);
+  };
+
   const refreshWorkspace = useCallback(async () => {
-    if (activeTab === "GLOSSARY" || activeTab === "EXPLORE") return;
+    if (activeView !== "DOCS") return;
 
     setLoadingDocs(true);
     try {
       const workspace = await fetchKnowledgeWorkspaceAction({
-        type:
-          activeTab !== "ALL" && activeTab !== "FAVORITES" && activeTab !== "ARCHIVED"
-            ? activeTab
-            : "ALL",
-        favoriteOnly: activeTab === "FAVORITES",
-        archived: activeTab === "ARCHIVED",
+        type: docTypeFilter,
+        favoriteOnly: docStatus === "FAVORITES",
+        archived: docStatus === "ARCHIVED",
         search: search.trim() || undefined,
         courseId: courseFilter || undefined,
         folderId: folderFilter || undefined,
@@ -229,7 +243,7 @@ export function KnowledgeSpaceClient({
       setRecentDocs(workspace.recentDocs);
       setDocs(workspace.documents.items);
 
-      if (activeTab === "ALL" && search.trim().length >= 2) {
+      if (docTypeFilter === "ALL" && docStatus === "ACTIVE" && search.trim().length >= 2) {
         const termRes = await listGlossaryTerms({
           search: search.trim(),
           courseId: courseFilter || undefined,
@@ -243,7 +257,7 @@ export function KnowledgeSpaceClient({
     } finally {
       setLoadingDocs(false);
     }
-  }, [activeTab, courseFilter, folderFilter, search, sortBy, tagFilter]);
+  }, [activeView, courseFilter, docStatus, docTypeFilter, folderFilter, search, sortBy, tagFilter]);
 
   const refreshExplore = useCallback(async () => {
     setLoadingExplore(true);
@@ -265,20 +279,20 @@ export function KnowledgeSpaceClient({
   }, [exploreCourseId, exploreScope, exploreSearch, exploreSort, exploreType]);
 
   useEffect(() => {
-    if (activeTab === "GLOSSARY" || activeTab === "EXPLORE") return;
+    if (activeView !== "DOCS") return;
     const timer = setTimeout(() => {
       void refreshWorkspace();
     }, 260);
     return () => clearTimeout(timer);
-  }, [activeTab, search, courseFilter, folderFilter, tagFilter, sortBy, refreshWorkspace]);
+  }, [activeView, docTypeFilter, docStatus, search, courseFilter, folderFilter, tagFilter, sortBy, refreshWorkspace]);
 
   useEffect(() => {
-    if (activeTab !== "EXPLORE") return;
+    if (activeView !== "EXPLORE") return;
     const timer = setTimeout(() => {
       void refreshExplore();
     }, 240);
     return () => clearTimeout(timer);
-  }, [activeTab, refreshExplore]);
+  }, [activeView, refreshExplore]);
 
   const handleForkFromExplore = async (doc: StudyDocumentCardDto) => {
     setForkingId(doc.id);
@@ -411,74 +425,104 @@ export function KnowledgeSpaceClient({
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="space-y-5 pb-12">
+      {/* Clean Single-Row Page Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Ruang Pengetahuan
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Catatan kuliah, ringkasan materi, cheat sheet, panduan belajar, ide, dan
-            kamus istilah Active Recall (FSRS) dalam satu tempat.
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Catatan terstruktur, kartu Active Recall (FSRS), dan koleksi bersama.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             type="button"
             variant="outline"
-            onClick={() => setActiveTab("GLOSSARY")}
-            className="gap-2 rounded-xl px-4 text-xs font-semibold"
+            onClick={() => openRecallSetup({ startInSetup: true })}
+            className="h-9 shrink-0 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
           >
-            <Brain className="h-4 w-4 text-primary" />
-            Active Recall (FSRS)
+            <Brain className="h-3.5 w-3.5 text-primary" />
+            <span>Latih Recall</span>
             {stats.totalGlossaryTerms > 0 && (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                 {stats.totalGlossaryTerms}
               </span>
             )}
           </Button>
 
           <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
-          <PopoverTrigger
-            render={
-              <Button type="button" className="gap-2 rounded-xl px-4 text-xs font-semibold">
-                <Plus className="h-4 w-4" />
-                Buat Baru
-                <ChevronDown className="h-3.5 w-3.5 opacity-75" />
-              </Button>
-            }
-          />
-          <PopoverContent align="end" className="w-80 p-1.5">
-            <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Pilih Tipe Dokumen
-            </div>
-            <div className="space-y-0.5">
-              {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
+            <PopoverTrigger
+              render={
+                <Button
                   type="button"
-                  disabled={creatingType !== null}
-                  onClick={() => handleCreateDocument(opt.value)}
-                  className="flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted"
+                  className="h-9 shrink-0 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
                 >
-                  <div>
-                    <div className="text-xs font-semibold text-foreground">
-                      {opt.label}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {opt.description}
-                    </div>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Buat Baru</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-75" />
+                </Button>
+              }
+            />
+            <PopoverContent align="end" className="w-80 p-1.5">
+              {/* Section 1: Active Recall Card / Glossary Term */}
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Active Recall &amp; Kamus
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateMenuOpen(false);
+                  setGlossaryDialogOpen(true);
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-primary/5"
+              >
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Brain className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground">
+                    Kartu Recall / Istilah Baru
                   </div>
-                  {creatingType === opt.value && (
-                    <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+                  <div className="text-[11px] text-muted-foreground">
+                    Buat kartu konsep berjadwal FSRS untuk latihan aktif.
+                  </div>
+                </div>
+              </button>
+
+              <div className="my-1.5 border-t border-border" />
+
+              {/* Section 2: Documents & Notes */}
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Dokumen &amp; Catatan
+              </div>
+              <div className="space-y-0.5">
+                {DOCUMENT_TYPE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={creatingType !== null}
+                    onClick={() => handleCreateDocument(opt.value)}
+                    className="flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-muted"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-foreground">
+                        {opt.label}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground line-clamp-1">
+                        {opt.description}
+                      </div>
+                    </div>
+                    {creatingType === opt.value && (
+                      <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
@@ -496,91 +540,85 @@ export function KnowledgeSpaceClient({
         </div>
       )}
 
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Total Dokumen</span>
-            <FileText className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-foreground">
-            {stats.totalDocuments}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setActiveTab("GLOSSARY")}
-          className="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:bg-muted/20 cursor-pointer"
+      {/* Level-1 Top Navigation Bar (Linear / Notion Segmented Pattern) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div
+          role="tablist"
+          aria-label="Navigasi Ruang Pengetahuan"
+          className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1"
         >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Istilah Kamus (FSRS)</span>
-            <BookOpen className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold text-foreground">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "DOCS"}
+            onClick={() => setActiveView("DOCS")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              activeView === "DOCS"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Catatan</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
+              {stats.totalDocuments}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "CARDS"}
+            onClick={() => setActiveView("CARDS")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              activeView === "CARDS"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Kartu &amp; Kamus</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
               {stats.totalGlossaryTerms}
             </span>
-            <span className="text-[11px] font-medium text-primary">Latih →</span>
-          </div>
-        </button>
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Catatan & Kuliah</span>
-            <NotebookPen className="h-4 w-4 text-sky-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-foreground">
-            {stats.totalNotes}
-          </div>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "EXPLORE"}
+            onClick={() => setActiveView("EXPLORE")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              activeView === "EXPLORE"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            <span>Jelajah Ruang</span>
+          </button>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Ringkasan Materi</span>
-            <Layers className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-foreground">
-            {stats.totalSummaries}
-          </div>
+
+        {/* Subtle Summary Metadata (replaces bulky 4-card overview grid) */}
+        <div className="hidden items-center gap-3 text-[11px] text-muted-foreground md:flex">
+          <span>
+            <strong className="font-semibold text-foreground">{stats.totalNotes}</strong> catatan
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="font-semibold text-foreground">{stats.totalSummaries}</strong> ringkasan
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong className="font-semibold text-foreground">{stats.totalGlossaryTerms}</strong> kartu recall
+          </span>
         </div>
       </div>
 
-      {/* Category Tabs - flex-wrap agar tidak muncul scrollbar horizontal terpotong */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {HUB_TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                active
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("EXPLORE")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-            activeTab === "EXPLORE"
-              ? "bg-indigo-600 text-white shadow-xs"
-              : "border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5" />
-          <span>Jelajah</span>
-        </button>
-      </div>
-
-      {/* Glossary Tab -> Preserved Glossary + Leitner Workspace */}
-      {activeTab === "GLOSSARY" ? (
-        <GlossaryPageClient courses={courses} embedded />
-      ) : activeTab === "EXPLORE" ? (
+      {/* View Switcher */}
+      {activeView === "CARDS" ? (
+        <GlossaryPageClient key={glossaryRefreshKey} courses={courses} embedded />
+      ) : activeView === "EXPLORE" ? (
         <div className="space-y-5">
           {/* Explore Filter Bar */}
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center">
@@ -813,11 +851,11 @@ export function KnowledgeSpaceClient({
           )}
         </div>
       ) : (
-        <div className="space-y-6">
-          {/* Recently Accessed Strip */}
-          {activeTab === "ALL" && !search && recentDocs.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="space-y-5">
+          {/* Recently Accessed Strip (only when no filter active) */}
+          {!hasActiveFilter && recentDocs.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <Clock className="h-3.5 w-3.5" />
                 Baru Dibuka
               </div>
@@ -852,112 +890,168 @@ export function KnowledgeSpaceClient({
             </section>
           )}
 
-          {/* Searchable Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3.5">
-            <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari judul, isi catatan, atau istilah..."
-                className="h-9 w-full rounded-lg border border-input bg-background pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
+          {/* Clean Faceted Filter Toolbar (2 tidy rows) */}
+          <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
+            {/* Row 1: Search + Facet Dropdowns */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari judul, isi catatan, atau kartu..."
+                  className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    title="Bersihkan pencarian"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Select
+                value={docTypeFilter}
+                onValueChange={(val) =>
+                  setDocTypeFilter((val as "ALL" | StudyDocumentType) || "ALL")
+                }
+              >
+                <SelectTrigger className="h-9! w-full text-xs sm:w-40">
+                  <SelectValue>
+                    {docTypeFilter === "ALL"
+                      ? "Semua Tipe"
+                      : DOCUMENT_TYPE_MAP[docTypeFilter].label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL" className="text-xs">
+                    Semua Tipe
+                  </SelectItem>
+                  {DOCUMENT_TYPE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <CourseSearchCombobox
+                courses={courses}
+                value={courseFilter}
+                onChange={setCourseFilter}
+                emptyLabel="Semua Matkul"
               />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  title="Bersihkan pencarian"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
+
+              <FolderSearchCombobox
+                folders={folders}
+                value={folderFilter}
+                onChange={setFolderFilter}
+                emptyLabel="Semua Folder"
+                onCreateFolder={handleInlineCreateFolder}
+              />
+
+              <TagSearchCombobox
+                tags={tags}
+                value={tagFilter}
+                onChange={setTagFilter}
+              />
             </div>
 
-            <CourseSearchCombobox
-              courses={courses}
-              value={courseFilter}
-              onChange={setCourseFilter}
-              emptyLabel="Semua Mata Kuliah"
-            />
+            {/* Row 2: Status Segmented Toggle + Sort + Folder Manager */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+              <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
+                {(
+                  [
+                    { id: "ACTIVE", label: "Aktif" },
+                    { id: "FAVORITES", label: "Favorit" },
+                    { id: "ARCHIVED", label: "Diarsipkan" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setDocStatus(item.id)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                      docStatus === item.id
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
 
-            <FolderSearchCombobox
-              folders={folders}
-              value={folderFilter}
-              onChange={setFolderFilter}
-              emptyLabel="Semua Folder"
-              onCreateFolder={handleInlineCreateFolder}
-            />
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={sortBy}
+                  onValueChange={(val) => {
+                    if (val === "updated_desc" || val === "created_desc" || val === "title_asc") {
+                      setSortBy(val);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-8! w-36 text-xs">
+                    <SelectValue>{SORT_LABELS[sortBy]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="updated_desc" className="text-xs">
+                      Terbaru Diubah
+                    </SelectItem>
+                    <SelectItem value="created_desc" className="text-xs">
+                      Terbaru Dibuat
+                    </SelectItem>
+                    <SelectItem value="title_asc" className="text-xs">
+                      Judul A–Z
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
 
-            <TagSearchCombobox
-              tags={tags}
-              value={tagFilter}
-              onChange={setTagFilter}
-            />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFolderModalOpen(true)}
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  <span>Folder</span>
+                </Button>
 
-            <Select
-              value={sortBy}
-              onValueChange={(val) => {
-                if (val === "updated_desc" || val === "created_desc" || val === "title_asc") {
-                  setSortBy(val);
-                }
-              }}
-            >
-              <SelectTrigger className="h-9! w-full text-xs sm:w-40">
-                <SelectValue>{SORT_LABELS[sortBy]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="updated_desc" className="text-xs">
-                  Terbaru Diubah
-                </SelectItem>
-                <SelectItem value="created_desc" className="text-xs">
-                  Terbaru Dibuat
-                </SelectItem>
-                <SelectItem value="title_asc" className="text-xs">
-                  Judul A–Z
-                </SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setFolderModalOpen(true)}
-              className="h-9 gap-1.5 text-xs font-medium"
-            >
-              <FolderPlus className="h-3.5 w-3.5" />
-              Kelola Folder
-            </Button>
-
-            {hasActiveFilter && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </Button>
-            )}
+                {hasActiveFilter && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reset</span>
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Universal Search Match Preview for Glossary Terms */}
           {matchingTerms.length > 0 && (
-            <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/25">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
-                  Istilah Kamus yang Cocok ({matchingTerms.length})
+                  Kartu &amp; Istilah yang Cocok ({matchingTerms.length})
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("GLOSSARY")}
+                  onClick={() => setActiveView("CARDS")}
                   className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                 >
-                  Buka di Kamus Istilah →
+                  Buka di Kartu &amp; Kamus →
                 </button>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -1145,7 +1239,21 @@ export function KnowledgeSpaceClient({
                           {doc.wordCount} kata · {readingMin} mnt baca
                         </span>
                         {doc.linkedTermsCount > 0 && (
-                          <span>{doc.linkedTermsCount} istilah terkait</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openRecallSetup({
+                                documentId: doc.id,
+                                documentTitle: doc.title,
+                                courseId: doc.course?.id || "all",
+                                startInSetup: false,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-primary/20"
+                          >
+                            <Brain className="h-3 w-3" />
+                            <span>{doc.linkedTermsCount} kartu · Latih</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1255,6 +1363,37 @@ export function KnowledgeSpaceClient({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Create Active Recall Card / Glossary Term Dialog */}
+      <GlossaryFormDialog
+        open={glossaryDialogOpen}
+        onOpenChange={setGlossaryDialogOpen}
+        courses={courses}
+        defaultCourseId={courseFilter || undefined}
+        onSuccess={() => {
+          setStats((prev) => ({
+            ...prev,
+            totalGlossaryTerms: prev.totalGlossaryTerms + 1,
+          }));
+          setGlossaryRefreshKey((k) => k + 1);
+          void refreshWorkspace();
+        }}
+      />
+
+      {/* Scoped Active Recall (FSRS) Modal */}
+      <FsrsActiveRecallModal
+        open={recallModalOpen}
+        onOpenChange={setRecallModalOpen}
+        courses={courses}
+        initialDocumentId={recallScopeConfig.documentId}
+        initialDocumentTitle={recallScopeConfig.documentTitle}
+        initialCourseId={recallScopeConfig.courseId}
+        startInSetup={recallScopeConfig.startInSetup}
+        onCompleted={() => {
+          setGlossaryRefreshKey((k) => k + 1);
+          void refreshWorkspace();
+        }}
+      />
     </div>
   );
 }

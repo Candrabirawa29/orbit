@@ -585,6 +585,8 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         open={recallOpen}
         onOpenChange={setRecallOpen}
         dueTerms={dueTerms}
+        courses={courses}
+        initialCourseId={selectedCourseId}
         onCompleted={() => {
           loadTerms();
           fetchRecallQueue();
