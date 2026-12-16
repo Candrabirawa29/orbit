@@ -44,6 +44,11 @@ import {
   listSharedStudyDocuments,
   listUserStudyDocuments,
 } from "@/lib/knowledge/knowledge-queries";
+import {
+  parseAiExtractedRecallCards,
+  type ExtractedRecallCardDraft,
+} from "@/lib/knowledge/note-recall";
+import { generateSimpleTextWithAiFallback } from "@/lib/analytics/ai-providers";
 
 function revalidateKnowledgePaths(docId?: string, shareSlug?: string | null) {
   revalidatePath("/app/knowledge");
@@ -81,7 +86,7 @@ export async function fetchKnowledgeWorkspaceAction(query: ListDocumentsQuery) {
 
 export async function createStudyDocumentAction(
   rawInput: z.infer<typeof CreateStudyDocumentSchema>
-): Promise<{ success: boolean; documentId?: string; error?: string }> {
+): Promise<{ success: boolean; documentId?: string; version?: number; error?: string }> {
   const session = await requireUser();
   try {
     assertCanMutate(session);
@@ -119,8 +124,11 @@ export async function createStudyDocumentAction(
     }
   }
 
-  const starterContent = getStarterDocumentContent(data.type);
-  const metrics = computeDocumentMetrics(starterContent);
+  const initialContent =
+    data.content && typeof data.content === "object"
+      ? data.content
+      : getStarterDocumentContent(data.type);
+  const metrics = computeDocumentMetrics(initialContent);
   const defaultTitle = DOCUMENT_TYPE_MAP[data.type]?.defaultTitle || "Dokumen Baru";
 
   const created = await prisma.studyDocument.create({
@@ -131,17 +139,17 @@ export async function createStudyDocumentAction(
       type: data.type as DocumentType,
       courseId: data.courseId ?? null,
       folderId: data.folderId ?? null,
-      content: starterContent as unknown as Prisma.InputJsonValue,
+      content: initialContent as unknown as Prisma.InputJsonValue,
       plainText: metrics.plainText,
       excerpt: metrics.excerpt,
       wordCount: metrics.wordCount,
       visibility: ContentScope.PRIVATE,
     },
-    select: { id: true },
+    select: { id: true, version: true },
   });
 
   revalidateKnowledgePaths(created.id);
-  return { success: true, documentId: created.id };
+  return { success: true, documentId: created.id, version: created.version };
 }
 
 export async function autosaveStudyDocumentAction(
@@ -917,4 +925,90 @@ export async function forkStudyDocumentAction(
 
   revalidateKnowledgePaths(created.id, source.shareSlug);
   return { success: true, documentId: created.id };
+}
+
+const ExtractRecallCardsSchema = z.object({
+  title: z.string().trim().max(160).optional(),
+  plainText: z.string().trim().min(30, "Isi catatan minimal 30 karakter agar bisa diekstrak menjadi kartu recall."),
+  existingTerms: z.array(z.string().trim().max(120)).max(50).optional(),
+  maxCards: z.number().int().min(2).max(8).optional(),
+});
+
+export async function extractRecallCardsFromNoteAction(
+  rawInput: z.infer<typeof ExtractRecallCardsSchema>
+): Promise<{
+  success: boolean;
+  cards?: ExtractedRecallCardDraft[];
+  error?: string;
+}> {
+  const session = await requireUser();
+  try {
+    assertCanMutate(session);
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Aksi ditolak.",
+    };
+  }
+
+  const parsed = ExtractRecallCardsSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Input catatan tidak valid.",
+    };
+  }
+
+  const title = parsed.data.title || "Catatan Belajar";
+  const content = parsed.data.plainText.slice(0, 6000);
+  const maxCards = parsed.data.maxCards ?? 5;
+  const existingTerms = parsed.data.existingTerms?.filter(Boolean) ?? [];
+
+  const systemInstruction = [
+    "Kamu adalah asisten ahli learning science untuk platform Orbit.",
+    "Tugasmu: ekstrak konsep paling penting dari catatan belajar mahasiswa menjadi kartu Active Recall (FSRS) yang atomik, jelas, dan langsung bisa diuji.",
+    "Aturan wajib:",
+    `1. Hasilkan antara 3 sampai ${maxCards} kartu konsep paling bernilai tinggi (definisi inti, perbandingan, mekanisme, atau sebab-akibat).`,
+    "2. Gunakan Bahasa Indonesia yang jelas dan akurat sesuai isi catatan (jangan mengarang fakta di luar catatan).",
+    "3. Field 'term' berisi istilah/pertanyaan pemicu singkat (maks 100 karakter), 'shortDefinition' berisi ringkasan 1 kalimat (maks 180 karakter), 'body' berisi penjelasan lengkap untuk jawaban kartu, dan 'tags' maksimal 3 kata kunci singkat huruf kecil.",
+    "4. Balas HANYA dengan JSON array valid tanpa teks pembuka atau penutup lain: [{\"term\": \"...\", \"shortDefinition\": \"...\", \"body\": \"...\", \"tags\": [\"...\"]}]",
+  ].join("\n");
+
+  const avoidList =
+    existingTerms.length > 0
+      ? `\nHindari mengulang istilah yang sudah ada ini: ${existingTerms.slice(0, 25).join(", ")}.\n`
+      : "";
+
+  const userPrompt = `Judul Catatan: ${title}${avoidList}\nIsi Catatan:\n${content}`;
+
+  try {
+    const rawResponse = await generateSimpleTextWithAiFallback({
+      systemInstruction,
+      userPrompt,
+      temperature: 0.25,
+      maxOutputTokens: 1600,
+    });
+
+    const cards = parseAiExtractedRecallCards(rawResponse, maxCards);
+    if (cards.length === 0) {
+      return {
+        success: false,
+        error: "AI belum menemukan kartu yang dapat diparsing dari catatan ini. Coba tambahkan sedikit isi lagi lalu ulangi.",
+      };
+    }
+
+    return { success: true, cards };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("NO_PROVIDER_CONFIGURED")) {
+      return {
+        success: false,
+        error: "Provider AI belum dikonfigurasi di server. Gunakan tab Uji Ingatan Instan (tanpa AI) terlebih dahulu.",
+      };
+    }
+    return {
+      success: false,
+      error: "Layanan AI sedang sibuk. Silakan coba lagi beberapa saat atau gunakan mode Uji Ingatan Instan.",
+    };
+  }
 }

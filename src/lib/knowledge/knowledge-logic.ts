@@ -300,6 +300,7 @@ export const CreateStudyDocumentSchema = z.object({
   ]),
   courseId: z.string().uuid().nullable().optional(),
   folderId: z.string().uuid().nullable().optional(),
+  content: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const AutosaveStudyDocumentSchema = z.object({

@@ -9,7 +9,6 @@ import {
   BookOpen,
   Brain,
   ChevronDown,
-  Clock,
   Compass,
   Copy,
   ExternalLink,
@@ -34,7 +33,6 @@ import {
 import { toast } from "sonner";
 import {
   archiveStudyDocumentAction,
-  createStudyDocumentAction,
   deleteDocumentFolderAction,
   deleteStudyDocumentAction,
   fetchKnowledgeWorkspaceAction,
@@ -110,7 +108,6 @@ export function KnowledgeSpaceClient({
   initialStats,
   initialFolders,
   initialTags,
-  initialRecentDocs,
   initialDocs,
   workspaces = [],
 }: KnowledgeSpaceClientProps) {
@@ -121,7 +118,6 @@ export function KnowledgeSpaceClient({
   const [stats, setStats] = useState<KnowledgeOverviewStatsDto>(initialStats);
   const [folders, setFolders] = useState<DocumentFolderDto[]>(initialFolders);
   const [tags, setTags] = useState<DocumentTagDto[]>(initialTags);
-  const [recentDocs, setRecentDocs] = useState<StudyDocumentCardDto[]>(initialRecentDocs);
   const [docs, setDocs] = useState<StudyDocumentCardDto[]>(initialDocs);
   const [matchingTerms, setMatchingTerms] = useState<GlossaryTermDto[]>([]);
 
@@ -240,7 +236,6 @@ export function KnowledgeSpaceClient({
       setStats(workspace.stats);
       setFolders(workspace.folders);
       setTags(workspace.tags);
-      setRecentDocs(workspace.recentDocs);
       setDocs(workspace.documents.items);
 
       if (docTypeFilter === "ALL" && docStatus === "ACTIVE" && search.trim().length >= 2) {
@@ -311,32 +306,15 @@ export function KnowledgeSpaceClient({
     }
   };
 
-  const handleCreateDocument = async (type: StudyDocumentType) => {
+  const handleCreateDocument = (type: StudyDocumentType) => {
     setActionError(null);
     setCreatingType(type);
-    try {
-      const meta = DOCUMENT_TYPE_MAP[type];
-      const res = await createStudyDocumentAction({
-        title: meta.defaultTitle,
-        type,
-        courseId: courseFilter || null,
-        folderId: folderFilter || null,
-      });
-      setCreateMenuOpen(false);
-      if (res.success && res.documentId) {
-        router.push(`/app/knowledge/${res.documentId}`);
-      } else {
-        const msg = res.error || "Gagal membuat dokumen baru.";
-        setActionError(msg);
-        toast.error(msg);
-      }
-    } catch {
-      const msg = "Terjadi kesalahan saat membuat dokumen baru.";
-      setActionError(msg);
-      toast.error(msg);
-    } finally {
-      setCreatingType(null);
-    }
+    setCreateMenuOpen(false);
+
+    const qs = new URLSearchParams({ type });
+    if (courseFilter) qs.set("courseId", courseFilter);
+    if (folderFilter) qs.set("folderId", folderFilter);
+    router.push(`/app/knowledge/new?${qs.toString()}`);
   };
 
   const handleToggleFavorite = async (doc: StudyDocumentCardDto) => {
@@ -852,49 +830,11 @@ export function KnowledgeSpaceClient({
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Recently Accessed Strip (only when no filter active) */}
-          {!hasActiveFilter && recentDocs.length > 0 && (
-            <section className="space-y-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                Baru Dibuka
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {recentDocs.slice(0, 4).map((rd) => {
-                  const readingMin =
-                    rd.wordCount > 0 ? Math.max(1, Math.ceil(rd.wordCount / 200)) : 0;
-                  return (
-                    <Link
-                      key={rd.id}
-                      href={`/app/knowledge/${rd.id}`}
-                      className="group rounded-xl border border-border bg-card p-3.5 transition hover:border-primary/40 hover:shadow-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                          {DOCUMENT_TYPE_MAP[rd.type].label}
-                        </span>
-                        {rd.isFavorite && (
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        )}
-                      </div>
-                      <div className="mt-2 truncate text-sm font-semibold text-foreground group-hover:text-primary">
-                        {rd.title}
-                      </div>
-                      <div className="mt-1 text-[11px] text-muted-foreground">
-                        {rd.wordCount} kata · {readingMin} mnt
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* Clean Faceted Filter Toolbar (2 tidy rows) */}
+          {/* Clean Faceted Filter Toolbar (1-row facets on desktop + status utility row) */}
           <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
-            {/* Row 1: Search + Facet Dropdowns */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
+            {/* Row 1: Search + 4 Facet Dropdowns aligned on 1 row */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1.5fr)_repeat(4,minmax(0,1fr))]">
+              <div className="relative min-w-0 sm:col-span-2 lg:col-span-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
@@ -921,7 +861,7 @@ export function KnowledgeSpaceClient({
                   setDocTypeFilter((val as "ALL" | StudyDocumentType) || "ALL")
                 }
               >
-                <SelectTrigger className="h-9! w-full text-xs sm:w-40">
+                <SelectTrigger className="h-9! w-full text-xs">
                   <SelectValue>
                     {docTypeFilter === "ALL"
                       ? "Semua Tipe"
@@ -945,6 +885,7 @@ export function KnowledgeSpaceClient({
                 value={courseFilter}
                 onChange={setCourseFilter}
                 emptyLabel="Semua Matkul"
+                className="w-full"
               />
 
               <FolderSearchCombobox
@@ -953,12 +894,14 @@ export function KnowledgeSpaceClient({
                 onChange={setFolderFilter}
                 emptyLabel="Semua Folder"
                 onCreateFolder={handleInlineCreateFolder}
+                className="w-full"
               />
 
               <TagSearchCombobox
                 tags={tags}
                 value={tagFilter}
                 onChange={setTagFilter}
+                className="w-full"
               />
             </div>
 

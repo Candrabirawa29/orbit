@@ -11,6 +11,10 @@ import {
 } from "../src/lib/glossary/fsrs";
 import { CreateGlossaryTermSchema } from "../src/lib/glossary/glossary-logic";
 import {
+  extractInstantRecallItemsFromDoc,
+  parseAiExtractedRecallCards,
+} from "../src/lib/knowledge/note-recall";
+import {
   computeFlowtimeBreakRecommendation,
   deriveStatus,
   getFocusClock,
@@ -239,5 +243,103 @@ describe("Fase 1: FSRS, Flowtime/Break Persistence, Solo Material 25 MB, Routine
       documentId: "not-a-uuid",
     });
     assert.equal(invalidDocId.success, false);
+  });
+
+  test("9. extractInstantRecallItemsFromDoc mengekstrak soal dari Heading, pola Definisi, dan fallback Paragraf", () => {
+    const headingDoc = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Hedges' g vs Cohen's d" }] },
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Hedges' g memberi koreksi bias sampel kecil dibandingkan Cohen's d.",
+            },
+          ],
+        },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Metakognisi" }] },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Kesadaran dan regulasi atas proses belajar diri sendiri." }],
+        },
+      ],
+    };
+    const hItems = extractInstantRecallItemsFromDoc(headingDoc, "Istilah Ilmiah");
+    assert.equal(hItems.length, 2);
+    assert.equal(hItems[0].cueType, "heading");
+    assert.equal(hItems[0].prompt, "Hedges' g vs Cohen's d");
+
+    const defDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Desirable Difficulty: Kesulitan terukur yang meningkatkan retensi jangka panjang.",
+            },
+          ],
+        },
+      ],
+    };
+    const dItems = extractInstantRecallItemsFromDoc(defDoc, "Ringkasan");
+    assert.equal(dItems.length, 1);
+    assert.equal(dItems[0].cueType, "definition");
+    assert.equal(dItems[0].prompt, "Desirable Difficulty");
+
+    const plainDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Proses konsolidasi memori terjadi paling kuat saat tidur dalam setelah sesi belajar aktif.",
+            },
+          ],
+        },
+      ],
+    };
+    const pItems = extractInstantRecallItemsFromDoc(plainDoc, "Memori");
+    assert.equal(pItems.length, 1);
+    assert.equal(pItems[0].cueType, "paragraph");
+  });
+
+  test("10. parseAiExtractedRecallCards memparsing JSON ber-fence Markdown dan menghapus duplikat", () => {
+    const raw = [
+      "Berikut kartu recall:",
+      "```json",
+      JSON.stringify([
+        {
+          term: "Spacing Effect",
+          shortDefinition: "Menyebar latihan meningkatkan retensi.",
+          body: "Latihan terdistribusi mengungguli belajar maraton dalam retensi jangka panjang.",
+          tags: ["memori", "belajar"],
+        },
+        {
+          term: "spacing effect",
+          shortDefinition: "Duplikat harus diabaikan",
+          body: "Duplikat",
+          tags: [],
+        },
+        {
+          term: "Retrieval Practice",
+          body: "Menarik informasi dari ingatan memperkuat jalur memori lebih baik daripada membaca ulang.",
+          tags: ["FSRS"],
+        },
+      ]),
+      "```",
+    ].join("\n");
+
+    const parsed = parseAiExtractedRecallCards(raw, 5);
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0].term, "Spacing Effect");
+    assert.equal(parsed[1].term, "Retrieval Practice");
+    assert.ok(parsed[1].shortDefinition.length > 0);
+    assert.deepEqual(parsed[1].tags, ["fsrs"]);
   });
 });

@@ -30,16 +30,19 @@ import {
   Plus,
   RefreshCw,
   Share2,
+  Sparkles,
   Star,
   Tag,
   Trash2,
   Users,
   WifiOff,
   X,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   archiveStudyDocumentAction,
+  createStudyDocumentAction,
   deleteStudyDocumentAction,
   linkRelatedDocumentAction,
   linkTermToDocumentAction,
@@ -80,6 +83,7 @@ import type {
 } from "@/lib/knowledge/knowledge-queries";
 import { createKnowledgeEditorExtensions } from "./KnowledgeEditorExtensions";
 import { EditorToolbar } from "./EditorToolbar";
+import { NoteActiveRecallModal } from "./NoteActiveRecallModal";
 import {
   CourseSearchCombobox,
   FolderSearchCombobox,
@@ -91,10 +95,11 @@ import {
   type SlashCommandItem,
 } from "./SlashCommandMenu";
 
-type SaveStatus = "saved" | "saving" | "unsaved" | "error" | "offline" | "conflict";
+type SaveStatus = "draft" | "saved" | "saving" | "unsaved" | "error" | "offline" | "conflict";
 
 interface LearningEditorClientProps {
   initialDoc: StudyDocumentDetailDto;
+  isNewDraft?: boolean;
   courses: SearchableCourse[];
   folders: DocumentFolderDto[];
   availableTerms: { id: string; term: string; shortDefinition: string | null }[];
@@ -105,6 +110,7 @@ interface LearningEditorClientProps {
 
 export function LearningEditorClient({
   initialDoc,
+  isNewDraft = false,
   courses,
   folders: initialFolders,
   availableTerms,
@@ -115,7 +121,9 @@ export function LearningEditorClient({
   const [doc, setDoc] = useState<StudyDocumentDetailDto>(initialDoc);
   const [folders, setFolders] = useState<DocumentFolderDto[]>(initialFolders);
   const [title, setTitle] = useState(initialDoc.title);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(
+    isNewDraft || !initialDoc.id ? "draft" : "saved"
+  );
   const [saveErrorDetail, setSaveErrorDetail] = useState<string | null>(null);
   const [distractionFree, setDistractionFree] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -146,6 +154,9 @@ export function LearningEditorClient({
     body?: string;
   }>({});
   const [recallModalOpen, setRecallModalOpen] = useState(false);
+  const [noteRecallOpen, setNoteRecallOpen] = useState(false);
+  const [noteRecallInitialTab, setNoteRecallInitialTab] = useState<"instant" | "ai">("instant");
+  const [noteRecallSnapshot, setNoteRecallSnapshot] = useState<unknown>(initialDoc.content);
 
   // Sharing modal state
   const [shareOpen, setShareOpen] = useState(false);
@@ -174,6 +185,8 @@ export function LearningEditorClient({
     position: { top: 0, left: 0 },
   });
 
+  const docIdRef = useRef<string>(initialDoc.id);
+  const createPromiseRef = useRef<Promise<string | null> | null>(null);
   const versionRef = useRef<number>(initialDoc.version);
   const titleRef = useRef<string>(initialDoc.title);
   const contentRef = useRef<Record<string, unknown>>(
@@ -196,6 +209,51 @@ export function LearningEditorClient({
     []
   );
 
+  /**
+   * Membuat record StudyDocument di database hanya ketika pengguna benar-benar
+   * mulai menulis atau melakukan mutasi (lazy draft).
+   */
+  const ensureDocumentPersisted = useCallback(async (): Promise<string | null> => {
+    if (docIdRef.current) return docIdRef.current;
+    if (createPromiseRef.current) return createPromiseRef.current;
+
+    const promise = (async () => {
+      const res = await createStudyDocumentAction({
+        title: titleRef.current.trim() || DOCUMENT_TYPE_MAP[metaType].defaultTitle,
+        type: metaType,
+        courseId: metaCourseId || null,
+        folderId: metaFolderId || null,
+        content: contentRef.current,
+      });
+
+      if (!res.success || !res.documentId) {
+        setSaveStatus("error");
+        setSaveErrorDetail(res.error || "Gagal menyimpan draft dokumen baru.");
+        return null;
+      }
+
+      const newId = res.documentId;
+      docIdRef.current = newId;
+      versionRef.current = res.version ?? 1;
+      setDoc((prev) => ({
+        ...prev,
+        id: newId,
+        version: res.version ?? 1,
+      }));
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", `/app/knowledge/${newId}`);
+      }
+      return newId;
+    })();
+
+    createPromiseRef.current = promise;
+    try {
+      return await promise;
+    } finally {
+      createPromiseRef.current = null;
+    }
+  }, [metaCourseId, metaFolderId, metaType]);
+
   const performAutosave = useCallback(async () => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setSaveStatus("offline");
@@ -207,64 +265,81 @@ export function LearningEditorClient({
     }
 
     isSavingRef.current = true;
-    setSaveStatus("saving");
-    setSaveErrorDetail(null);
-
     try {
-      const response = await fetch(
-        `/api/knowledge/documents/${encodeURIComponent(doc.id)}/autosave`,
-        {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: titleRef.current.trim() || "Dokumen Tanpa Judul",
-            content: contentRef.current,
-            expectedVersion: versionRef.current,
-          }),
+      do {
+        queuedSaveRef.current = false;
+        setSaveStatus("saving");
+        setSaveErrorDetail(null);
+
+        // Jika masih berupa draft baru yang belum ada di DB, buat record pertamanya di sini
+        if (!docIdRef.current) {
+          const createdId = await ensureDocumentPersisted();
+          if (!createdId) {
+            return;
+          }
+          const metrics = computeDocumentMetrics(contentRef.current);
+          setWordCount(metrics.wordCount);
+          setReadingTimeMinutes(metrics.readingTimeMinutes);
+          setSaveStatus("saved");
+          setSaveErrorDetail(null);
+          continue;
         }
-      );
 
-      let res: {
-        success?: boolean;
-        version?: number;
-        wordCount?: number;
-        conflict?: boolean;
-        error?: string;
-      } = {};
-      try {
-        res = (await response.json()) as typeof res;
-      } catch {
-        res = {};
-      }
-
-      if (!response.ok || !res.success) {
-        const errMsg =
-          res.error ||
-          (response.status === 401
-            ? "Sesi login berakhir. Silakan muat ulang atau login kembali."
-            : `Gagal menyimpan (HTTP ${response.status}).`);
-        if (response.status === 409 || res.conflict) {
-          setSaveStatus("conflict");
-          setSaveErrorDetail(errMsg);
-        } else {
-          setSaveStatus("error");
-          setSaveErrorDetail(errMsg);
-        }
-        return;
-      }
-
-      if (typeof res.version === "number") {
-        versionRef.current = res.version;
-      }
-      if (typeof res.wordCount === "number") {
-        setWordCount(res.wordCount);
-        setReadingTimeMinutes(
-          res.wordCount > 0 ? Math.max(1, Math.ceil(res.wordCount / 200)) : 0
+        const response = await fetch(
+          `/api/knowledge/documents/${encodeURIComponent(docIdRef.current)}/autosave`,
+          {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: titleRef.current.trim() || "Dokumen Tanpa Judul",
+              content: contentRef.current,
+              expectedVersion: versionRef.current,
+            }),
+          }
         );
-      }
-      setSaveStatus("saved");
-      setSaveErrorDetail(null);
+
+        let res: {
+          success?: boolean;
+          version?: number;
+          wordCount?: number;
+          conflict?: boolean;
+          error?: string;
+        } = {};
+        try {
+          res = (await response.json()) as typeof res;
+        } catch {
+          res = {};
+        }
+
+        if (!response.ok || !res.success) {
+          const errMsg =
+            res.error ||
+            (response.status === 401
+              ? "Sesi login berakhir. Silakan muat ulang atau login kembali."
+              : `Gagal menyimpan (HTTP ${response.status}).`);
+          if (response.status === 409 || res.conflict) {
+            setSaveStatus("conflict");
+            setSaveErrorDetail(errMsg);
+          } else {
+            setSaveStatus("error");
+            setSaveErrorDetail(errMsg);
+          }
+          return;
+        }
+
+        if (typeof res.version === "number") {
+          versionRef.current = res.version;
+        }
+        if (typeof res.wordCount === "number") {
+          setWordCount(res.wordCount);
+          setReadingTimeMinutes(
+            res.wordCount > 0 ? Math.max(1, Math.ceil(res.wordCount / 200)) : 0
+          );
+        }
+        setSaveStatus("saved");
+        setSaveErrorDetail(null);
+      } while (queuedSaveRef.current);
     } catch (err) {
       setSaveStatus("error");
       setSaveErrorDetail(
@@ -272,12 +347,8 @@ export function LearningEditorClient({
       );
     } finally {
       isSavingRef.current = false;
-      if (queuedSaveRef.current) {
-        queuedSaveRef.current = false;
-        void performAutosave();
-      }
     }
-  }, [doc.id]);
+  }, [ensureDocumentPersisted]);
 
   const scheduleAutosave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -462,9 +533,14 @@ export function LearningEditorClient({
   };
 
   const handleToggleFavorite = async () => {
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+      return;
+    }
     const nextFav = !doc.isFavorite;
     setDoc((prev) => ({ ...prev, isFavorite: nextFav }));
-    const res = await toggleStudyDocumentFavoriteAction(doc.id);
+    const res = await toggleStudyDocumentFavoriteAction(activeId);
     if (!res.success) {
       setDoc((prev) => ({ ...prev, isFavorite: !nextFav }));
       toast.error(res.error ?? "Gagal memperbarui favorit.");
@@ -472,8 +548,13 @@ export function LearningEditorClient({
   };
 
   const handleToggleArchive = async () => {
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+      return;
+    }
     const nextArchive = doc.archivedAt === null;
-    const res = await archiveStudyDocumentAction(doc.id, nextArchive);
+    const res = await archiveStudyDocumentAction(activeId, nextArchive);
     if (res.success) {
       setDoc((prev) => ({
         ...prev,
@@ -486,8 +567,13 @@ export function LearningEditorClient({
   };
 
   const handleDelete = async () => {
+    if (!docIdRef.current) {
+      setConfirmDeleteOpen(false);
+      router.push("/app/knowledge");
+      return;
+    }
     setDeleting(true);
-    const res = await deleteStudyDocumentAction(doc.id);
+    const res = await deleteStudyDocumentAction(docIdRef.current);
     if (res.success) {
       toast.success("Dokumen dihapus.");
       router.push("/app/knowledge");
@@ -535,8 +621,13 @@ export function LearningEditorClient({
     }
     setSavingShare(true);
     try {
+      const activeId = await ensureDocumentPersisted();
+      if (!activeId) {
+        toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+        return;
+      }
       const res = await updateStudyDocumentSharingAction({
-        id: doc.id,
+        id: activeId,
         visibility: shareVisibility,
         workspaceId: shareVisibility === "WORKSPACE" ? shareWorkspaceId : null,
         allowFork: shareAllowFork,
@@ -603,8 +694,14 @@ export function LearningEditorClient({
 
   const handleSaveMetadata = async () => {
     setSavingMeta(true);
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      setSavingMeta(false);
+      toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+      return;
+    }
     const res = await updateStudyDocumentMetadataAction({
-      id: doc.id,
+      id: activeId,
       type: metaType,
       courseId: metaCourseId || null,
       folderId: metaFolderId || null,
@@ -637,8 +734,14 @@ export function LearningEditorClient({
 
   const handleLinkTerm = async (termId: string) => {
     setLinkingBusy(true);
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      setLinkingBusy(false);
+      toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+      return;
+    }
     const res = await linkTermToDocumentAction({
-      documentId: doc.id,
+      documentId: activeId,
       termId,
     });
     setLinkingBusy(false);
@@ -673,8 +776,14 @@ export function LearningEditorClient({
 
   const handleLinkDoc = async (targetDocId: string) => {
     setLinkingBusy(true);
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      setLinkingBusy(false);
+      toast.error("Gagal menyimpan draft dokumen terlebih dahulu.");
+      return;
+    }
     const res = await linkRelatedDocumentAction({
-      sourceDocId: doc.id,
+      sourceDocId: activeId,
       targetDocId,
     });
     setLinkingBusy(false);
@@ -707,7 +816,12 @@ export function LearningEditorClient({
     }
   };
 
-  const handleOpenCreateRecallCard = () => {
+  const handleOpenCreateRecallCard = async () => {
+    const activeId = await ensureDocumentPersisted();
+    if (!activeId) {
+      toast.error("Mulai tulis sedikit catatan atau coba lagi sebelum menautkan kartu.");
+      return;
+    }
     let prefill: { term?: string; body?: string } = {};
     if (editor) {
       const { from, to, empty } = editor.state.selection;
@@ -722,6 +836,12 @@ export function LearningEditorClient({
     }
     setRecallCardPrefill(prefill);
     setRecallCardDialogOpen(true);
+  };
+
+  const handleOpenNoteRecall = (tab: "instant" | "ai" = "instant") => {
+    setNoteRecallSnapshot(editor ? editor.getJSON() : contentRef.current);
+    setNoteRecallInitialTab(tab);
+    setNoteRecallOpen(true);
   };
 
   const typeMeta = DOCUMENT_TYPE_MAP[doc.type];
@@ -769,6 +889,12 @@ export function LearningEditorClient({
         <div className="flex flex-wrap items-center gap-2">
           {/* Save Status Badge */}
           <div className="flex items-center gap-1.5 text-xs font-medium">
+            {saveStatus === "draft" && (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <Clock className="h-3.5 w-3.5" />
+                Draft (belum disimpan)
+              </span>
+            )}
             {saveStatus === "saved" && (
               <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -821,7 +947,17 @@ export function LearningEditorClient({
 
           <button
             type="button"
-            onClick={handleOpenCreateRecallCard}
+            onClick={() => handleOpenNoteRecall("instant")}
+            title="Uji ingatan langsung dari isi catatan (tanpa AI) atau ekstrak kartu FSRS dengan AI"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Uji Catatan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenCreateRecallCard()}
             title="Buat kartu Active Recall dari catatan ini (blok teks dulu untuk isi otomatis)"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-muted"
           >
@@ -840,7 +976,7 @@ export function LearningEditorClient({
             }`}
           >
             <Brain className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Latih</span>
+            <span className="hidden sm:inline">FSRS</span>
             {doc.linkedTerms.length > 0 && (
               <span className="rounded-full bg-primary/15 px-1.5 py-0.2 text-[10px] font-semibold">
                 {doc.linkedTerms.length}
@@ -1165,7 +1301,16 @@ export function LearningEditorClient({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={handleOpenCreateRecallCard}
+                    onClick={() => handleOpenNoteRecall("ai")}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-500/15 dark:text-indigo-300"
+                    title="Ekstrak otomatis 3-5 kartu FSRS dari isi catatan dengan AI"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>AI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenCreateRecallCard()}
                     className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] font-medium text-foreground transition hover:bg-muted"
                     title="Buat kartu recall baru langsung tertaut ke catatan ini"
                   >
@@ -1559,15 +1704,44 @@ export function LearningEditorClient({
         }}
       />
 
+      {/* In-Note Instant Recall + AI Extract FSRS Cards Modal */}
+      <NoteActiveRecallModal
+        open={noteRecallOpen}
+        onOpenChange={setNoteRecallOpen}
+        initialTab={noteRecallInitialTab}
+        documentTitle={title || doc.title}
+        documentContent={noteRecallSnapshot}
+        courseId={metaCourseId || doc.courseId || null}
+        existingLinkedTerms={doc.linkedTerms}
+        ensureDocumentId={ensureDocumentPersisted}
+        onCardsCreated={(createdTerms) => {
+          setDoc((prev) => {
+            const existingIds = new Set(prev.linkedTerms.map((lt) => lt.id));
+            const additions = createdTerms
+              .filter((t) => !existingIds.has(t.id))
+              .map((t) => ({
+                id: t.id,
+                term: t.term,
+                shortDefinition: t.shortDefinition,
+              }));
+            if (additions.length === 0) return prev;
+            return {
+              ...prev,
+              linkedTerms: [...prev.linkedTerms, ...additions],
+            };
+          });
+        }}
+      />
+
       {/* In-Note Scoped Active Recall (FSRS) Modal */}
       <FsrsActiveRecallModal
         open={recallModalOpen}
         onOpenChange={setRecallModalOpen}
         courses={courses}
-        initialDocumentId={doc.id}
+        initialDocumentId={doc.id || "all"}
         initialDocumentTitle={title || doc.title}
         initialCourseId={metaCourseId || doc.courseId || "all"}
-        startInSetup={doc.linkedTerms.length === 0}
+        startInSetup={!doc.id || doc.linkedTerms.length === 0}
         onCompleted={() => router.refresh()}
       />
     </div>
