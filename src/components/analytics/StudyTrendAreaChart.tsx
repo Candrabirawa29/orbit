@@ -31,20 +31,84 @@ interface StudyTrendAreaChartProps {
   periodLabel: string;
 }
 
+/**
+ * Format durasi menit menjadi gabungan jam & menit yang intuitif:
+ * 252 -> "4j 12m", 120 -> "2j", 45 -> "45m", 0 -> "0m".
+ */
+export function formatDurationHoursMinutes(totalMinutes: number): string {
+  const abs = Math.round(Math.abs(totalMinutes));
+  if (abs === 0) return "0m";
+  const hours = Math.floor(abs / 60);
+  const mins = abs % 60;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return `${hours}j`;
+  return `${hours}j ${mins}m`;
+}
+
+export function formatSignedDurationHoursMinutes(diffMinutes: number): string {
+  const rounded = Math.round(diffMinutes);
+  if (rounded === 0) return "0m";
+  const sign = rounded > 0 ? "+" : "-";
+  return `${sign}${formatDurationHoursMinutes(rounded)}`;
+}
+
+/**
+ * Hitung skala sumbu Y yang bersih:
+ * - Jika puncak >= 60 menit: pakai kelipatan jam rapi (0j, 2j, 4j, 6j, 8j).
+ * - Jika semua data < 60 menit: otomatis pakai menit rapi (0m, 15m, 30m, 45m).
+ */
+export function computeStudyYAxisScale(maxMinutes: number): {
+  mode: "hours" | "minutes";
+  domain: [number, number];
+  ticks: number[];
+} {
+  const safeMax = Math.max(0, maxMinutes);
+
+  if (safeMax < 60) {
+    const step = safeMax <= 20 ? 5 : safeMax <= 40 ? 10 : 15;
+    const top = Math.max(step, Math.ceil(safeMax / step) * step);
+    const ticks: number[] = [];
+    for (let v = 0; v <= top; v += step) {
+      ticks.push(v);
+    }
+    return { mode: "minutes", domain: [0, top], ticks };
+  }
+
+  const maxHours = safeMax / 60;
+  let stepHours: number;
+  if (maxHours <= 2) {
+    stepHours = 0.5;
+  } else if (maxHours <= 5) {
+    stepHours = 1;
+  } else if (maxHours <= 10) {
+    stepHours = 2;
+  } else if (maxHours <= 20) {
+    stepHours = 4;
+  } else {
+    stepHours = Math.ceil(maxHours / 4 / 5) * 5;
+  }
+
+  const stepMinutes = Math.round(stepHours * 60);
+  const topMinutes = Math.ceil(safeMax / stepMinutes) * stepMinutes;
+  const ticks: number[] = [];
+  for (let v = 0; v <= topMinutes; v += stepMinutes) {
+    ticks.push(v);
+  }
+  return { mode: "hours", domain: [0, topMinutes], ticks };
+}
+
 export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartProps) {
   // Total periode saat ini (Garis Biru)
   const totalMinutesCurrent = React.useMemo(
     () => data.reduce((acc, curr) => acc + curr.minutes, 0),
     [data]
   );
-  const totalHoursCurrent = Math.round((totalMinutesCurrent / 60) * 10) / 10;
 
   // Total periode sebelumnya (Garis Kedua)
   const totalMinutesPrevious = React.useMemo(
     () => data.reduce((acc, curr) => acc + (curr.previousMinutes || 0), 0),
     [data]
   );
-  const totalHoursPrevious = Math.round((totalMinutesPrevious / 60) * 10) / 10;
 
   // Selisih perbandingan antar kedua periode
   const diffMinutes = totalMinutesCurrent - totalMinutesPrevious;
@@ -75,6 +139,25 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
       };
     });
   }, [data]);
+
+  const yAxisScale = React.useMemo(() => {
+    const maxVal = data.reduce(
+      (max, d) => Math.max(max, d.minutes, d.previousMinutes || 0),
+      0
+    );
+    return computeStudyYAxisScale(maxVal);
+  }, [data]);
+
+  const formatYAxisTick = React.useCallback(
+    (value: number) => {
+      if (yAxisScale.mode === "minutes") {
+        return `${value}m`;
+      }
+      const hours = value / 60;
+      return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))}j`;
+    },
+    [yAxisScale.mode]
+  );
 
   const hasAnyData = totalMinutesCurrent > 0 || totalMinutesPrevious > 0;
 
@@ -132,8 +215,8 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                 <div className="text-[10px] font-medium text-blue-700 dark:text-blue-300">
                   {currentLabelName}
                 </div>
-                <div className="text-sm font-bold font-mono text-foreground leading-none mt-0.5">
-                  {totalHoursCurrent} <span className="text-[10px] font-normal text-muted-foreground">jam</span>
+                <div className="text-sm font-bold font-mono tabular-nums text-foreground leading-none mt-0.5">
+                  {formatDurationHoursMinutes(totalMinutesCurrent)}
                 </div>
               </div>
             </div>
@@ -145,8 +228,8 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                 <div className="text-[10px] font-medium text-purple-700 dark:text-purple-300">
                   {previousLabelName}
                 </div>
-                <div className="text-sm font-bold font-mono text-foreground leading-none mt-0.5">
-                  {totalHoursPrevious} <span className="text-[10px] font-normal text-muted-foreground">jam</span>
+                <div className="text-sm font-bold font-mono tabular-nums text-foreground leading-none mt-0.5">
+                  {formatDurationHoursMinutes(totalMinutesPrevious)}
                 </div>
               </div>
             </div>
@@ -163,7 +246,7 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
         ) : (
           <div className="h-64 sm:h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 12, right: 12, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
                 <defs>
                   {/* Garis 1: Vibrant Blue Gradient */}
                   <linearGradient id="blueLineGradient" x1="0" y1="0" x2="0" y2="1">
@@ -192,8 +275,11 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                 <YAxis
                   tickLine={false}
                   axisLine={false}
+                  width={42}
+                  domain={yAxisScale.domain}
+                  ticks={yAxisScale.ticks}
+                  tickFormatter={formatYAxisTick}
                   tick={{ fontSize: 10, fill: "currentColor", opacity: 0.65 }}
-                  unit="m"
                   dx={-4}
                 />
 
@@ -220,20 +306,22 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                             <span className="font-semibold text-[11px] text-muted-foreground">
                               {item.label}
                             </span>
-                            <span className="text-[10px] text-muted-foreground font-mono">
-                              vs {formatWib(item.prevDate, "date-short")}
-                            </span>
+                            {item.prevDate && (
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                vs {formatWib(item.prevDate, "date-short")}
+                              </span>
+                            )}
                           </div>
 
                           <div className="space-y-1.5">
                             {/* Garis Biru Info */}
-                            <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center justify-between gap-3 text-xs">
                               <span className="flex items-center gap-1.5 text-muted-foreground">
                                 <span className="h-2 w-2 rounded-full bg-blue-500" />
                                 {currentLabelName}:
                               </span>
-                              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                                {item.menit} m{" "}
+                              <span className="font-mono tabular-nums font-bold text-blue-600 dark:text-blue-400">
+                                {formatDurationHoursMinutes(item.menit)}{" "}
                                 <span className="text-[10px] font-normal text-muted-foreground">
                                   ({item.sesi}x)
                                 </span>
@@ -241,13 +329,13 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                             </div>
 
                             {/* Garis Kedua Info */}
-                            <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center justify-between gap-3 text-xs">
                               <span className="flex items-center gap-1.5 text-muted-foreground">
                                 <span className="h-2 w-2 rounded-full bg-purple-500" />
                                 {previousLabelName}:
                               </span>
-                              <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
-                                {item.menitSebelumnya} m{" "}
+                              <span className="font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
+                                {formatDurationHoursMinutes(item.menitSebelumnya)}{" "}
                                 <span className="text-[10px] font-normal text-muted-foreground">
                                   ({item.sesiSebelumnya}x)
                                 </span>
@@ -256,10 +344,10 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                           </div>
 
                           {/* Delta Perubahan Hari */}
-                          <div className="pt-1.5 border-t border-border/50 flex items-center justify-between text-[11px]">
+                          <div className="pt-1.5 border-t border-border/50 flex items-center justify-between gap-3 text-[11px]">
                             <span className="text-muted-foreground">Perubahan:</span>
                             <span
-                              className={`font-mono font-semibold ${
+                              className={`font-mono tabular-nums font-semibold ${
                                 dayDiffMin > 0
                                   ? "text-emerald-600 dark:text-emerald-400"
                                   : dayDiffMin < 0
@@ -267,7 +355,7 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                                   : "text-muted-foreground"
                               }`}
                             >
-                              {dayDiffMin > 0 ? `+${dayDiffMin}m` : `${dayDiffMin}m`}{" "}
+                              {formatSignedDurationHoursMinutes(dayDiffMin)}{" "}
                               {dayPercent !== null && (
                                 <span className="text-[10px]">
                                   ({dayPercent > 0 ? `+${dayPercent}%` : `${dayPercent}%`})
