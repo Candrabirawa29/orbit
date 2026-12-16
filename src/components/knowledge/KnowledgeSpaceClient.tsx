@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -122,11 +122,15 @@ export function KnowledgeSpaceClient({
   const [matchingTerms, setMatchingTerms] = useState<GlossaryTermDto[]>([]);
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
   const [folderFilter, setFolderFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
   const [sortBy, setSortBy] = useState<"updated_desc" | "created_desc" | "title_asc">("updated_desc");
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const hasMountedDocsEffectRef = useRef(false);
+  const pendingFavoriteIdsRef = useRef<Set<string>>(new Set());
+  const pendingArchiveIdsRef = useRef<Set<string>>(new Set());
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [creatingType, setCreatingType] = useState<StudyDocumentType | null>(null);
@@ -217,42 +221,49 @@ export function KnowledgeSpaceClient({
     setRecallModalOpen(true);
   };
 
-  const refreshWorkspace = useCallback(async () => {
-    if (activeView !== "DOCS") return;
+  const refreshWorkspace = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (activeView !== "DOCS") return;
 
-    setLoadingDocs(true);
-    try {
-      const workspace = await fetchKnowledgeWorkspaceAction({
-        type: docTypeFilter,
-        favoriteOnly: docStatus === "FAVORITES",
-        archived: docStatus === "ARCHIVED",
-        search: search.trim() || undefined,
-        courseId: courseFilter || undefined,
-        folderId: folderFilter || undefined,
-        tag: tagFilter || undefined,
-        sortBy,
-      });
-
-      setStats(workspace.stats);
-      setFolders(workspace.folders);
-      setTags(workspace.tags);
-      setDocs(workspace.documents.items);
-
-      if (docTypeFilter === "ALL" && docStatus === "ACTIVE" && search.trim().length >= 2) {
-        const termRes = await listGlossaryTerms({
-          search: search.trim(),
-          courseId: courseFilter || undefined,
-          limit: 4,
-          page: 1,
-        });
-        setMatchingTerms(termRes.items);
-      } else {
-        setMatchingTerms([]);
+      if (!opts?.silent) {
+        setLoadingDocs(true);
       }
-    } finally {
-      setLoadingDocs(false);
-    }
-  }, [activeView, courseFilter, docStatus, docTypeFilter, folderFilter, search, sortBy, tagFilter]);
+      try {
+        const workspace = await fetchKnowledgeWorkspaceAction({
+          type: docTypeFilter,
+          favoriteOnly: docStatus === "FAVORITES",
+          archived: docStatus === "ARCHIVED",
+          search: debouncedSearch.trim() || undefined,
+          courseId: courseFilter || undefined,
+          folderId: folderFilter || undefined,
+          tag: tagFilter || undefined,
+          sortBy,
+        });
+
+        setStats(workspace.stats);
+        setFolders(workspace.folders);
+        setTags(workspace.tags);
+        setDocs(workspace.documents.items);
+
+        if (docTypeFilter === "ALL" && docStatus === "ACTIVE" && debouncedSearch.trim().length >= 2) {
+          const termRes = await listGlossaryTerms({
+            search: debouncedSearch.trim(),
+            courseId: courseFilter || undefined,
+            limit: 4,
+            page: 1,
+          });
+          setMatchingTerms(termRes.items);
+        } else {
+          setMatchingTerms([]);
+        }
+      } finally {
+        if (!opts?.silent) {
+          setLoadingDocs(false);
+        }
+      }
+    },
+    [activeView, courseFilter, debouncedSearch, docStatus, docTypeFilter, folderFilter, sortBy, tagFilter]
+  );
 
   const refreshExplore = useCallback(async () => {
     setLoadingExplore(true);
@@ -274,12 +285,21 @@ export function KnowledgeSpaceClient({
   }, [exploreCourseId, exploreScope, exploreSearch, exploreSort, exploreType]);
 
   useEffect(() => {
-    if (activeView !== "DOCS") return;
     const timer = setTimeout(() => {
-      void refreshWorkspace();
-    }, 260);
+      setDebouncedSearch(search);
+    }, 220);
     return () => clearTimeout(timer);
-  }, [activeView, docTypeFilter, docStatus, search, courseFilter, folderFilter, tagFilter, sortBy, refreshWorkspace]);
+  }, [search]);
+
+  useEffect(() => {
+    if (activeView !== "DOCS") return;
+    // SSR sudah memuat initialDocs; jangan flash loading ulang saat mount pertama
+    if (!hasMountedDocsEffectRef.current) {
+      hasMountedDocsEffectRef.current = true;
+      return;
+    }
+    void refreshWorkspace();
+  }, [activeView, docTypeFilter, docStatus, debouncedSearch, courseFilter, folderFilter, tagFilter, sortBy, refreshWorkspace]);
 
   useEffect(() => {
     if (activeView !== "EXPLORE") return;
@@ -318,41 +338,84 @@ export function KnowledgeSpaceClient({
   };
 
   const handleToggleFavorite = async (doc: StudyDocumentCardDto) => {
+    if (pendingFavoriteIdsRef.current.has(doc.id)) return;
+    pendingFavoriteIdsRef.current.add(doc.id);
+
     const nextFav = !doc.isFavorite;
-    setDocs((prev) =>
-      prev.map((d) => (d.id === doc.id ? { ...d, isFavorite: nextFav } : d))
-    );
-    const res = await toggleStudyDocumentFavoriteAction(doc.id);
-    if (!res.success) {
-      setDocs((prev) =>
-        prev.map((d) => (d.id === doc.id ? { ...d, isFavorite: !nextFav } : d))
-      );
-      toast.error(res.error || "Gagal mengubah status favorit.");
+    const prevDocsSnapshot = docs;
+
+    // Optimistic UI: langsung ubah status bintang tanpa reload daftar dokumen
+    if (docStatus === "FAVORITES" && !nextFav) {
+      setDocs((prev) => prev.filter((d) => d.id !== doc.id));
     } else {
-      void refreshWorkspace();
+      setDocs((prev) =>
+        prev.map((d) => (d.id === doc.id ? { ...d, isFavorite: nextFav } : d))
+      );
+    }
+
+    try {
+      const res = await toggleStudyDocumentFavoriteAction(doc.id);
+      if (!res.success) {
+        setDocs(prevDocsSnapshot);
+        toast.error(res.error || "Gagal mengubah status favorit.");
+      }
+    } catch {
+      setDocs(prevDocsSnapshot);
+      toast.error("Gagal mengubah status favorit.");
+    } finally {
+      pendingFavoriteIdsRef.current.delete(doc.id);
     }
   };
 
   const handleToggleArchive = async (doc: StudyDocumentCardDto) => {
+    if (pendingArchiveIdsRef.current.has(doc.id)) return;
+    pendingArchiveIdsRef.current.add(doc.id);
+
     const archiving = doc.archivedAt === null;
-    const res = await archiveStudyDocumentAction(doc.id, archiving);
-    if (res.success) {
-      toast.success(archiving ? "Dokumen diarsipkan." : "Dokumen dipulihkan.");
-      void refreshWorkspace();
-    } else {
-      toast.error(res.error || "Gagal memperbarui arsip.");
+    const prevDocsSnapshot = docs;
+    const prevStatsSnapshot = stats;
+
+    // Optimistic UI: keluarkan langsung dari tab aktif/arsip tanpa spinner penuh
+    setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    setStats((prev) => ({
+      ...prev,
+      totalDocuments: Math.max(0, prev.totalDocuments + (archiving ? -1 : 1)),
+    }));
+
+    try {
+      const res = await archiveStudyDocumentAction(doc.id, archiving);
+      if (res.success) {
+        toast.success(archiving ? "Dokumen diarsipkan." : "Dokumen dipulihkan.");
+      } else {
+        setDocs(prevDocsSnapshot);
+        setStats(prevStatsSnapshot);
+        toast.error(res.error || "Gagal memperbarui arsip.");
+      }
+    } catch {
+      setDocs(prevDocsSnapshot);
+      setStats(prevStatsSnapshot);
+      toast.error("Gagal memperbarui arsip.");
+    } finally {
+      pendingArchiveIdsRef.current.delete(doc.id);
     }
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
     setDeleting(true);
-    const res = await deleteStudyDocumentAction(deleteTarget.id);
+    const res = await deleteStudyDocumentAction(target.id);
     setDeleting(false);
     if (res.success) {
+      setDocs((prev) => prev.filter((d) => d.id !== target.id));
+      if (!target.archivedAt) {
+        setStats((prev) => ({
+          ...prev,
+          totalDocuments: Math.max(0, prev.totalDocuments - 1),
+        }));
+      }
       toast.success("Dokumen dihapus permanen.");
       setDeleteTarget(null);
-      void refreshWorkspace();
     } else {
       toast.error(res.error || "Gagal menghapus dokumen.");
     }
@@ -385,7 +448,7 @@ export function KnowledgeSpaceClient({
     setFolderBusy(false);
     if (created) {
       setNewFolderName("");
-      void refreshWorkspace();
+      void refreshWorkspace({ silent: true });
     }
   };
 
@@ -395,8 +458,9 @@ export function KnowledgeSpaceClient({
     setFolderBusy(false);
     if (res.success) {
       if (folderFilter === id) setFolderFilter("");
+      setFolders((prev) => prev.filter((f) => f.id !== id));
       toast.success("Folder dihapus; dokumen di dalamnya tetap tersimpan.");
-      void refreshWorkspace();
+      void refreshWorkspace({ silent: true });
     } else {
       toast.error(res.error || "Gagal menghapus folder.");
     }
@@ -732,7 +796,11 @@ export function KnowledgeSpaceClient({
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={`grid gap-4 transition-opacity duration-150 sm:grid-cols-2 lg:grid-cols-3 ${
+                loadingDocs ? "opacity-60" : "opacity-100"
+              }`}
+            >
               {exploreDocs.map((doc) => {
                 const typeMeta = DOCUMENT_TYPE_MAP[doc.type];
                 return (
@@ -1013,8 +1081,8 @@ export function KnowledgeSpaceClient({
             </div>
           )}
 
-          {/* Document Grid */}
-          {loadingDocs ? (
+          {/* Document Grid — tetap tampilkan kartu lama saat refetch filter agar tidak kedip */}
+          {loadingDocs && docs.length === 0 ? (
             <div className="flex items-center justify-center rounded-2xl border border-border bg-card py-16">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
               <span className="ml-2 text-sm text-muted-foreground">Memuat dokumen...</span>
@@ -1062,7 +1130,11 @@ export function KnowledgeSpaceClient({
               </div>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={`grid gap-4 transition-opacity duration-150 sm:grid-cols-2 lg:grid-cols-3 ${
+                loadingDocs ? "opacity-60" : "opacity-100"
+              }`}
+            >
               {docs.map((doc) => {
                 const typeMeta = DOCUMENT_TYPE_MAP[doc.type];
                 const readingMin =
@@ -1106,12 +1178,12 @@ export function KnowledgeSpaceClient({
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => handleToggleFavorite(doc)}
+                            onClick={() => void handleToggleFavorite(doc)}
                             title={doc.isFavorite ? "Hapus favorit" : "Favoritkan"}
-                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                            className="rounded-lg p-1.5 text-muted-foreground transition-transform hover:bg-muted active:scale-90"
                           >
                             <Star
-                              className={`h-4 w-4 ${
+                              className={`h-4 w-4 transition-colors ${
                                 doc.isFavorite ? "fill-amber-400 text-amber-400" : ""
                               }`}
                             />
@@ -1319,7 +1391,7 @@ export function KnowledgeSpaceClient({
             totalGlossaryTerms: prev.totalGlossaryTerms + 1,
           }));
           setGlossaryRefreshKey((k) => k + 1);
-          void refreshWorkspace();
+          void refreshWorkspace({ silent: true });
         }}
       />
 
@@ -1334,7 +1406,7 @@ export function KnowledgeSpaceClient({
         startInSetup={recallScopeConfig.startInSetup}
         onCompleted={() => {
           setGlossaryRefreshKey((k) => k + 1);
-          void refreshWorkspace();
+          void refreshWorkspace({ silent: true });
         }}
       />
     </div>

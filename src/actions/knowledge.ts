@@ -293,7 +293,8 @@ export async function toggleStudyDocumentFavoriteAction(
     select: { isFavorite: true },
   });
 
-  revalidateKnowledgePaths(doc.id);
+  // Halaman /app/knowledge & /app/knowledge/[docId] sudah force-dynamic;
+  // tidak perlu revalidatePath agar klik Favorit (optimistic UI) tidak memicu re-render RSC penuh.
   return { success: true, isFavorite: updated.isFavorite };
 }
 
