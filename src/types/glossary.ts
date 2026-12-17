@@ -47,7 +47,7 @@ export interface DueGlossaryReviewQueueResult {
   dueTerms: GlossaryTermDto[];
   mastery: KnowledgeMasterySummary;
   totalInScope: number;
-  availableDocuments: { id: string; title: string; cardCount: number }[];
+  availableDocuments: { id: string; title: string; type?: string; cardCount: number }[];
 }
 
 export interface CreateGlossaryTermInput {

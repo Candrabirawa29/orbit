@@ -235,10 +235,10 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         {embedded ? (
           <div>
             <h2 className="text-base font-semibold text-foreground">
-              Kamus Istilah Pribadi
+              Bank Kartu Active Recall (FSRS)
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Kelola istilah penting dan latih Active Recall berbasis penjadwalan FSRS.
+              Kartu uji memori dari catatan kuliah, konsep pengetahuan, maupun kartu mandiri.
             </p>
           </div>
         ) : (
@@ -489,17 +489,17 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
           <div className="space-y-1.5 max-w-sm mx-auto">
             <h3 className="text-base font-semibold text-foreground">
               {isFiltered
-                ? "Tidak ada istilah yang cocok"
+                ? "Tidak ada kartu yang cocok"
                 : activeTab === "archived"
-                ? "Tidak ada istilah yang diarsipkan"
-                : "Belum ada istilah di kamus Anda"}
+                ? "Tidak ada kartu yang diarsipkan"
+                : "Belum ada kartu Active Recall"}
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
               {isFiltered
-                ? "Coba ubah kata kunci pencarian atau sesuaikan pilihan filter mata kuliah dan tag."
+                ? "Coba ubah kata kunci pencarian atau sesuaikan filter mata kuliah dan tag."
                 : activeTab === "archived"
-                ? "Istilah yang Anda arsipkan dari kamus aktif akan muncul di tab ini."
-                : "Mulai catat istilah baru, definisi dengan pemahaman pribadi, dan tandai apakah sudah diverifikasi ke materi dosen."}
+                ? "Kartu yang Anda arsipkan dari daftar aktif akan muncul di tab ini."
+                : "Buat kartu tanya-jawab secara manual di sini, atau ekstrak otomatis dengan AI dari dalam Catatan & Konsep Pengetahuan Anda."}
             </p>
           </div>
           <div>
@@ -511,7 +511,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
             ) : activeTab === "active" ? (
               <Button size="sm" onClick={handleOpenCreate}>
                 <Plus className="w-3.5 h-3.5 mr-1.5" />
-                Tambah Istilah Pertama
+                Buat Kartu Pertama
               </Button>
             ) : null}
           </div>

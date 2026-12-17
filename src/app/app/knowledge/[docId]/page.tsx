@@ -19,10 +19,11 @@ export const metadata: Metadata = {
 
 interface PageProps {
   params: Promise<{ docId: string }>;
+  searchParams: Promise<{ recall?: string }>;
 }
 
-export default async function PersonalKnowledgeEditorPage({ params }: PageProps) {
-  const { docId } = await params;
+export default async function PersonalKnowledgeEditorPage({ params, searchParams }: PageProps) {
+  const [{ docId }, sp] = await Promise.all([params, searchParams]);
   const session = await requireUser();
   const userId = session.user!.id;
 
@@ -62,6 +63,7 @@ export default async function PersonalKnowledgeEditorPage({ params }: PageProps)
   return (
     <LearningEditorClient
       initialDoc={doc}
+      autoOpenNoteRecall={sp.recall === "1"}
       courses={courses}
       folders={folders}
       availableTerms={availableTerms}

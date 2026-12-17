@@ -86,7 +86,7 @@ export function FsrsActiveRecallModal({
   const [practiceAll, setPracticeAll] = React.useState<boolean>(false);
 
   const [availableDocs, setAvailableDocs] = React.useState<
-    { id: string; title: string; cardCount: number }[]
+    { id: string; title: string; type?: string; cardCount: number }[]
   >([]);
   const [mastery, setMastery] = React.useState<KnowledgeMasterySummary | null>(null);
   const [totalInScope, setTotalInScope] = React.useState<number>(0);
@@ -223,10 +223,10 @@ export function FsrsActiveRecallModal({
 
   const selectedDocLabel =
     selectedDocumentId === "all"
-      ? "Semua Catatan"
+      ? "Semua Catatan & Konsep"
       : availableDocs.find((d) => d.id === selectedDocumentId)?.title ||
         initialDocumentTitle ||
-        "Catatan Terpilih";
+        "Dokumen Terpilih";
 
   return (
     <Dialog
@@ -300,7 +300,7 @@ export function FsrsActiveRecallModal({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    Catatan Tertentu
+                    Catatan / Konsep
                   </label>
                   <Select
                     value={selectedDocumentId}
@@ -309,19 +309,22 @@ export function FsrsActiveRecallModal({
                     <SelectTrigger className="h-9 text-xs bg-background">
                       <SelectValue>{selectedDocLabel}</SelectValue>
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-64">
                       <SelectItem value="all" className="text-xs">
-                        Semua Catatan
+                        Semua Catatan &amp; Konsep
                       </SelectItem>
                       {initialDocumentId !== "all" &&
                         !availableDocs.some((d) => d.id === initialDocumentId) && (
                           <SelectItem value={initialDocumentId} className="text-xs">
-                            {initialDocumentTitle || "Catatan Ini"}
+                            {initialDocumentTitle || "Dokumen Ini"}
                           </SelectItem>
                         )}
                       {availableDocs.map((d) => (
                         <SelectItem key={d.id} value={d.id} className="text-xs">
-                          {d.title} ({d.cardCount} kartu)
+                          {d.title}{" "}
+                          {d.cardCount > 0
+                            ? `(${d.cardCount} kartu)`
+                            : `· ${d.type === "CONCEPT" ? "Konsep" : "Catatan"} (belum ada kartu)`}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -388,6 +391,27 @@ export function FsrsActiveRecallModal({
                 Semua {totalInScope} kartu di scope ini belum jatuh tempo. Centang{" "}
                 <strong>Mode Latihan Bebas</strong> di atas bila ingin tetap berlatih sekarang.
               </p>
+            )}
+
+            {!loadingQueue && selectedDocumentId !== "all" && totalInScope === 0 && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-3.5 text-xs space-y-2.5">
+                <p className="text-foreground leading-relaxed">
+                  Dokumen ini belum memiliki kartu FSRS tersimpan. Kamu bisa langsung{" "}
+                  <strong>uji instan (cloze)</strong> atau <strong>ekstrak kartu otomatis dengan AI</strong>{" "}
+                  dari isi dokumen ini.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/app/knowledge/${selectedDocumentId}?recall=1`}
+                    onClick={() => onOpenChange(false)}
+                  >
+                    <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Uji Instan / Ekstrak Kartu AI →
+                    </Button>
+                  </Link>
+                </div>
+              </div>
             )}
           </div>
         ) : loadingQueue ? (

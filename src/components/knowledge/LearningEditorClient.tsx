@@ -99,6 +99,7 @@ type SaveStatus = "draft" | "saved" | "saving" | "unsaved" | "error" | "offline"
 interface LearningEditorClientProps {
   initialDoc: StudyDocumentDetailDto;
   isNewDraft?: boolean;
+  autoOpenNoteRecall?: boolean;
   courses: SearchableCourse[];
   folders: DocumentFolderDto[];
   availableTerms: { id: string; term: string; shortDefinition: string | null }[];
@@ -110,6 +111,7 @@ interface LearningEditorClientProps {
 export function LearningEditorClient({
   initialDoc,
   isNewDraft = false,
+  autoOpenNoteRecall = false,
   courses,
   folders: initialFolders,
   availableTerms,
@@ -153,7 +155,7 @@ export function LearningEditorClient({
     body?: string;
   }>({});
   const [recallModalOpen, setRecallModalOpen] = useState(false);
-  const [noteRecallOpen, setNoteRecallOpen] = useState(false);
+  const [noteRecallOpen, setNoteRecallOpen] = useState(autoOpenNoteRecall);
   const [noteRecallInitialTab, setNoteRecallInitialTab] = useState<"instant" | "ai">("instant");
   const [noteRecallSnapshot, setNoteRecallSnapshot] = useState<unknown>(initialDoc.content);
 

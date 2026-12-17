@@ -186,11 +186,11 @@ export function GlossaryFormDialog({
         });
 
         if (res.success && res.data) {
-          toast.success("Istilah berhasil diperbarui.");
+          toast.success("Kartu Active Recall berhasil diperbarui.");
           onSuccess(res.data);
           onOpenChange(false);
         } else {
-          toast.error(res.error || "Gagal memperbarui istilah.");
+          toast.error(res.error || "Gagal memperbarui kartu recall.");
         }
       } else {
         const res = await createGlossaryTerm({
@@ -200,15 +200,15 @@ export function GlossaryFormDialog({
           courseId: selectedCourseId,
           documentId: defaultDocumentId || undefined,
           tags,
-          source: source.trim() || (defaultDocumentTitle ? `Catatan: ${defaultDocumentTitle}` : undefined),
+          source: source.trim() || (defaultDocumentTitle ? `Dokumen: ${defaultDocumentTitle}` : undefined),
           verified,
         });
 
         if (res.success && res.data) {
           toast.success(
             defaultDocumentId
-              ? "Kartu Active Recall disimpan & ditautkan ke catatan."
-              : "Kartu Active Recall / istilah baru berhasil disimpan."
+              ? "Kartu Active Recall disimpan & ditautkan ke dokumen."
+              : "Kartu Active Recall baru berhasil disimpan."
           );
           onSuccess(res.data);
           onOpenChange(false);
@@ -219,7 +219,7 @@ export function GlossaryFormDialog({
               existingId: res.existingId,
             });
           }
-          toast.error(res.error || "Gagal menambahkan istilah.");
+          toast.error(res.error || "Gagal menambahkan kartu recall.");
         }
       }
     } catch (err) {
@@ -234,10 +234,11 @@ export function GlossaryFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? "Ubah Istilah Kosakata" : "Tambah Istilah Baru"}
+            {isEditing ? "Ubah Kartu Active Recall" : "Buat Kartu Active Recall"}
           </DialogTitle>
           <DialogDescription>
-            Catat dan kuasai konsep atau istilah perkuliahan dengan penjelasan pribadi Anda.
+            Buat kartu uji memori (depan → belakang) berjadwal FSRS. Untuk menulis penjelasan
+            konsep panjang, gunakan Word Editor di tab Konsep Pengetahuan.
           </DialogDescription>
         </DialogHeader>
 
@@ -264,14 +265,14 @@ export function GlossaryFormDialog({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Wajib 1: Istilah */}
+          {/* Wajib 1: Depan Kartu */}
           <div className="space-y-1.5">
             <Label htmlFor="glossary-term" className="text-xs font-semibold">
-              Istilah / Konsep <span className="text-destructive">*</span>
+              Depan Kartu (Pertanyaan / Konsep) <span className="text-destructive">*</span>
             </Label>
             <Input
               id="glossary-term"
-              placeholder="Contoh: Idempotensi, Polymorphism, ACID..."
+              placeholder="Contoh: Apa bunyi Hukum Goodhart? atau Peran Glutamat di otak..."
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               maxLength={120}
@@ -285,11 +286,12 @@ export function GlossaryFormDialog({
             </div>
           </div>
 
-          {/* Wajib 2: Catatan dengan Pratinjau Markdown */}
+          {/* Wajib 2: Belakang Kartu (Jawaban / Penjelasan Inti) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold">
-                Catatan Penjelasan <span className="text-destructive">*</span>
+                Belakang Kartu (Jawaban / Penjelasan Inti){" "}
+                <span className="text-destructive">*</span>
               </Label>
               <span className="text-[11px] text-muted-foreground">
                 Mendukung format Markdown
@@ -299,7 +301,7 @@ export function GlossaryFormDialog({
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="grid grid-cols-2 h-7 w-48 text-xs">
                 <TabsTrigger value="write" className="text-xs">
-                  Tulis Catatan
+                  Tulis Jawaban
                 </TabsTrigger>
                 <TabsTrigger value="preview" className="text-xs">
                   Pratinjau
@@ -308,7 +310,7 @@ export function GlossaryFormDialog({
 
               <TabsContent value="write" className="mt-2 space-y-1">
                 <Textarea
-                  placeholder="Tuliskan pengertian istilah ini dengan bahasa sendiri. Gunakan tanda *tebal*, _miring_, - daftar, atau `kode`..."
+                  placeholder="Tuliskan jawaban inti atau penjelasan singkat yang ingin Anda ingat saat diuji. Gunakan *tebal*, _miring_, - daftar, atau `kode`..."
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={8}
@@ -472,7 +474,7 @@ export function GlossaryFormDialog({
             </Button>
             <Button type="submit" size="sm" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
-              {isEditing ? "Simpan Perubahan" : "Tambah Istilah"}
+              {isEditing ? "Simpan Perubahan" : "Simpan Kartu Recall"}
             </Button>
           </DialogFooter>
         </form>

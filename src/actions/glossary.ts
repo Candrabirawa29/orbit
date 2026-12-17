@@ -635,7 +635,7 @@ export async function getDueGlossaryReviewQueueAction(
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
       };
 
-  const [allScopedCards, dueRecords, linkedDocsRaw] = await Promise.all([
+  const [allScopedCards, dueRecords, userDocsRaw] = await Promise.all([
     prisma.glossaryTerm.findMany({
       where: scopeWhere,
       select: {
@@ -665,38 +665,51 @@ export async function getDueGlossaryReviewQueueAction(
         },
       },
     }),
-    prisma.documentTermLink.findMany({
+    prisma.studyDocument.findMany({
       where: {
-        term: { userId, archivedAt: null },
-        document: { ownerId: userId, deletedAt: null, archivedAt: null },
+        ownerId: userId,
+        deletedAt: null,
+        archivedAt: null,
+        ...(query.courseId && query.courseId !== "all" ? { courseId: query.courseId } : {}),
       },
       select: {
-        document: { select: { id: true, title: true } },
+        id: true,
+        title: true,
+        type: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            termLinks: {
+              where: { term: { archivedAt: null } },
+            },
+          },
+        },
       },
+      orderBy: [{ updatedAt: "desc" }],
+      take: 100,
     }),
   ]);
 
-  const docCountMap = new Map<string, { id: string; title: string; cardCount: number }>();
-  for (const row of linkedDocsRaw) {
-    const existing = docCountMap.get(row.document.id);
-    if (existing) {
-      existing.cardCount += 1;
-    } else {
-      docCountMap.set(row.document.id, {
-        id: row.document.id,
-        title: row.document.title,
-        cardCount: 1,
-      });
-    }
-  }
+  const availableDocuments = userDocsRaw
+    .map((doc) => ({
+      id: doc.id,
+      title: doc.title,
+      type: doc.type,
+      cardCount: doc._count.termLinks,
+      updatedAtMs: doc.updatedAt.getTime(),
+    }))
+    .sort((a, b) => {
+      if (a.cardCount > 0 !== b.cardCount > 0) return b.cardCount - a.cardCount;
+      if (b.cardCount !== a.cardCount) return b.cardCount - a.cardCount;
+      return b.updatedAtMs - a.updatedAtMs;
+    })
+    .map(({ id, title, type, cardCount }) => ({ id, title, type, cardCount }));
 
   return {
     dueTerms: dueRecords.map(serializeGlossaryTerm),
     mastery: computeKnowledgeMasterySummary(allScopedCards, now),
     totalInScope: allScopedCards.length,
-    availableDocuments: Array.from(docCountMap.values()).sort(
-      (a, b) => b.cardCount - a.cardCount || a.title.localeCompare(b.title)
-    ),
+    availableDocuments,
   };
 }
 
