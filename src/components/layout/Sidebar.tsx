@@ -190,6 +190,20 @@ export function SidebarNav({
           {renderLink({ href: "/admin", label: "Control Center", icon: ShieldAlert })}
         </div>
       )}
+
+      <div className="pt-3 border-t border-sidebar-border/60 px-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-muted-foreground/75">
+        <Link href="/privacy" className="hover:text-foreground transition-colors">
+          Privasi
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/terms" className="hover:text-foreground transition-colors">
+          Ketentuan
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/research" className="hover:text-foreground transition-colors">
+          Riset
+        </Link>
+      </div>
     </nav>
   );
 }
