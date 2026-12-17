@@ -8,24 +8,16 @@
 
 ---
 
-## 1. Visual Theme & Atmosphere ("Tidak Polos, Tetap Tenang")
+## 1. Visual Theme & Atmosphere ("Notion Editorial — Bebas Kesan 'Biru AI'")
 
-Orbit bukan aplikasi monokrom datar, dan bukan juga dashboard penuh warna yang melelahkan mata. Keseimbangannya dicapai lewat **3 prinsip visual**:
+Orbit mengutamakan ketenangan, kejelasan baca, dan nuansa *human-crafted editorial* (seperti **Notion**, **ChatGPT**, dan **Apple Notes**) — **menghindari tampilan biru/ungu neon generik yang sering terkesan seperti aplikasi AI-generated**, sembari tetap mendukung **6 Preset Tema Live** di Superadmin Website Builder (`/admin/builder` → *Visual Theme & Presets*) untuk kebutuhan uji A/B dan umpan balik pengguna:
 
-1. **Layered Surfaces (Permukaan Bertingkat):**
-   - Jangan gunakan putih polos (`#FFFFFF`) atau hitam polos di semua lapisan secara seragam.
-   - Bedakan **Canvas** (`--background`), **Elevated Card** (`--card`), dan **Recessed Tray / Segmented Track** (`--muted/50`) dengan batas `1px solid var(--border)` yang halus.
-2. **Intentional Brand & Module Accents:**
-   - **Primary Brand Accent (Orbit Indigo / Cobalt):** Digunakan untuk CTA utama, status aktif, progress bar, dan fokus interaktif (bukan sekadar abu-abu gelap polos).
-   - **Semantic Domain Accents (Hanya untuk ikon, badge mikro, dan indikator status):**
-     - **Focus & Deep Work:** Indigo / Violet (`indigo-500`)
-     - **Knowledge & Active Recall (FSRS):** Emerald / Teal (`emerald-500`)
-     - **Tasks & Deadlines:** Amber / Rose (`amber-500` / `rose-500`)
-     - **Wellbeing & Breathing:** Sky / Cyan (`sky-500`)
-     - **AI Coach & Insights:** Violet / Fuchsia (`violet-500`)
-3. **Micro-Depth & Polish:**
-   - Gunakan `shadow-xs` pada kartu interaktif dan *segmented control* aktif.
-   - Hover state harus memberi umpan balik jelas: `hover:border-primary/40 hover:shadow-xs transition`.
+1. **Default Preset — `notion` (Notion Warm Editorial):**
+   - **Canvas:** Kertas hangat halus (`#F7F7F5` / `oklch(0.976 0.003 95)`), **Card:** Putih bersih (`#FFFFFF`), **Sidebar:** Warm Paper (`oklch(0.966 0.004 95)`), **Primary Ink:** Tinta gelap netral (`#191919` di Light, `#ECECE9` di Dark).
+2. **Switchable Live Presets (`data-theme-preset` di `<html>`):**
+   - `notion` (*Default*), `minimal` (*ChatGPT / Vercel Monokrom*), `warm_editorial` (*Claude Warm Paper*), `academic` (*Academic Forest Teal*), `productivity` (*Linear Indigo*), dan `community` (*Soft Violet*).
+3. **Micro-Depth & Restrained Semantic Accents:**
+   - Warna semantik (hijau selesai, amber prioritas, merah tenggat lewat, biru/sky napas) hanya muncul pada **badge status, grafik, dan indikator mikro**, bukan membanjiri tombol atau header utama.
 
 ---
 

@@ -31,7 +31,7 @@ interface TaskKanbanProps {
 }
 
 const COLUMNS: { id: TaskStatus; title: string; countColor: string }[] = [
-  { id: TaskStatus.TODO, title: "TODO", countColor: "bg-zinc-200 dark:bg-zinc-700 text-foreground" },
+  { id: TaskStatus.TODO, title: "TODO", countColor: "bg-muted text-foreground" },
   { id: TaskStatus.IN_PROGRESS, title: "IN PROGRESS", countColor: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
   { id: TaskStatus.REVIEW, title: "REVIEW", countColor: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" },
   { id: TaskStatus.DONE, title: "DONE", countColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" },
@@ -46,7 +46,7 @@ export function TaskKanban({ tasks, context, courses = [], members = [] }: TaskK
   const [movingTaskId, setMovingTaskId] = React.useState<string | null>(null);
 
   const priorityColor = {
-    LOW: "border-zinc-300 dark:border-zinc-700",
+    LOW: "border-border",
     MEDIUM: "border-blue-400 dark:border-blue-700",
     HIGH: "border-amber-400 dark:border-amber-600",
     URGENT: "border-red-500 dark:border-red-600",
@@ -360,7 +360,7 @@ export function TaskKanban({ tasks, context, courses = [], members = [] }: TaskK
                                   style={{
                                     width: `${(summary.todoCount / summary.totalRecipients) * 100}%`,
                                   }}
-                                  className="bg-zinc-300 dark:bg-zinc-700 h-full"
+                                  className="bg-muted-foreground/35 h-full"
                                 />
                               )}
                             </div>

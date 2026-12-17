@@ -67,7 +67,7 @@ export function AdminPjDashboard({
 
   return (
     <div className="space-y-6">
-      <div className="border rounded-lg p-5 bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
+      <div className="rounded-2xl border border-border/80 p-5 sm:p-6 bg-card flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline" className={`text-[10px] font-semibold uppercase ${roleMeta.badgeClass}`}>
@@ -78,15 +78,15 @@ export function AdminPjDashboard({
             </Badge>
             <span className="text-xs text-muted-foreground">{ws.name}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground mt-1.5">
             Dashboard {isAdminOrOwner ? "Pengelola Ruang" : labels.pjTitle}
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Kelola {labels.courseLabel.toLowerCase()}, tugas kolaborasi, pengumuman, dan pantau progres ruang ini.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link href={`${wsBase}/manage/tasks`}>
             <Button size="sm" className="h-8 text-xs font-medium gap-1.5">
               <Plus className="h-3.5 w-3.5" />

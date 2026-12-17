@@ -66,6 +66,7 @@ export default async function RootLayout({
   return (
     <html
       lang="id"
+      data-theme-preset={theme.presetKey}
       suppressHydrationWarning
       style={cssVars}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}

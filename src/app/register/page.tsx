@@ -88,8 +88,8 @@ function RegisterForm() {
   };
 
   return (
-    <Card className="shadow-sm border">
-      <CardHeader className="space-y-1 text-center pb-4">
+    <Card className="rounded-2xl shadow-sm border border-border/80 bg-card">
+      <CardHeader className="space-y-1.5 text-center pb-4 pt-6">
         <Image
           src="/icon-192.png"
           alt="Logo Orbit"
@@ -99,8 +99,8 @@ function RegisterForm() {
           priority
           className="mx-auto h-13 w-13 rounded-full object-contain mb-2"
         />
-        <CardTitle className="text-lg font-bold tracking-tight">Buat Akun Orbit</CardTitle>
-        <CardDescription className="text-xs">
+        <CardTitle className="text-xl font-bold tracking-tight">Buat Akun Orbit</CardTitle>
+        <CardDescription className="text-xs leading-relaxed">
           Akses langsung Ruang Fokus, Box Breathing, Rutinitas, Knowledge Space, dan AI Coach — tanpa perlu bergabung ke ruang apa pun.
         </CardDescription>
       </CardHeader>
@@ -254,8 +254,8 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-muted/20 p-4">
-      <div className="w-full max-w-sm space-y-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
+      <div className="w-full max-w-[420px] space-y-4">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"

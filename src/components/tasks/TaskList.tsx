@@ -129,14 +129,14 @@ export function TaskList({ tasks, context, courses, members = [] }: TaskListProp
     selectedSort !== "deadline_asc";
 
   const priorityColor = {
-    LOW: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    LOW: "bg-muted text-muted-foreground",
     MEDIUM: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
     HIGH: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
     URGENT: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
   };
 
   const statusColor = {
-    TODO: "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300",
+    TODO: "bg-muted text-foreground",
     IN_PROGRESS: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
     REVIEW: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
     DONE: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",

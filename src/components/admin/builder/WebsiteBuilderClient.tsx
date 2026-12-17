@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowDown,
   ArrowUp,
+  Eye,
   ExternalLink,
   History,
   Layout,
@@ -199,8 +200,23 @@ export function WebsiteBuilderClient({
   const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<"theme" | "pages" | "nav">("pages");
 
-  // 1. Theme state
+  // 1. Theme state + instant browser preview for A/B feedback
   const [theme, setTheme] = useState<SiteThemeTokens>(initialThemeDraft);
+  const [livePreviewPreset, setLivePreviewPreset] = useState<ThemePresetKey | null>(null);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const html = document.documentElement;
+    const originalPreset = html.getAttribute("data-theme-preset") || "notion";
+    if (livePreviewPreset) {
+      html.setAttribute("data-theme-preset", livePreviewPreset);
+    }
+    return () => {
+      if (livePreviewPreset) {
+        html.setAttribute("data-theme-preset", originalPreset);
+      }
+    };
+  }, [livePreviewPreset]);
 
   // 2. Page builder state
   const [selectedSlug, setSelectedSlug] = useState(pages[0]?.slug ?? "home");
@@ -256,11 +272,12 @@ export function WebsiteBuilderClient({
   }
 
   function handleApplyPreset(presetKey: ThemePresetKey) {
+    setLivePreviewPreset(presetKey);
     startTransition(async () => {
       try {
         const res = await applyThemePresetAction(presetKey);
         if (res.tokens) setTheme(res.tokens);
-        toast.success(`Preset "${THEME_PRESETS[presetKey].name}" diterapkan ke draft.`);
+        toast.success(`Preset "${THEME_PRESETS[presetKey].name}" diterapkan ke draft & pratinjau langsung.`);
         router.refresh();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Gagal menerapkan preset.");
@@ -424,51 +441,97 @@ export function WebsiteBuilderClient({
       {/* TAB 1: VISUAL THEME & PRESETS */}
       {activeTab === "theme" && (
         <div className="space-y-5">
+          {livePreviewPreset && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/8 px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <Eye className="h-4 w-4 text-primary shrink-0" />
+                <span>
+                  Mode Pratinjau Langsung aktif:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {THEME_PRESETS[livePreviewPreset].name}
+                  </strong>{" "}
+                  (hanya di browser Anda sampai tombol Publikasikan ditekan).
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-[11px]"
+                onClick={() => setLivePreviewPreset(null)}
+              >
+                Reset Pratinjau
+              </Button>
+            </div>
+          )}
+
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Preset Identitas Visual (4 Pilihan)</CardTitle>
+              <CardTitle className="text-sm font-semibold">
+                Preset Identitas Visual ({Object.keys(THEME_PRESETS).length} Pilihan — Live Switchable)
+              </CardTitle>
               <CardDescription className="text-xs">
-                Terapkan preset siap pakai ke draft tema, lalu sesuaikan warna, tipografi, atau
-                identitas brand sebelum dipublikasikan. Versi terpublikasi: v{themeVersion}.
+                Bandingkan gaya Notion, ChatGPT/Vercel Monokrom, Warm Paper, Academic Forest, hingga Linear Indigo secara langsung untuk uji feedback pengguna, lalu publikasikan pilihan terbaik. Versi terpublikasi: v{themeVersion}.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(Object.keys(THEME_PRESETS) as ThemePresetKey[]).map((key) => {
                 const preset = THEME_PRESETS[key];
                 const isSelected = theme.presetKey === key;
+                const isPreviewing = livePreviewPreset === key;
                 return (
                   <div
                     key={key}
-                    className={`rounded-xl border p-3.5 space-y-2.5 transition-colors ${
-                      isSelected ? "border-foreground bg-muted/40" : "bg-card"
+                    className={`rounded-xl border p-3.5 space-y-3 transition-all ${
+                      isPreviewing || isSelected
+                        ? "border-primary bg-muted/40 ring-1 ring-primary/20 shadow-xs"
+                        : "bg-card hover:border-foreground/30"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{preset.name}</span>
-                      <div className="flex items-center gap-1">
-                        <span
-                          className="h-4 w-4 rounded-full border"
-                          style={{ backgroundColor: preset.tokens.primaryHex }}
-                        />
-                        <span
-                          className="h-4 w-4 rounded-full border"
-                          style={{ backgroundColor: preset.tokens.accentHex }}
-                        />
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold">{preset.name}</span>
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            {preset.badge}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0" title="Kanvas · Kartu · Tinta Utama">
+                        {preset.swatches.map((hex, idx) => (
+                          <span
+                            key={`${key}-sw-${idx}`}
+                            className="h-4 w-4 rounded-full border border-border/80"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
                       </div>
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-snug">
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
                       {preset.description}
                     </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={isSelected ? "default" : "outline"}
-                      disabled={isPending}
-                      className="w-full h-7 text-[11px]"
-                      onClick={() => handleApplyPreset(key)}
-                    >
-                      {isSelected ? "Aktif di Draft" : "Terapkan Preset"}
-                    </Button>
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isPreviewing ? "secondary" : "outline"}
+                        className="h-7 px-2.5 text-[11px] gap-1"
+                        onClick={() => setLivePreviewPreset(isPreviewing ? null : key)}
+                      >
+                        <Eye className="h-3 w-3" />
+                        <span>{isPreviewing ? "Sedang Dilihat" : "Pratinjau"}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isSelected ? "default" : "outline"}
+                        disabled={isPending}
+                        className="flex-1 h-7 text-[11px]"
+                        onClick={() => handleApplyPreset(key)}
+                      >
+                        {isSelected ? "Aktif di Draft" : "Terapkan ke Draft"}
+                      </Button>
+                    </div>
                   </div>
                 );
               })}

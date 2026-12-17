@@ -76,18 +76,18 @@ export default async function WorkspaceTasksPage({ params }: WorkspaceTasksPageP
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/80 pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
               <CheckSquare className="h-5 w-5 text-primary" />
               Tugas Ruang: {ctx.workspace.name}
             </h1>
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-[10px] font-mono tabular-nums">
               {tasks.length} Tugas
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Pantau tenggat, kelola target, dan perbarui progres pribadi Anda di ruang ini.
           </p>
         </div>

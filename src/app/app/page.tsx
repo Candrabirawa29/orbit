@@ -115,8 +115,8 @@ export default async function PersonalHomePage() {
 
   return (
     <div className="space-y-7 max-w-6xl mx-auto">
-      {/* Precision Crafted Hero Greeting Header */}
-      <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.04] p-5 sm:p-6 shadow-xs space-y-4">
+      {/* Editorial Greeting Header (Notion-clean, adapts to active theme preset) */}
+      <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">

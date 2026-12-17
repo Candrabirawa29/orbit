@@ -50,7 +50,6 @@ function ActionLink({
   href,
   label,
   variant = "default",
-  accentHex,
   previewMode,
 }: {
   href: string;
@@ -64,12 +63,7 @@ function ActionLink({
     <Button
       size="default"
       variant={variant}
-      className="gap-2 text-xs sm:text-sm"
-      style={
-        variant === "default" && accentHex
-          ? { backgroundColor: accentHex, color: "#ffffff", borderColor: accentHex }
-          : undefined
-      }
+      className="h-10 rounded-lg px-4 gap-2 text-xs sm:text-sm font-semibold"
       type="button"
     >
       {label}
@@ -175,16 +169,15 @@ export function SiteBlockRenderer({
                   <div className={isCenter ? "flex justify-center" : "flex justify-start"}>
                     <Badge
                       variant="outline"
-                      className="text-[11px] gap-1.5 px-3 py-1 font-medium"
-                      style={{ borderColor: `${theme.accentHex}55` }}
+                      className="text-[11px] gap-1.5 px-3 py-1 font-medium border-border bg-card shadow-2xs"
                     >
-                      <Sparkles className="h-3 w-3" style={{ color: theme.accentHex }} />
+                      <Sparkles className="h-3 w-3 text-primary" />
                       {block.props.badge}
                     </Badge>
                   </div>
                 )}
 
-                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
+                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-foreground">
                   {block.props.title}
                 </h1>
 

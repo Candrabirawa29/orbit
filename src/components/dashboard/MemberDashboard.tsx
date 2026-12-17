@@ -127,7 +127,7 @@ export function MemberDashboard({
   return (
     <div className="space-y-6">
       {/* Header Welcome Card */}
-      <div className="border rounded-lg p-5 bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
+      <div className="rounded-2xl border border-border/80 p-5 sm:p-6 bg-card flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline" className={`text-[10px] font-semibold uppercase ${roleMeta.badgeClass}`}>
@@ -138,23 +138,23 @@ export function MemberDashboard({
             </Badge>
             <span className="text-xs text-muted-foreground">{ws.name}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-1">
-            Halo, {context.profile.name || context.profile.email.split("@")[0]}!
+          <h1 className="text-2xl font-bold tracking-tight text-foreground mt-1.5">
+            Halo, {context.profile.name || context.profile.email.split("@")[0]}
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Berikut ringkasan tugas dan agenda belajar aktif Anda di {ws.name}.
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Ringkasan tugas dan agenda belajar aktif Anda di {ws.name}.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link href={`${wsBase}/tasks`}>
-            <Button size="sm" className="h-8 text-xs font-medium gap-1.5">
+            <Button size="sm" className="h-9 rounded-lg px-3.5 text-xs font-semibold gap-1.5">
               <ListTodo className="h-3.5 w-3.5" />
               Buka Tugas Ruang
             </Button>
           </Link>
           <Link href={`${wsBase}/materials`}>
-            <Button size="sm" variant="outline" className="h-8 text-xs font-medium gap-1.5">
+            <Button size="sm" variant="outline" className="h-9 rounded-lg px-3.5 text-xs font-medium gap-1.5">
               <BookOpen className="h-3.5 w-3.5" />
               {labels.courseLabelPlural}
             </Button>
@@ -164,23 +164,23 @@ export function MemberDashboard({
 
       {/* Top Quick Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="p-3.5 border bg-card">
+        <Card className="p-4 rounded-xl border-border/80 bg-card shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground font-medium">Total Tugasku</span>
             <ListTodo className="h-4 w-4 text-primary" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1.5">{myTasks.length}</div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-foreground mt-1.5">{myTasks.length}</div>
           <div className="text-[11px] text-muted-foreground mt-1">
             Tugas aktif terdaftar
           </div>
         </Card>
 
-        <Card className="p-3.5 border bg-card">
+        <Card className="p-4 rounded-xl border-border/80 bg-card shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground font-medium">Tugas Selesai</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1.5">{doneCount}</div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-foreground mt-1.5">{doneCount}</div>
           <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
             {completionRate}% terselesaikan
           </div>

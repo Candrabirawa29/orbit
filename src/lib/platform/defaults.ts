@@ -13,55 +13,91 @@ export const THEME_PRESETS: Record<
   ThemePresetKey,
   {
     name: string;
+    badge: string;
     description: string;
+    swatches: [string, string, string];
     tokens: Pick<
       SiteThemeTokens,
       "primaryHex" | "accentHex" | "fontFamily" | "radiusScale" | "presetKey"
     >;
   }
 > = {
-  productivity: {
-    name: "Productivity Focus",
-    description: "Kontras tajam modern dengan aksen indigo-biru untuk sesi belajar mendalam.",
+  notion: {
+    name: "Notion Editorial",
+    badge: "Default",
+    description: "Kertas hangat (#F7F7F5), kartu putih bersih, dan tinta gelap netral — tenang, editorial, bebas kesan 'biru AI'.",
+    swatches: ["#f7f7f5", "#ffffff", "#191919"],
     tokens: {
-      primaryHex: "#18181b",
-      accentHex: "#2563eb",
+      primaryHex: "#191919",
+      accentHex: "#2f3437",
       fontFamily: "geist",
       radiusScale: "default",
-      presetKey: "productivity",
+      presetKey: "notion",
+    },
+  },
+  minimal: {
+    name: "ChatGPT / Vercel Mono",
+    badge: "Monokrom",
+    description: "Kontras hitam-putih murni ultra-tajam seperti ChatGPT & Vercel tanpa distraksi warna.",
+    swatches: ["#ffffff", "#f4f4f5", "#09090b"],
+    tokens: {
+      primaryHex: "#09090b",
+      accentHex: "#27272a",
+      fontFamily: "geist",
+      radiusScale: "default",
+      presetKey: "minimal",
+    },
+  },
+  warm_editorial: {
+    name: "Warm Paper (Claude)",
+    badge: "Hangat",
+    description: "Nuansa kertas krem lembut (#FAF8F5) dengan tinta espresso & aksen terakota halus untuk baca panjang.",
+    swatches: ["#faf8f5", "#ffffff", "#b45309"],
+    tokens: {
+      primaryHex: "#292524",
+      accentHex: "#c2410c",
+      fontFamily: "geist",
+      radiusScale: "default",
+      presetKey: "warm_editorial",
     },
   },
   academic: {
-    name: "Academic Clarity",
-    description: "Nuansa akademik tenang bernuansa biru tua dan sudut tegas terstruktur.",
+    name: "Academic Forest",
+    badge: "Akademik",
+    description: "Nuansa akademik tenang bernuansa hijau-teal gelap dan sudut tegas terstruktur.",
+    swatches: ["#f6f8f7", "#ffffff", "#0f766e"],
     tokens: {
-      primaryHex: "#1e3a5f",
-      accentHex: "#0f766e",
+      primaryHex: "#0f766e",
+      accentHex: "#115e59",
       fontFamily: "inter",
       radiusScale: "sharp",
       presetKey: "academic",
     },
   },
-  community: {
-    name: "Community Warmth",
-    description: "Nuansa kolaboratif ramah dengan sudut membulat lembut dan aksen violet.",
+  productivity: {
+    name: "Linear Indigo",
+    badge: "Tech SaaS",
+    description: "Kanvas slate sejuk dengan aksen Indigo untuk perbandingan gaya SaaS modern.",
+    swatches: ["#f8f9fc", "#ffffff", "#4f46e5"],
     tokens: {
-      primaryHex: "#312e81",
+      primaryHex: "#4f46e5",
+      accentHex: "#4338ca",
+      fontFamily: "geist",
+      radiusScale: "default",
+      presetKey: "productivity",
+    },
+  },
+  community: {
+    name: "Soft Violet",
+    badge: "Komunitas",
+    description: "Nuansa kolaboratif ramah dengan sudut membulat lembut dan aksen violet.",
+    swatches: ["#faf9fc", "#ffffff", "#6d28d9"],
+    tokens: {
+      primaryHex: "#6d28d9",
       accentHex: "#7c3aed",
       fontFamily: "plus_jakarta",
       radiusScale: "rounded",
       presetKey: "community",
-    },
-  },
-  minimal: {
-    name: "Minimal Monochrome",
-    description: "Tampilan ultra-bersih bebas distraksi untuk fokus kognitif maksimum.",
-    tokens: {
-      primaryHex: "#09090b",
-      accentHex: "#52525b",
-      fontFamily: "geist",
-      radiusScale: "default",
-      presetKey: "minimal",
     },
   },
 };
@@ -72,12 +108,12 @@ export const DEFAULT_THEME_TOKENS: SiteThemeTokens = {
   footerText: siteConfig.footerText,
   logoUrl: "/icon-192.png",
   faviconUrl: "/icon-192.png",
-  primaryHex: THEME_PRESETS.productivity.tokens.primaryHex,
-  accentHex: THEME_PRESETS.productivity.tokens.accentHex,
-  fontFamily: THEME_PRESETS.productivity.tokens.fontFamily,
-  radiusScale: THEME_PRESETS.productivity.tokens.radiusScale,
+  primaryHex: THEME_PRESETS.notion.tokens.primaryHex,
+  accentHex: THEME_PRESETS.notion.tokens.accentHex,
+  fontFamily: THEME_PRESETS.notion.tokens.fontFamily,
+  radiusScale: THEME_PRESETS.notion.tokens.radiusScale,
   defaultColorMode: "system",
-  presetKey: "productivity",
+  presetKey: "notion",
 };
 
 export const DEFAULT_HOME_BLOCKS: SiteBlock[] = [

@@ -68,7 +68,14 @@ export const ALLOWED_BLOCK_ICONS = [
 
 export type AllowedBlockIcon = (typeof ALLOWED_BLOCK_ICONS)[number];
 
-export const THEME_PRESET_KEYS = ["academic", "productivity", "community", "minimal"] as const;
+export const THEME_PRESET_KEYS = [
+  "notion",
+  "minimal",
+  "warm_editorial",
+  "academic",
+  "productivity",
+  "community",
+] as const;
 export type ThemePresetKey = (typeof THEME_PRESET_KEYS)[number];
 
 export const FONT_FAMILY_KEYS = ["geist", "inter", "plus_jakarta"] as const;
@@ -91,7 +98,7 @@ export const siteThemeTokensSchema = z.object({
   fontFamily: z.enum(FONT_FAMILY_KEYS).default("geist"),
   radiusScale: z.enum(RADIUS_SCALE_KEYS).default("default"),
   defaultColorMode: z.enum(COLOR_MODE_KEYS).default("system"),
-  presetKey: z.enum(THEME_PRESET_KEYS).default("productivity"),
+  presetKey: z.enum(THEME_PRESET_KEYS).default("notion"),
 });
 
 export type SiteThemeTokens = z.infer<typeof siteThemeTokensSchema>;

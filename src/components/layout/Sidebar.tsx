@@ -41,14 +41,14 @@ export function SidebarNav({
   const isAuthenticated = Boolean(session.user && session.profile);
 
   const personalLinks = [
-    { href: "/app", label: "Beranda Pribadi", icon: LayoutDashboard, exact: true, accent: "text-primary" },
-    { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo, accent: "text-amber-600 dark:text-amber-400" },
-    { href: "/app/focus", label: "Ruang Fokus", icon: Timer, accent: "text-indigo-600 dark:text-indigo-400" },
-    { href: "/app/breathing", label: "Box Breathing", icon: Wind, accent: "text-sky-600 dark:text-sky-400" },
-    { href: "/app/routines", label: "Life Systems", icon: Layers, accent: "text-orange-600 dark:text-orange-400" },
-    { href: "/app/analytics", label: "Analitik & AI Coach", icon: BarChart2, accent: "text-violet-600 dark:text-violet-400" },
-    { href: "/app/knowledge", label: "Knowledge & Kamus", icon: BookA, accent: "text-emerald-600 dark:text-emerald-400" },
-    { href: "/app/settings", label: "Profil & Privasi", icon: Settings, accent: "text-muted-foreground" },
+    { href: "/app", label: "Beranda Pribadi", icon: LayoutDashboard, exact: true },
+    { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo },
+    { href: "/app/focus", label: "Ruang Fokus", icon: Timer },
+    { href: "/app/breathing", label: "Box Breathing", icon: Wind },
+    { href: "/app/routines", label: "Life Systems", icon: Layers },
+    { href: "/app/analytics", label: "Analitik & AI Coach", icon: BarChart2 },
+    { href: "/app/knowledge", label: "Knowledge & Kamus", icon: BookA },
+    { href: "/app/settings", label: "Profil & Privasi", icon: Settings },
   ];
 
   const renderLink = (item: {
@@ -56,7 +56,6 @@ export function SidebarNav({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     exact?: boolean;
-    accent?: string;
   }) => {
     const Icon = item.icon;
     const isActive = item.exact
@@ -67,16 +66,18 @@ export function SidebarNav({
         key={item.href}
         href={item.href}
         className={cn(
-          "group flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium transition-all",
+          "group flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium transition-colors",
           isActive
-            ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/15 shadow-2xs dark:bg-primary/15 dark:ring-primary/25"
-            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+            ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold shadow-2xs"
+            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         )}
       >
         <Icon
           className={cn(
             "h-4 w-4 shrink-0 transition-colors",
-            isActive ? "text-primary" : item.accent || "text-muted-foreground group-hover:text-foreground"
+            isActive
+              ? "text-sidebar-primary-foreground"
+              : "text-muted-foreground group-hover:text-sidebar-accent-foreground"
           )}
         />
         <span className="truncate">{item.label}</span>
