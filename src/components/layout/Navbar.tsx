@@ -20,6 +20,7 @@ import { LogOut, Menu, Settings, ShieldAlert } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SidebarNav } from "./Sidebar";
 import { ThemeToggle } from "./ThemeToggle";
+import { OrbitHelpDrawer } from "./OrbitHelpDrawer";
 import { ActiveWorkspaceHeaderMeta } from "./WorkspaceSwitcher";
 
 interface NavbarProps {
@@ -101,7 +102,8 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <OrbitHelpDrawer />
           <ThemeToggle />
 
           {session.user && session.profile ? (
