@@ -42,7 +42,6 @@ import {
 import { toast } from "sonner";
 import {
   archiveStudyDocumentAction,
-  createStudyDocumentAction,
   deleteStudyDocumentAction,
   linkRelatedDocumentAction,
   linkTermToDocumentAction,
@@ -218,17 +217,39 @@ export function LearningEditorClient({
     if (createPromiseRef.current) return createPromiseRef.current;
 
     const promise = (async () => {
-      const res = await createStudyDocumentAction({
-        title: titleRef.current.trim() || DOCUMENT_TYPE_MAP[metaType].defaultTitle,
-        type: metaType,
-        courseId: metaCourseId || null,
-        folderId: metaFolderId || null,
-        content: contentRef.current,
+      const response = await fetch("/api/knowledge/documents", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: titleRef.current.trim() || DOCUMENT_TYPE_MAP[metaType].defaultTitle,
+          type: metaType,
+          courseId: metaCourseId || null,
+          folderId: metaFolderId || null,
+          content: contentRef.current,
+        }),
       });
 
-      if (!res.success || !res.documentId) {
+      let res: {
+        success?: boolean;
+        documentId?: string;
+        version?: number;
+        error?: string;
+      } = {};
+      try {
+        res = (await response.json()) as typeof res;
+      } catch {
+        res = {};
+      }
+
+      if (!response.ok || !res.success || !res.documentId) {
         setSaveStatus("error");
-        setSaveErrorDetail(res.error || "Gagal menyimpan draft dokumen baru.");
+        setSaveErrorDetail(
+          res.error ||
+            (response.status === 401
+              ? "Sesi login berakhir. Silakan muat ulang atau login kembali."
+              : `Gagal menyimpan draft dokumen baru (HTTP ${response.status}).`)
+        );
         return null;
       }
 

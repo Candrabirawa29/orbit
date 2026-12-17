@@ -124,32 +124,51 @@ export async function createStudyDocumentAction(
     }
   }
 
-  const initialContent =
+  const rawContent =
     data.content && typeof data.content === "object"
       ? data.content
       : getStarterDocumentContent(data.type);
+
+  let initialContent: Record<string, unknown>;
+  try {
+    initialContent = JSON.parse(JSON.stringify(rawContent)) as Record<string, unknown>;
+  } catch {
+    return {
+      success: false,
+      error: "Format konten dokumen tidak dapat diserialisasi. Muat ulang editor lalu coba lagi.",
+    };
+  }
+
   const metrics = computeDocumentMetrics(initialContent);
   const defaultTitle = DOCUMENT_TYPE_MAP[data.type]?.defaultTitle || "Dokumen Baru";
 
-  const created = await prisma.studyDocument.create({
-    data: {
-      ownerId: userId,
-      workspaceId: resolvedWorkspaceId,
-      title: data.title?.trim() || defaultTitle,
-      type: data.type as DocumentType,
-      courseId: data.courseId ?? null,
-      folderId: data.folderId ?? null,
-      content: initialContent as unknown as Prisma.InputJsonValue,
-      plainText: metrics.plainText,
-      excerpt: metrics.excerpt,
-      wordCount: metrics.wordCount,
-      visibility: ContentScope.PRIVATE,
-    },
-    select: { id: true, version: true },
-  });
+  try {
+    const created = await prisma.studyDocument.create({
+      data: {
+        ownerId: userId,
+        workspaceId: resolvedWorkspaceId,
+        title: data.title?.trim() || defaultTitle,
+        type: data.type as DocumentType,
+        courseId: data.courseId ?? null,
+        folderId: data.folderId ?? null,
+        content: initialContent as unknown as Prisma.InputJsonValue,
+        plainText: metrics.plainText,
+        excerpt: metrics.excerpt,
+        wordCount: metrics.wordCount,
+        visibility: ContentScope.PRIVATE,
+      },
+      select: { id: true, version: true },
+    });
 
-  revalidateKnowledgePaths(created.id);
-  return { success: true, documentId: created.id, version: created.version };
+    revalidateKnowledgePaths(created.id);
+    return { success: true, documentId: created.id, version: created.version };
+  } catch (err: unknown) {
+    console.error("[createStudyDocumentAction]", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Gagal membuat dokumen baru.",
+    };
+  }
 }
 
 export async function autosaveStudyDocumentAction(
