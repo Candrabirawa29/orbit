@@ -469,7 +469,7 @@ export function BoxBreathingStudio({
             variant="outline"
             size="sm"
             onClick={() => setIsZenMode(false)}
-            className="h-8 text-xs bg-zinc-900/85 border-zinc-700/80 text-zinc-100 hover:bg-zinc-800 hover:text-white gap-1.5 cursor-pointer"
+            className="h-8 text-xs bg-slate-900/85 border-slate-700/80 text-slate-100 hover:bg-slate-800 hover:text-white gap-1.5 cursor-pointer"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             Keluar Zen (Esc)
@@ -485,7 +485,7 @@ export function BoxBreathingStudio({
           className={`text-[11px] font-medium px-2.5 py-0.5 transition-colors ${
             status === "IDLE"
               ? isZenMode
-                ? "text-zinc-200 border-zinc-700 bg-zinc-900/60"
+                ? "text-slate-200 border-slate-700 bg-slate-900/60"
                 : "text-muted-foreground"
               : visual.badgeClass
           }`}
@@ -687,7 +687,7 @@ export function BoxBreathingStudio({
             onClick={handleFinishEarly}
             className={`rounded-full px-4 gap-1.5 text-xs cursor-pointer ${
               isZenMode
-                ? "bg-zinc-900/80 border-zinc-700 text-zinc-100 hover:bg-zinc-800 hover:text-white"
+                ? "bg-slate-900/80 border-slate-700 text-slate-100 hover:bg-slate-800 hover:text-white"
                 : ""
             }`}
           >
@@ -702,7 +702,7 @@ export function BoxBreathingStudio({
             variant="ghost"
             onClick={handleReset}
             className={`rounded-full px-3 gap-1.5 text-xs cursor-pointer ${
-              isZenMode ? "text-zinc-300 hover:bg-zinc-800 hover:text-white" : "text-muted-foreground"
+              isZenMode ? "text-slate-300 hover:bg-slate-800 hover:text-white" : "text-muted-foreground"
             }`}
           >
             <RotateCcw className="h-3.5 w-3.5" />

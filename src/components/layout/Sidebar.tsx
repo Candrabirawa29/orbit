@@ -41,14 +41,14 @@ export function SidebarNav({
   const isAuthenticated = Boolean(session.user && session.profile);
 
   const personalLinks = [
-    { href: "/app", label: "Beranda Pribadi", icon: LayoutDashboard, exact: true },
-    { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo },
-    { href: "/app/focus", label: "Ruang Fokus", icon: Timer },
-    { href: "/app/breathing", label: "Box Breathing", icon: Wind },
-    { href: "/app/routines", label: "Life Systems", icon: Layers },
-    { href: "/app/analytics", label: "Analitik & AI Coach", icon: BarChart2 },
-    { href: "/app/knowledge", label: "Knowledge & Kamus", icon: BookA },
-    { href: "/app/settings", label: "Profil & Privasi", icon: Settings },
+    { href: "/app", label: "Beranda Pribadi", icon: LayoutDashboard, exact: true, accent: "text-primary" },
+    { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo, accent: "text-amber-600 dark:text-amber-400" },
+    { href: "/app/focus", label: "Ruang Fokus", icon: Timer, accent: "text-indigo-600 dark:text-indigo-400" },
+    { href: "/app/breathing", label: "Box Breathing", icon: Wind, accent: "text-sky-600 dark:text-sky-400" },
+    { href: "/app/routines", label: "Life Systems", icon: Layers, accent: "text-orange-600 dark:text-orange-400" },
+    { href: "/app/analytics", label: "Analitik & AI Coach", icon: BarChart2, accent: "text-violet-600 dark:text-violet-400" },
+    { href: "/app/knowledge", label: "Knowledge & Kamus", icon: BookA, accent: "text-emerald-600 dark:text-emerald-400" },
+    { href: "/app/settings", label: "Profil & Privasi", icon: Settings, accent: "text-muted-foreground" },
   ];
 
   const renderLink = (item: {
@@ -56,6 +56,7 @@ export function SidebarNav({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     exact?: boolean;
+    accent?: string;
   }) => {
     const Icon = item.icon;
     const isActive = item.exact
@@ -66,13 +67,18 @@ export function SidebarNav({
         key={item.href}
         href={item.href}
         className={cn(
-          "flex items-center gap-2.5 px-3 py-2 rounded-md font-medium transition-colors",
+          "group flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium transition-all",
           isActive
-            ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/15 shadow-2xs dark:bg-primary/15 dark:ring-primary/25"
+            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
         )}
       >
-        <Icon className="h-4 w-4 shrink-0" />
+        <Icon
+          className={cn(
+            "h-4 w-4 shrink-0 transition-colors",
+            isActive ? "text-primary" : item.accent || "text-muted-foreground group-hover:text-foreground"
+          )}
+        />
         <span className="truncate">{item.label}</span>
       </Link>
     );
@@ -193,7 +199,7 @@ export function Sidebar({
   activeWorkspace?: ActiveWorkspaceHeaderMeta | null;
 }) {
   return (
-    <aside className="hidden md:flex fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-40 w-64 flex-col border-r bg-background pt-4 pr-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] overflow-y-auto">
+    <aside className="hidden md:flex fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar pt-4 pr-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] overflow-y-auto">
       <SidebarNav session={session} activeWorkspace={activeWorkspace} />
     </aside>
   );

@@ -70,7 +70,7 @@ export default async function RootLayout({
       style={cssVars}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-zinc-800 selection:text-white dark:selection:bg-zinc-200 dark:selection:text-zinc-900 font-sans">
+      <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/20 selection:text-foreground font-sans">
         <ThemeProvider attribute="class" defaultTheme={theme.defaultColorMode} enableSystem>
           {children}
           <Toaster position="top-right" richColors />

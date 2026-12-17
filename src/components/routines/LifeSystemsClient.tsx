@@ -283,54 +283,64 @@ export function LifeSystemsClient({
 
   return (
     <div className="space-y-6">
-      {/* Main Tabs Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-0.5">
-        <div className="flex items-center gap-1 overflow-x-auto">
+      {/* Main Segmented Tabs Bar (DESIGN.md 3-Tab Pattern) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div
+          role="tablist"
+          aria-label="Navigasi Life Systems"
+          className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1 overflow-x-auto max-w-full"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "today"}
             onClick={() => setActiveTab("today")}
-            className={`pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
               activeTab === "today"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
             <span>Eksekusi Hari Ini</span>
             {activeRoutine && (
-              <Badge variant="secondary" className="text-[10px] font-mono">
+              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-muted-foreground">
                 {completedTodayCount}/{visibleItems.length}
-              </Badge>
+              </span>
             )}
           </button>
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "explore"}
             onClick={() => setActiveTab("explore")}
-            className={`pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
               activeTab === "explore"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Compass className="h-4 w-4" />
+            <Compass className="h-3.5 w-3.5 text-amber-500" />
             <span>Explore Templates</span>
-            <Badge variant="outline" className="text-[10px] font-mono">
+            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-muted-foreground">
               {templates.length}
-            </Badge>
+            </span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "customize"}
             onClick={() => setActiveTab("customize")}
-            className={`pb-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
               activeTab === "customize"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span>Kustomisasi Sistemku</span>
+            <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+            <span>Kustomisasi</span>
           </button>
         </div>
 
@@ -341,7 +351,7 @@ export function LifeSystemsClient({
             setEditingTemplate(null);
             setBuilderOpen(true);
           }}
-          className="h-8 text-xs gap-1.5 mb-2 cursor-pointer"
+          className="h-9 rounded-lg px-3.5 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
         >
           <Plus className="h-3.5 w-3.5" />
           Buat Template

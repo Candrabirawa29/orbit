@@ -42,7 +42,7 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
         };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-card/85 backdrop-blur-md supports-[backdrop-filter]:bg-card/75 pt-[env(safe-area-inset-top)]">
       <div className="flex h-14 items-center justify-between px-4 sm:px-6 max-w-7xl mx-auto">
         <div className="flex items-center gap-3">
           <Sheet>
@@ -111,7 +111,7 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
                   <Button variant="ghost" className="h-9 px-2 gap-2 hover:bg-muted/60">
                     <Avatar className="h-7 w-7 text-xs border">
                       <AvatarImage src={session.profile.avatarUrl || undefined} />
-                      <AvatarFallback className="text-[11px] font-medium bg-zinc-200 dark:bg-zinc-800">
+                      <AvatarFallback className="text-[11px] font-semibold bg-primary/12 text-primary">
                         {session.profile.name?.slice(0, 2).toUpperCase() || "OB"}
                       </AvatarFallback>
                     </Avatar>

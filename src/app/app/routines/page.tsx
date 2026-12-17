@@ -20,20 +20,27 @@ export default async function PersonalRoutinesPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Layers className="h-6 w-6 text-primary" />
-              Life Systems
-            </h1>
-            <Badge variant="outline" className="text-[10px]">
-              Pribadi · Adaptif
-            </Badge>
+      <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-amber-500/[0.06] p-5 shadow-xs">
+        <div className="flex items-start gap-3.5">
+          <div className="h-10 w-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20 flex items-center justify-center shrink-0">
+            <Layers className="h-5 w-5" />
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Eksplorasi template rutinitas harian, simulasi bentrok terhadap jadwal ruang belajar Anda, fork, dan jalankan sistem pengembangan diri.
-          </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                Life Systems
+              </h1>
+              <Badge
+                variant="outline"
+                className="text-[10px] font-semibold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              >
+                Adaptif · Grace-Day
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Adopsi template rutinitas harian, cek bentrok jadwal otomatis, dan jaga konsistensi dengan mode pemulihan yang realistis.
+            </p>
+          </div>
         </div>
       </div>
 

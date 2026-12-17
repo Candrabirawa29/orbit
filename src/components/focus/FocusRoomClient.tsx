@@ -46,7 +46,7 @@ export function FocusRoomClient({ courses, tasks }: FocusRoomClientProps) {
           variant="outline"
           size="sm"
           onClick={() => setBreathingOpen(true)}
-          className="h-8 text-xs gap-1.5 cursor-pointer"
+          className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-sky-500/40"
           title="Pemanasan ketenangan 1 menit sebelum mulai fokus"
         >
           <Wind className="h-3.5 w-3.5 text-sky-500" />
@@ -54,8 +54,12 @@ export function FocusRoomClient({ courses, tasks }: FocusRoomClientProps) {
         </Button>
 
         <Link href="/app/analytics">
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 cursor-pointer">
-            <BarChart2 className="h-3.5 w-3.5" />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-violet-500/40"
+          >
+            <BarChart2 className="h-3.5 w-3.5 text-violet-500" />
             <span>Lihat Analitik</span>
           </Button>
         </Link>
@@ -64,9 +68,9 @@ export function FocusRoomClient({ courses, tasks }: FocusRoomClientProps) {
           variant="outline"
           size="sm"
           onClick={() => setPrefOpen(true)}
-          className="h-8 text-xs gap-1.5 cursor-pointer"
+          className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-primary/40"
         >
-          <Settings2 className="h-3.5 w-3.5" />
+          <Settings2 className="h-3.5 w-3.5 text-primary" />
           <span>Pengaturan Target</span>
         </Button>
       </div>
