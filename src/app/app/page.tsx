@@ -21,6 +21,7 @@ import {
   Layers,
   Lock,
   Globe,
+  MessageSquare,
   Timer,
   Wind,
 } from "lucide-react";
@@ -59,19 +60,27 @@ const PERSONAL_TOOLS = [
   },
   {
     href: "/app/knowledge",
-    title: "Knowledge & Kamus",
-    desc: "Catatan terstruktur, Uji Ingatan Instan, & Active Recall (FSRS).",
+    title: "Ruang Pengetahuan",
+    desc: "Catatan, konsep pengetahuan, Uji Catatan instan, & Active Recall (FSRS).",
     icon: BookA,
     iconBoxClass: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20",
     hoverBorderClass: "hover:border-emerald-500/40",
   },
   {
     href: "/app/analytics",
-    title: "Analitik & AI Coach",
-    desc: "Statistik fokus pribadi, heatmap, dan mentor belajar AI.",
+    title: "Analitik Belajar",
+    desc: "Tren fokus pribadi, retensi FSRS, heatmap, dan refleksi mingguan.",
     icon: BarChart2,
     iconBoxClass: "bg-violet-500/12 text-violet-600 dark:text-violet-400 ring-1 ring-violet-500/20",
     hoverBorderClass: "hover:border-violet-500/40",
+  },
+  {
+    href: "/app/coach",
+    title: "AI Study Coach",
+    desc: "Ruang diskusi belajar mandiri berbasis Mode Sokratik & catatan pribadi.",
+    icon: MessageSquare,
+    iconBoxClass: "bg-muted text-foreground ring-1 ring-border",
+    hoverBorderClass: "hover:border-foreground/30",
   },
 ];
 
@@ -186,7 +195,7 @@ export default async function PersonalHomePage() {
             Pengaturan &amp; Privasi →
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {PERSONAL_TOOLS.map((tool) => {
             const Icon = tool.icon;
             return (

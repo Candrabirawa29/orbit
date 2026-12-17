@@ -9,7 +9,6 @@ import { StudyContributionHeatmap } from "@/components/analytics/StudyContributi
 import { StudyTrendAreaChart } from "@/components/analytics/StudyTrendAreaChart";
 import { StudyHourDayMatrix } from "@/components/analytics/StudyHourDayMatrix";
 import { StudySubjectTaskDistribution } from "@/components/analytics/StudySubjectTaskDistribution";
-import { StudyCoachChat } from "@/components/analytics/StudyCoachChat";
 import { WeeklyLearningReviewCard } from "@/components/analytics/WeeklyLearningReviewCard";
 import { GatedExperimentsPanel } from "@/components/analytics/GatedExperimentsPanel";
 import { FocusPreferenceDialog } from "@/components/focus/FocusPreferenceDialog";
@@ -18,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   BarChart3,
-  Sparkles,
+  MessageSquare,
   Settings,
   Lock,
   Brain,
@@ -34,7 +33,6 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
   const [filter, setFilter] = React.useState<"7d" | "30d" | "year">(initialData.filter);
   const [isPending, startTransition] = React.useTransition();
   const [isPreferenceOpen, setIsPreferenceOpen] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState<"dashboard" | "coach">("dashboard");
 
   const handleFilterChange = (newFilter: "7d" | "30d" | "year") => {
     if (newFilter === filter) return;
@@ -79,7 +77,7 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <BarChart3 className="h-6 w-6 text-primary" />
-              Study Intelligence & Analitik
+              Analitik Belajar
             </h1>
             <Badge variant="outline" className="text-xs flex items-center gap-1 font-normal text-muted-foreground">
               <Lock className="h-3 w-3 text-muted-foreground" />
@@ -87,11 +85,11 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Data belajar, streak, dan skor konsistensi ini bersifat pribadi dan hanya dapat diakses oleh Anda.
+            Tren fokus, retensi FSRS, dan refleksi mingguan Anda bersifat pribadi dan hanya dapat diakses oleh Anda.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Filter Period Buttons */}
           <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
             <button
@@ -126,6 +124,14 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             </button>
           </div>
 
+          {/* Direct link ke halaman khusus AI Study Coach */}
+          <Link href="/app/coach">
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>AI Coach</span>
+            </Button>
+          </Link>
+
           {/* Preferences Button */}
           <Button
             variant="outline"
@@ -134,43 +140,13 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             className="h-8 gap-1.5 text-xs"
           >
             <Settings className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Target & AI</span>
+            <span className="hidden sm:inline">Target &amp; AI</span>
           </Button>
         </div>
       </div>
 
-      {/* Main Mode Tabs: Dashboard Analitik vs AI Study Coach */}
-      <div className="flex items-center gap-2 border-b">
-        <button
-          onClick={() => setActiveTab("dashboard")}
-          className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
-            activeTab === "dashboard"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <BarChart3 className="h-4 w-4" />
-          Dashboard Metrik & Visualisasi
-        </button>
-        <button
-          onClick={() => setActiveTab("coach")}
-          className={`pb-2.5 px-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
-            activeTab === "coach"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Sparkles className="h-4 w-4 text-primary" />
-          AI Study Analyst
-          {data.preferences.aiConsent && (
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          )}
-        </button>
-      </div>
-
-      {/* Tab 1: Dashboard Metrik & Visualisasi */}
-      {activeTab === "dashboard" && (
-        <div className={`space-y-6 transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
+      {/* Dashboard Metrik & Visualisasi */}
+      <div className={`space-y-6 transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
           {/* Outcome-Oriented Summary Strip (Fase 1: Retensi, Penyelesaian Tugas, Konsistensi) */}
           {data.outcomeMetrics && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -296,19 +272,6 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             />
           )}
         </div>
-      )}
-
-      {/* Tab 2: AI Study Coach */}
-      {activeTab === "coach" && (
-        <div className="space-y-4">
-          <StudyCoachChat
-            preferences={data.preferences}
-            initialHistory={data.aiChatHistory}
-            initialQuota={data.aiQuota}
-            onPreferencesUpdated={handlePreferencesUpdated}
-          />
-        </div>
-      )}
 
       {/* Preferences Dialog */}
       <FocusPreferenceDialog

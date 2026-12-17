@@ -1,24 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { SafeMarkdown } from "@/components/glossary/SafeMarkdown";
 import { AiMemoryDialog } from "@/components/analytics/AiMemoryDialog";
 import {
-  Sparkles,
-  Send,
-  RotateCcw,
-  Bot,
-  User,
-  ShieldCheck,
-  Infinity as InfinityIcon,
+  ArrowUp,
+  BarChart3,
+  BookOpen,
   Brain,
+  Check,
+  Copy,
+  GraduationCap,
   Pencil,
   RefreshCw,
-  Check,
+  RotateCcw,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { updateStudyPreferencesAction } from "@/actions/focus";
@@ -29,6 +28,7 @@ import { AiUserMemory, hasAiMemoryContent, normalizeAiMemory } from "@/lib/analy
 import { toast } from "sonner";
 
 interface StudyCoachChatProps {
+  userName?: string | null;
   preferences: StudyPreferenceDto;
   initialHistory: {
     coach: AiChatMessageDto[];
@@ -45,10 +45,22 @@ interface ChatMessage {
 }
 
 const SAMPLE_PROMPTS_COACH = [
-  "Bagaimana tren konsistensi belajarku minggu ini?",
-  "Topik apa yang paling banyak menghabiskan waktu fokusku?",
-  "Kapan jam dan hari paling produktifku?",
-  "Beri rekomendasi pembagian sesi Pomodoro untuk tugas mendatang",
+  {
+    label: "Evaluasi mingguan",
+    prompt: "Bagaimana tren konsistensi belajarku minggu ini dan apa yang perlu diperbaiki?",
+  },
+  {
+    label: "Pola waktu fokus",
+    prompt: "Kapan jam dan hari paling produktifku berdasarkan sesi fokus terakhir?",
+  },
+  {
+    label: "Bedah strategi tugas",
+    prompt: "Beri rekomendasi pembagian sesi fokus untuk menyelesaikan tugas terdekat.",
+  },
+  {
+    label: "Uji pemahaman catatan",
+    prompt: "Berdasarkan catatan terbaruku, ajukan 3 pertanyaan untuk menguji pemahamanku.",
+  },
 ];
 
 function generateClientUuid(): string {
@@ -80,12 +92,14 @@ function mapHistoryToMessages(items: AiChatMessageDto[]): ChatMessage[] {
 }
 
 export function StudyCoachChat({
+  userName,
   preferences,
   initialHistory,
   initialQuota,
   onPreferencesUpdated,
 }: StudyCoachChatProps) {
   const activeMode: AiPersonaModeType = "COACH";
+  const [aiConsent, setAiConsent] = React.useState<boolean>(preferences.aiConsent);
   const [histories, setHistories] = React.useState<{
     COACH: ChatMessage[];
   }>(() => ({
@@ -101,6 +115,7 @@ export function StudyCoachChat({
   const [isMemoryOpen, setIsMemoryOpen] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
   const [editingText, setEditingText] = React.useState("");
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
     preferences.aiMemoryEnabled ?? false
   );
@@ -110,6 +125,12 @@ export function StudyCoachChat({
 
   const messagesContainerRef = React.useRef<HTMLDivElement>(null);
   const isAtBottomRef = React.useRef<boolean>(true);
+
+  const firstName = React.useMemo(() => {
+    const cleaned = (userName || "").trim();
+    if (!cleaned) return null;
+    return cleaned.split(/\s+/)[0];
+  }, [userName]);
 
   const scrollMessagesContainerToBottom = React.useCallback((behavior: ScrollBehavior = "auto") => {
     const container = messagesContainerRef.current;
@@ -130,6 +151,10 @@ export function StudyCoachChat({
   }, []);
 
   React.useEffect(() => {
+    setAiConsent(preferences.aiConsent);
+  }, [preferences.aiConsent]);
+
+  React.useEffect(() => {
     setMemoryEnabled(preferences.aiMemoryEnabled ?? false);
     setUserMemory(normalizeAiMemory(preferences.aiMemory));
   }, [preferences.aiMemoryEnabled, preferences.aiMemory]);
@@ -138,9 +163,8 @@ export function StudyCoachChat({
     setQuota(initialQuota);
   }, [initialQuota]);
 
-  // Sinkronkan riwayat terbaru dari server saat komponen mount kembali (mis. setelah pindah tab Dashboard <-> AI)
   React.useEffect(() => {
-    if (!preferences.aiConsent) return;
+    if (!aiConsent) return;
     let cancelled = false;
     fetch("/api/study-coach", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -165,17 +189,15 @@ export function StudyCoachChat({
     return () => {
       cancelled = true;
     };
-  }, [preferences.aiConsent]);
+  }, [aiConsent]);
 
   const currentMessages = histories[activeMode];
 
-  // Ketika mode berganti, posisikan ulang ke pesan terbaru di dalam kotak chat saja
   React.useEffect(() => {
     isAtBottomRef.current = true;
     scrollMessagesContainerToBottom("auto");
   }, [activeMode, scrollMessagesContainerToBottom]);
 
-  // Saat pesan baru masuk / streaming, ikuti ke bawah HANYA jika user memang di bawah
   React.useEffect(() => {
     if (isAtBottomRef.current) {
       scrollMessagesContainerToBottom("auto");
@@ -189,11 +211,12 @@ export function StudyCoachChat({
         aiConsent: true,
       });
       if (res.success) {
-        toast.success("Persetujuan AI berhasil diaktifkan!");
+        setAiConsent(true);
+        toast.success("AI Study Coach aktif.");
         onPreferencesUpdated?.();
       }
     } catch {
-      toast.error("Terjadi kesalahan saat memperbarui preferensi");
+      toast.error("Terjadi kesalahan saat memperbarui preferensi.");
     } finally {
       setIsConsentUpdating(false);
     }
@@ -206,8 +229,16 @@ export function StudyCoachChat({
       nextHistoryBeforeBot: ChatMessage[];
       targetMessageId?: string;
       userMessageId?: string;
+      forceIncludeNotes?: boolean;
     }) => {
-      const { sendMode, action, nextHistoryBeforeBot, targetMessageId, userMessageId } = params;
+      const {
+        sendMode,
+        action,
+        nextHistoryBeforeBot,
+        targetMessageId,
+        userMessageId,
+        forceIncludeNotes,
+      } = params;
       const previousHistory = histories[sendMode];
       const botMsgId = generateClientUuid();
       const nowTime = formatMessageTime();
@@ -249,7 +280,7 @@ export function StudyCoachChat({
               role: m.role === "user" ? "user" : "assistant",
               content: m.content,
             })),
-            includeNotes,
+            includeNotes: forceIncludeNotes ?? includeNotes,
             socraticMode,
             mode: sendMode,
           }),
@@ -262,7 +293,7 @@ export function StudyCoachChat({
           const isUnlimited = headerUnlimited === "true";
           setQuota((prev) => ({
             isUnlimited,
-            limit: isUnlimited ? null : prev.limit ?? 20,
+            limit: isUnlimited ? null : prev.limit ?? 15,
             used: headerUsed ? Number(headerUsed) : prev.used + 1,
             remaining: isUnlimited
               ? null
@@ -275,14 +306,14 @@ export function StudyCoachChat({
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           if (response.status === 429) {
-            toast.error("Batas 20 pesan per hari telah tercapai.");
+            toast.error("Batas pesan harian telah tercapai.");
             setQuota((prev) => ({ ...prev, remaining: 0 }));
             if (action !== "send") {
               setHistories((prev) => ({ ...prev, [sendMode]: previousHistory }));
               return;
             }
             updateAssistantMessage(
-              "Batas kuota 20 pesan harian untuk AI Study Analyst telah tercapai. Kuota Anda akan direset otomatis besok (WIB)."
+              "Batas kuota pesan harian untuk AI Study Coach telah tercapai. Kuota Anda akan direset otomatis besok (WIB)."
             );
             return;
           }
@@ -293,7 +324,7 @@ export function StudyCoachChat({
               setHistories((prev) => ({ ...prev, [sendMode]: previousHistory }));
               return;
             }
-            updateAssistantMessage("Silakan aktifkan persetujuan AI pada menu **Target & AI**.");
+            updateAssistantMessage("Silakan aktifkan persetujuan AI terlebih dahulu.");
             return;
           }
 
@@ -331,7 +362,7 @@ export function StudyCoachChat({
   );
 
   const handleSendMessage = React.useCallback(
-    async (textToSend?: string) => {
+    async (textToSend?: string, opts?: { forceIncludeNotes?: boolean }) => {
       const text = (textToSend || input).trim();
       if (!text || isLoading) return;
 
@@ -354,6 +385,7 @@ export function StudyCoachChat({
         action: "send",
         nextHistoryBeforeBot: [...existingMessages, userMsg],
         userMessageId: userMsgId,
+        forceIncludeNotes: opts?.forceIncludeNotes,
       });
     },
     [input, isLoading, activeMode, histories, runAiTurn]
@@ -429,6 +461,16 @@ export function StudyCoachChat({
     [isLoading, activeMode, histories, runAiTurn]
   );
 
+  const handleCopyMessage = async (msg: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedId(msg.id);
+      setTimeout(() => setCopiedId((prev) => (prev === msg.id ? null : prev)), 1500);
+    } catch {
+      toast.error("Gagal menyalin teks.");
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -437,7 +479,7 @@ export function StudyCoachChat({
   };
 
   const handleClearHistory = async () => {
-    if (!confirm("Hapus seluruh riwayat obrolan AI Study Analyst dari akun Anda?")) {
+    if (!confirm("Mulai obrolan baru dan hapus riwayat percakapan saat ini dari akun Anda?")) {
       return;
     }
 
@@ -456,7 +498,7 @@ export function StudyCoachChat({
         ...prev,
         [activeMode]: [],
       }));
-      toast.success("Riwayat AI Study Analyst berhasil dihapus.");
+      toast.success("Percakapan dibersihkan.");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal menghapus riwayat.");
     } finally {
@@ -464,101 +506,95 @@ export function StudyCoachChat({
     }
   };
 
-  // Jika user belum menyetujui AI consent
-  if (!preferences.aiConsent) {
+  // Opt-in Consent Screen (bersih, editorial, tanpa AI slop)
+  if (!aiConsent) {
     return (
-      <Card className="border shadow-xs border-primary/20 bg-card/60 backdrop-blur-xs">
-        <CardHeader className="text-center pb-2">
-          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-            <Sparkles className="h-6 w-6 text-primary" />
+      <div className="max-w-xl mx-auto py-10 px-2">
+        <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 space-y-6 shadow-xs">
+          <div className="space-y-2">
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
+              AI Study Coach
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Ruang diskusi belajar pribadi untuk mengevaluasi pola fokus, membedah materi lewat
+              bimbingan Sokratik, dan meninjau catatan Anda secara terkontrol.
+            </p>
           </div>
-          <CardTitle className="text-lg font-bold">AI Study Analyst (Pribadi & Terkontrol)</CardTitle>
-          <CardDescription className="max-w-md mx-auto text-xs leading-relaxed text-muted-foreground">
-            Dapatkan wawasan mendalam mengenai tren konsistensi, jam produktif, dan rekomendasi alokasi waktu Pomodoro untuk jadwal belajar Anda.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 max-w-lg mx-auto py-2">
-          <div className="p-3.5 rounded-lg border bg-muted/30 text-xs space-y-2">
+
+          <div className="rounded-xl border border-border/80 bg-muted/30 p-4 space-y-2.5 text-xs">
             <div className="font-semibold flex items-center gap-2 text-foreground">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Privasi & Keamanan Data Terjamin:
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+              <span>Batasan Privasi &amp; Kontrol Data</span>
             </div>
-            <ul className="list-disc list-inside space-y-1 text-muted-foreground pl-1">
-              <li>Data Anda tidak terlihat oleh teman, PJ, atau Admin kelas.</li>
-              <li>Hanya ringkasan angka durasi dan target (tanpa nama/email) yang dikirim ke model.</li>
-              <li>Catatan pribadi tidak pernah dikirim kecuali Anda mencentang izin analisis catatan.</li>
-              <li>Riwayat chat tersimpan aman di akun Anda dan hanya dapat dibaca oleh Anda sendiri.</li>
+            <ul className="space-y-1.5 text-muted-foreground leading-relaxed pl-1">
+              <li>• Percakapan bersifat pribadi dan tidak dapat diakses teman maupun pengelola ruang.</li>
+              <li>• Hanya ringkasan statistik belajar (tanpa nama/email) yang dipakai untuk analisis.</li>
+              <li>• Catatan Ruang Pengetahuan hanya dibaca bila Anda mengaktifkan tombol Pakai Catatan.</li>
+              <li>• Anda dapat menghapus riwayat obrolan atau mematikan izin kapan saja.</li>
             </ul>
           </div>
-          <div className="text-center">
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <Link
+              href="/app/analytics"
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              Kembali ke Analitik Belajar
+            </Link>
             <Button
               onClick={handleEnableConsent}
               disabled={isConsentUpdating}
-              className="w-full sm:w-auto"
+              className="h-9 px-4 text-xs font-semibold"
             >
-              {isConsentUpdating ? "Memproses..." : "Aktifkan AI Study Analyst"}
+              {isConsentUpdating ? "Mengaktifkan..." : "Aktifkan AI Study Coach"}
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     );
   }
 
-  const samplePrompts = SAMPLE_PROMPTS_COACH;
-
   return (
     <>
-      <Card className="border shadow-xs flex flex-col h-[620px]">
-        <CardHeader className="p-4 pb-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-primary/10 text-primary">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold flex flex-wrap items-center gap-2">
-                <span>AI Study Analyst</span>
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-4 border-emerald-500 text-emerald-600 dark:text-emerald-400"
-                >
-                  Aktif
-                </Badge>
-                {quota.isUnlimited && (
-                  <Badge
-                    variant="secondary"
-                    className="text-[10px] px-1.5 py-0 h-4 gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                  >
-                    <InfinityIcon className="h-3 w-3" />
-                    Unlimited Admin
-                  </Badge>
-                )}
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                {quota.isUnlimited
-                  ? "Tanpa batas pesan harian • Tersimpan di akun"
-                  : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini • Tersimpan di akun`}
-              </div>
-            </div>
+      <div className="flex flex-col h-[calc(100dvh-8.5rem)] md:h-[calc(100dvh-7.5rem)] min-h-[520px] max-w-3xl mx-auto">
+        {/* Minimal 1-Row Top Bar (Tanpa Badge Warna-Warni) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3 shrink-0">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+              AI Study Coach
+            </h1>
+            <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+              {quota.isUnlimited
+                ? "Akses tanpa batas · Riwayat tersimpan"
+                : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini · Riwayat tersimpan`}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Tombol Memori Jangka Panjang Lintas Chat */}
+          <div className="flex items-center gap-1.5">
+            <Link href="/app/analytics">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Analitik</span>
+              </Button>
+            </Link>
+
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsMemoryOpen(true)}
-              className="h-8 text-xs gap-1.5"
-              title="Lihat, edit, atau perbarui memori pribadi AI"
+              className="h-8 px-2.5 text-xs gap-1.5"
+              title="Lihat atau atur memori belajar lintas obrolan"
             >
-              <Brain className="h-3.5 w-3.5 text-primary" />
-              <span>Memori AI</span>
-              {hasAiMemoryContent(userMemory) && (
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    memoryEnabled ? "bg-emerald-500" : "bg-muted-foreground"
-                  }`}
-                />
+              <Brain className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>Memori</span>
+              {hasAiMemoryContent(userMemory) && memoryEnabled && (
+                <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
               )}
             </Button>
 
@@ -569,42 +605,54 @@ export function StudyCoachChat({
                 size="sm"
                 disabled={isResetting || isLoading}
                 onClick={handleClearHistory}
-                className="h-8 text-xs text-muted-foreground hover:text-foreground"
-                title="Hapus riwayat obrolan dari database"
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+                title="Mulai obrolan baru dan hapus riwayat"
               >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                Reset
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Baru</span>
               </Button>
             )}
           </div>
-        </CardHeader>
+        </div>
 
-        {/* Messages area */}
-        <CardContent
+        {/* Open Editorial Conversation Canvas */}
+        <div
           ref={messagesContainerRef}
           onScroll={handleContainerScroll}
-          className="flex-1 overflow-y-auto p-4 space-y-4"
+          className="flex-1 overflow-y-auto py-6 space-y-6 pr-1"
         >
           {currentMessages.length === 0 ? (
-            <div className="h-full flex flex-col justify-center items-center text-center p-4">
-              <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-primary/10 text-primary">
-                <Sparkles className="h-6 w-6" />
+            <div className="min-h-full flex flex-col justify-center max-w-2xl mx-auto py-8 space-y-6">
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                  {firstName
+                    ? `Ada yang ingin dipelajari hari ini, ${firstName}?`
+                    : "Ada yang ingin dipelajari atau dievaluasi hari ini?"}
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Diskusikan materi kuliah, uji pemahaman lewat Mode Sokratik, atau evaluasi pola
+                  fokus Anda berdasarkan data belajar nyata.
+                </p>
               </div>
-              <h4 className="text-sm font-semibold mb-1">
-                Halo! Ada yang ingin dianalisis hari ini?
-              </h4>
-              <p className="text-xs text-muted-foreground max-w-md mb-4">
-                Saya siap membantu meninjau tren konsistensi belajar, mengevaluasi target mingguan, atau menyusun rekomendasi alokasi sesi Pomodoro untuk tugas Anda.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg text-left">
-                {samplePrompts.map((prompt, i) => (
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {SAMPLE_PROMPTS_COACH.map((item, i) => (
                   <button
                     key={i}
-                    onClick={() => handleSendMessage(prompt)}
-                    className="p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 text-xs transition-colors text-foreground flex items-start gap-2 group cursor-pointer"
+                    type="button"
+                    onClick={() =>
+                      handleSendMessage(item.prompt, {
+                        forceIncludeNotes: item.label === "Uji pemahaman catatan",
+                      })
+                    }
+                    className="group rounded-xl border border-border bg-card p-3.5 text-left transition hover:border-foreground/30 hover:bg-muted/35 cursor-pointer space-y-1"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                    <span>{prompt}</span>
+                    <div className="text-[11px] font-medium text-muted-foreground">
+                      {item.label}
+                    </div>
+                    <div className="text-xs font-medium text-foreground leading-relaxed">
+                      {item.prompt}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -618,192 +666,210 @@ export function StudyCoachChat({
                 index > 0 &&
                 currentMessages[index - 1]?.role === "user";
 
-              return (
-                <div
-                  key={m.id}
-                  className={`group flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  {m.role === "assistant" && (
-                    <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 bg-primary/10 text-primary">
-                      <Bot className="h-4 w-4" />
-                    </div>
-                  )}
-
-                  {isEditingThis ? (
-                    <div className="w-full max-w-[85%] sm:max-w-[78%] rounded-2xl border bg-background p-3 space-y-2 shadow-xs">
-                      <Textarea
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSubmitEdit();
-                          } else if (e.key === "Escape") {
-                            handleCancelEdit();
-                          }
-                        }}
-                        rows={2}
-                        className="text-xs min-h-[56px] max-h-36 resize-y"
-                        autoFocus
-                      />
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-muted-foreground">
-                          Pesan setelah titik ini akan dibuat ulang
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleCancelEdit}
-                            className="h-7 px-2.5 text-[11px] gap-1"
-                          >
-                            <X className="h-3 w-3" />
-                            Batal
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={!editingText.trim() || isLoading}
-                            onClick={handleSubmitEdit}
-                            className="h-7 px-2.5 text-[11px] gap-1"
-                          >
-                            <Check className="h-3 w-3" />
-                            Simpan & Kirim
-                          </Button>
+              if (m.role === "user") {
+                return (
+                  <div key={m.id} className="group flex justify-end">
+                    {isEditingThis ? (
+                      <div className="w-full max-w-[88%] sm:max-w-[80%] rounded-2xl border border-border bg-card p-3.5 space-y-2.5 shadow-xs">
+                        <Textarea
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSubmitEdit();
+                            } else if (e.key === "Escape") {
+                              handleCancelEdit();
+                            }
+                          }}
+                          rows={2}
+                          className="text-sm min-h-[60px] max-h-40 resize-y"
+                          autoFocus
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-muted-foreground">
+                            Jawaban setelah pesan ini akan dibuat ulang
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleCancelEdit}
+                              className="h-7 px-2.5 text-xs gap-1"
+                            >
+                              <X className="h-3 w-3" />
+                              Batal
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={!editingText.trim() || isLoading}
+                              onClick={handleSubmitEdit}
+                              className="h-7 px-2.5 text-xs gap-1"
+                            >
+                              <Check className="h-3 w-3" />
+                              Simpan &amp; Kirim
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div
-                      className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                        m.role === "user"
-                          ? "bg-primary text-primary-foreground rounded-br-xs whitespace-pre-wrap break-words"
-                          : "bg-muted/50 border rounded-bl-xs text-foreground"
-                      }`}
-                    >
-                      {m.content ? (
-                        m.role === "assistant" ? (
-                          <SafeMarkdown
-                            content={m.content}
-                            className="text-xs text-foreground space-y-1.5"
-                          />
-                        ) : (
-                          m.content
-                        )
-                      ) : (
-                        <span className="flex items-center gap-1.5 text-muted-foreground animate-pulse">
-                          <Sparkles className="h-3 w-3 animate-spin" />
-                          Sedang menganalisis data riwayat belajar...
-                        </span>
-                      )}
+                    ) : (
+                      <div className="max-w-[86%] sm:max-w-[78%] space-y-1">
+                        <div className="rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                          {m.content}
+                        </div>
+                        <div className="flex items-center justify-end gap-2.5 px-1 text-[11px] text-muted-foreground">
+                          <button
+                            type="button"
+                            disabled={isLoading}
+                            onClick={() => handleStartEdit(m)}
+                            className="inline-flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground disabled:opacity-40 cursor-pointer transition"
+                            title="Edit pesan dan buat ulang jawaban"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+                          <span className="font-mono text-[10px]">{m.timestamp}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
 
-                      <div
-                        className={`mt-1.5 flex items-center gap-2 ${
-                          m.role === "user"
-                            ? "justify-end text-primary-foreground/75"
-                            : "justify-between text-muted-foreground"
-                        }`}
+              // Assistant message — unboxed Claude / ChatGPT editorial prose
+              return (
+                <div key={m.id} className="group space-y-1.5">
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    Orbit Coach
+                  </div>
+                  <div className="text-sm leading-relaxed text-foreground">
+                    {m.content ? (
+                      <SafeMarkdown
+                        content={m.content}
+                        className="text-sm leading-relaxed text-foreground space-y-2.5"
+                      />
+                    ) : (
+                      <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="inline-flex gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.2s]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.1s]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce" />
+                        </span>
+                        <span>Menyusun respons...</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {m.content && (
+                    <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyMessage(m)}
+                        className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
+                        title="Salin jawaban"
                       >
-                        {m.role === "user" ? (
+                        {copiedId === m.id ? (
                           <>
-                            <button
-                              type="button"
-                              disabled={isLoading}
-                              onClick={() => handleStartEdit(m)}
-                              className="inline-flex items-center gap-1 text-[10px] opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:underline disabled:opacity-40 cursor-pointer transition-opacity"
-                              title="Edit pesan dan buat ulang jawaban"
-                            >
-                              <Pencil className="h-2.5 w-2.5" />
-                              Edit
-                            </button>
-                            <span className="text-[9px]">{m.timestamp}</span>
+                            <Check className="h-3 w-3" />
+                            <span>Tersalin</span>
                           </>
                         ) : (
                           <>
-                            {canRetry ? (
-                              <button
-                                type="button"
-                                disabled={isLoading}
-                                onClick={() => handleRetryAnswer(m.id)}
-                                className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground disabled:opacity-40 cursor-pointer transition-colors"
-                                title="Minta AI menjawab ulang (Retry)"
-                              >
-                                <RefreshCw className="h-3 w-3" />
-                                Coba lagi
-                              </button>
-                            ) : (
-                              <span />
-                            )}
-                            <span className="text-[9px]">{m.timestamp}</span>
+                            <Copy className="h-3 w-3" />
+                            <span>Salin</span>
                           </>
                         )}
-                      </div>
-                    </div>
-                  )}
+                      </button>
 
-                  {m.role === "user" && (
-                    <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center shrink-0 mt-0.5 text-primary-foreground">
-                      <User className="h-4 w-4" />
+                      {canRetry && (
+                        <button
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => handleRetryAnswer(m.id)}
+                          className="inline-flex items-center gap-1 hover:text-foreground disabled:opacity-40 cursor-pointer transition-colors"
+                          title="Minta AI menjawab ulang (Retry)"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>Coba lagi</span>
+                        </button>
+                      )}
+
+                      <span className="font-mono text-[10px] ml-auto">{m.timestamp}</span>
                     </div>
                   )}
                 </div>
               );
             })
           )}
-        </CardContent>
+        </div>
 
-        {/* Input area */}
-        <CardFooter className="p-3 border-t bg-card/80 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 w-full text-[11px] text-muted-foreground px-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 cursor-pointer hover:text-foreground transition-colors">
-                <input
-                  type="checkbox"
-                  checked={includeNotes}
-                  onChange={(e) => setIncludeNotes(e.target.checked)}
-                  className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
-                />
-                <span>Sertakan catatan &amp; Knowledge Space</span>
-              </label>
-              <label
-                className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  socraticMode ? "text-primary font-medium" : "hover:text-foreground"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={socraticMode}
-                  onChange={(e) => setSocraticMode(e.target.checked)}
-                  className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
-                />
-                <span>Mode Socratic (Bimbingan Bertahap)</span>
-              </label>
-            </div>
-            <span className="text-[10px]">Shift + Enter untuk baris baru</span>
-          </div>
-
-          <div className="flex items-center gap-2 w-full">
+        {/* Claude-Style Integrated Composer */}
+        <div className="pt-2 shrink-0">
+          <div className="rounded-2xl border border-border bg-card p-3 shadow-xs focus-within:border-foreground/35 transition-colors">
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Tanyakan pola belajar, tren konsistensi, atau saran waktu Pomodoro..."
+              placeholder="Tanyakan materi, evaluasi belajar, atau bedah catatan..."
               disabled={isLoading}
-              className="min-h-[44px] max-h-24 resize-none text-xs py-2 px-3"
+              className="min-h-[44px] max-h-36 resize-none border-0 bg-transparent p-1 text-sm shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
               rows={1}
             />
-            <Button
-              onClick={() => handleSendMessage()}
-              disabled={!input.trim() || isLoading}
-              size="sm"
-              className="h-10 px-3.5 shrink-0"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={socraticMode}
+                  onClick={() => setSocraticMode((prev) => !prev)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                    socraticMode
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                  title="Bimbing bertahap lewat pertanyaan tanpa langsung memberi jawaban akhir"
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  <span>Mode Sokratik</span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={includeNotes}
+                  onClick={() => setIncludeNotes((prev) => !prev)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                    includeNotes
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                  title="Izinkan AI membaca catatan & konsep Ruang Pengetahuan Anda untuk pesan ini"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Pakai Catatan</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <span className="hidden sm:inline text-[10px] text-muted-foreground">
+                  Shift + Enter baris baru
+                </span>
+                <Button
+                  type="button"
+                  onClick={() => handleSendMessage()}
+                  disabled={!input.trim() || isLoading}
+                  size="icon"
+                  className="h-8 w-8 rounded-full shrink-0"
+                  aria-label="Kirim pesan"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </div>
-        </CardFooter>
-      </Card>
+        </div>
+      </div>
 
       <AiMemoryDialog
         open={isMemoryOpen}

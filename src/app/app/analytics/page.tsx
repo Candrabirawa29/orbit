@@ -6,9 +6,9 @@ import { StudyAnalyticsClient } from "@/components/analytics/StudyAnalyticsClien
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Analitik Belajar & AI Coach",
+  title: "Analitik Belajar | Orbit",
   description:
-    "Dashboard analitik pribadi, tren fokus, konsistensi mingguan, heatmap belajar tahunan, dan AI Study Coach.",
+    "Dashboard analitik pribadi, tren fokus, retensi FSRS, heatmap belajar tahunan, dan refleksi mingguan.",
 };
 
 export default async function PersonalAnalyticsPage() {

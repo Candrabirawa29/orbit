@@ -22,6 +22,7 @@ describe("Orbit Help & Learning Science Guide (Panduan & Sains Belajar)", () => 
     assert.equal(resolvePageGuideByPath("/w/kelas-1b/tasks").id, "tasks");
     assert.equal(resolvePageGuideByPath("/app/routines").id, "routines");
     assert.equal(resolvePageGuideByPath("/app/analytics").id, "analytics");
+    assert.equal(resolvePageGuideByPath("/app/coach").id, "coach");
     assert.equal(resolvePageGuideByPath("/w/kelas-1b").id, "workspace");
     assert.equal(resolvePageGuideByPath("/app").id, "home");
   });

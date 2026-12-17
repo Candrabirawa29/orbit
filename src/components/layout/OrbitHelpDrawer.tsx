@@ -592,7 +592,7 @@ export function OrbitHelpDrawer() {
           </Link>
 
           <Link
-            href="/app/analytics"
+            href="/app/coach"
             onClick={() => setOpen(false)}
             className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
           >

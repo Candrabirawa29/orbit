@@ -5,6 +5,7 @@ export type OrbitGuidePageId =
   | "tasks"
   | "routines"
   | "analytics"
+  | "coach"
   | "workspace"
   | "home";
 
@@ -244,10 +245,10 @@ export const ORBIT_PAGE_GUIDES: OrbitPageGuide[] = [
   },
   {
     id: "analytics",
-    pageLabel: "Analitik & AI Coach",
-    headline: "Evaluasi Hasil Belajar Nyata + Pendamping AI Sokratik",
+    pageLabel: "Analitik Belajar",
+    headline: "Evaluasi Hasil Belajar Nyata & Refleksi Mingguan",
     summary:
-      "Jam duduk lama tidak otomatis berarti paham. Analitik Orbit menampilkan retensi FSRS, tren fokus, serta AI Study Coach yang membimbingmu berpikir mandiri.",
+      "Jam duduk lama tidak otomatis berarti paham. Analitik Orbit menampilkan retensi FSRS, tren fokus, dan refleksi mingguan SRL agar kamu melihat progres belajar yang sesungguhnya.",
     steps: [
       {
         step: "1",
@@ -263,18 +264,52 @@ export const ORBIT_PAGE_GUIDES: OrbitPageGuide[] = [
       },
       {
         step: "3",
-        title: "Diskusi dengan AI Study Coach (Mode Sokratik)",
+        title: "Lanjutkan Diskusi ke AI Study Coach",
         detail:
-          "Aktifkan Mode Sokratik agar AI menahan jawaban instan dan memandumu menemukan solusi langkah demi langkah dari catatanmu sendiri.",
+          "Klik tombol AI Coach kapan saja untuk membedah pola belajarmu di ruang obrolan khusus (/app/coach).",
       },
     ],
     quickTips: [
-      "AI Coach hanya mengakses catatanmu sendiri jika izin AI aktif (opt-in) dan tidak pernah membocorkan data lintas pengguna.",
+      "Data analitik pribadimu tidak pernah terlihat oleh teman sekelas maupun pengelola ruang.",
     ],
-    relatedScienceIds: ["analytics-habits-srl", "socratic-ai"],
+    relatedScienceIds: ["analytics-habits-srl"],
     primaryHref: "/app/analytics",
-    primaryCta: "Buka Analitik & AI Coach",
-    keywords: ["analitik", "ai coach", "sokratik", "socratic", "grafik", "tren", "refleksi", "srl", "metakognisi"],
+    primaryCta: "Buka Analitik Belajar",
+    keywords: ["analitik", "grafik", "tren", "refleksi", "srl", "metakognisi", "heatmap"],
+  },
+  {
+    id: "coach",
+    pageLabel: "AI Study Coach",
+    headline: "Diskusi Materi & Evaluasi Belajar dengan Mode Sokratik",
+    summary:
+      "Halaman khusus AI Study Coach dirancang bersih tanpa distraksi untuk membedah konsep sulit, menguji pemahaman catatanmu, dan menyusun strategi belajar.",
+    steps: [
+      {
+        step: "1",
+        title: "Aktifkan Mode Sokratik Saat Belajar Materi Baru",
+        detail:
+          "Mode Sokratik membuat AI menahan jawaban instan dan memandumu berpikir bertahap lewat pertanyaan agar memori jangka panjang tetap terlatih.",
+      },
+      {
+        step: "2",
+        title: "Nyalakan 'Pakai Catatan' Bila Ingin Membahas Catatanmu",
+        detail:
+          "Bersifat opt-in per pesan: AI hanya membaca catatan & konsep Ruang Pengetahuan milikmu sendiri saat chip Pakai Catatan diaktifkan.",
+      },
+      {
+        step: "3",
+        title: "Kelola Memori & Edit Pesan Kapan Saja",
+        detail:
+          "Kamu bisa mengedit pertanyaan sebelumnya, meminta jawaban ulang, atau mengatur memori belajar di tombol Memori.",
+      },
+    ],
+    quickTips: [
+      "Gunakan AI Coach untuk memahami 'mengapa' sebuah konsep bekerja—bukan untuk menyalin jawaban tugas mentah-mentah.",
+    ],
+    relatedScienceIds: ["socratic-ai"],
+    primaryHref: "/app/coach",
+    primaryCta: "Buka AI Study Coach",
+    keywords: ["ai coach", "coach", "sokratik", "socratic", "chat", "mentor", "diskusi", "memori"],
   },
   {
     id: "workspace",
@@ -411,12 +446,12 @@ export const ORBIT_FAQ_ITEMS: OrbitFaqItem[] = [
   {
     id: "faq-ai-coach-vs-extract",
     category: "Analitik & AI",
-    question: "Apa bedanya AI Coach di Analitik dengan Ekstrak Kartu AI di Catatan?",
+    question: "Apa bedanya AI Study Coach dengan Ekstrak Kartu AI di Catatan?",
     answer:
-      "Ekstrak Kartu AI di dalam editor bertugas mengubah catatan panjang menjadi draf kartu Active Recall (Depan → Belakang) yang bisa kamu sunting sebelum disimpan. Sementara AI Study Coach di halaman Analitik bertugas mengevaluasi pola belajarmu dan membimbing pemahaman konsep secara dialogis (Mode Sokratik) agar tidak memicu ketergantungan jawaban instan.",
-    actionLabel: "Buka Analitik & AI Coach",
-    actionHref: "/app/analytics",
-    pageIds: ["analytics", "knowledge"],
+      "Ekstrak Kartu AI di dalam editor bertugas mengubah catatan panjang menjadi draf kartu Active Recall (Depan → Belakang) yang bisa kamu sunting sebelum disimpan. Sementara AI Study Coach di halaman /app/coach bertugas mengevaluasi pola belajarmu dan membimbing pemahaman konsep secara dialogis (Mode Sokratik) agar tidak memicu ketergantungan jawaban instan.",
+    actionLabel: "Buka AI Study Coach",
+    actionHref: "/app/coach",
+    pageIds: ["coach", "analytics", "knowledge"],
     keywords: ["ai coach", "ekstrak kartu", "sokratik", "bedanya", "chatbot"],
   },
   {
@@ -522,7 +557,7 @@ export const ORBIT_SCIENCE_INSIGHTS: OrbitScienceInsight[] = [
     id: "socratic-ai",
     title: "AI Sokratik vs Bahaya Cognitive Offloading",
     featureBadge: "AI Study Coach",
-    featureHref: "/app/analytics",
+    featureHref: "/app/coach",
     evidenceStrength: "Bukti Kuat",
     myth: "Meminta AI langsung mengerjakan jawaban atau merangkum semua materi otomatis membuat belajar lebih cepat.",
     fact: "Chatbot AI tanpa pagar menaikkan skor latihan (+48%), tetapi menurunkan nilai ujian mandiri (−17%) karena memicu kemalasan metakognitif. Tutor AI Sokratik yang memberi petunjuk bertahap mencegah erosi belajar tersebut.",
@@ -572,6 +607,8 @@ export function resolvePageGuideByPath(pathname: string): OrbitPageGuide {
     targetId = "tasks";
   } else if (path.includes("/routines")) {
     targetId = "routines";
+  } else if (path.includes("/coach")) {
+    targetId = "coach";
   } else if (path.includes("/analytics")) {
     targetId = "analytics";
   } else if (path.startsWith("/w/")) {

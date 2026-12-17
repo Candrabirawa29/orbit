@@ -43,6 +43,26 @@ import {
   WeeklyLearningReviewDto,
 } from "@/types/analytics";
 
+export async function getAiCoachWorkspaceData() {
+  const session = await requireUser();
+  const userId = session.user!.id;
+
+  const [preferences, aiQuota, coachChatHistory] = await Promise.all([
+    getOrCreateStudyPreference(userId),
+    getAiQuotaStatus(userId, hasUnlimitedAiQuota(session)),
+    getAiChatHistory(userId, "COACH"),
+  ]);
+
+  return {
+    userName: session.profile?.name ?? null,
+    preferences,
+    aiQuota,
+    aiChatHistory: {
+      coach: coachChatHistory,
+    },
+  };
+}
+
 export async function getStudyAnalyticsDashboard(
   filter: "7d" | "30d" | "year" = "7d"
 ): Promise<StudyAnalyticsDashboardData> {
