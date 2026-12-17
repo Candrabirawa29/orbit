@@ -25,8 +25,8 @@ export const THEME_PRESETS: Record<
   notion: {
     name: "Notion Editorial",
     badge: "Default",
-    description: "Kertas hangat (#F7F7F5), kartu putih bersih, dan tinta gelap netral — tenang, editorial, bebas kesan 'biru AI'.",
-    swatches: ["#f7f7f5", "#ffffff", "#191919"],
+    description: "Kanvas putih bersih (#FFFFFF / #FCFCFC), kartu tajam, dan tinta gelap netral — tenang, editorial, bebas kesan 'biru AI'.",
+    swatches: ["#ffffff", "#f4f4f5", "#191919"],
     tokens: {
       primaryHex: "#191919",
       accentHex: "#2f3437",

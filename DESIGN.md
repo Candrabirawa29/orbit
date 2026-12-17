@@ -12,8 +12,8 @@
 
 Orbit mengutamakan ketenangan, kejelasan baca, dan nuansa *human-crafted editorial* (seperti **Notion**, **ChatGPT**, dan **Apple Notes**) — **menghindari tampilan biru/ungu neon generik yang sering terkesan seperti aplikasi AI-generated**, sembari tetap mendukung **6 Preset Tema Live** di Superadmin Website Builder (`/admin/builder` → *Visual Theme & Presets*) untuk kebutuhan uji A/B dan umpan balik pengguna:
 
-1. **Default Preset — `notion` (Notion Warm Editorial):**
-   - **Canvas:** Kertas hangat halus (`#F7F7F5` / `oklch(0.976 0.003 95)`), **Card:** Putih bersih (`#FFFFFF`), **Sidebar:** Warm Paper (`oklch(0.966 0.004 95)`), **Primary Ink:** Tinta gelap netral (`#191919` di Light, `#ECECE9` di Dark).
+1. **Default Preset — `notion` (Notion Editorial):**
+   - **Canvas:** Putih bersih netral (`#FCFCFC` / `oklch(0.992 0 0)`), **Card:** Putih murni (`#FFFFFF`), **Sidebar:** Neutral Off-White (`oklch(0.978 0 0)`), **Primary Ink:** Tinta gelap netral (`#191919` di Light, `#F2F2F2` di Dark) — tanpa semburat kuning.
 2. **Switchable Live Presets (`data-theme-preset` di `<html>`):**
    - `notion` (*Default*), `minimal` (*ChatGPT / Vercel Monokrom*), `warm_editorial` (*Claude Warm Paper*), `academic` (*Academic Forest Teal*), `productivity` (*Linear Indigo*), dan `community` (*Soft Violet*).
 3. **Micro-Depth & Restrained Semantic Accents:**
