@@ -259,7 +259,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
 
         <Button onClick={handleOpenCreate} size="sm" className="w-full sm:w-auto shadow-xs">
           <Plus className="w-4 h-4 mr-1.5" />
-          Tambah Istilah
+          Tambah Kartu Recall
         </Button>
       </div>
 
@@ -314,7 +314,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         >
           <TabsList className="h-8">
             <TabsTrigger value="active" className="text-xs px-3">
-              Kamus Aktif
+              Kartu Aktif
             </TabsTrigger>
             <TabsTrigger value="archived" className="text-xs px-3">
               Diarsipkan
@@ -323,7 +323,7 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
         </Tabs>
 
         <span className="text-xs text-muted-foreground">
-          Total: <strong className="text-foreground">{totalCount}</strong> istilah
+          Total: <strong className="text-foreground">{totalCount}</strong> kartu
         </span>
       </div>
 

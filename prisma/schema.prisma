@@ -221,6 +221,7 @@ enum AiPersonaMode {
 
 enum DocumentType {
   NOTE
+  CONCEPT
   SUMMARY
   CHEAT_SHEET
   LECTURE_NOTE

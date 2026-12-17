@@ -13,26 +13,28 @@ import { KnowledgeSpaceClient } from "@/components/knowledge/KnowledgeSpaceClien
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Knowledge Space & Kamus",
+  title: "Ruang Pengetahuan | Orbit",
   description:
-    "Personal Knowledge & Learning Workspace: catatan belajar, ringkasan, cheat sheet, dan kamus istilah Leitner di Orbit.",
+    "Personal Knowledge & Learning Workspace: catatan kuliah, konsep pengetahuan, dan kartu Active Recall (FSRS) di Orbit.",
 };
 
 export default async function PersonalKnowledgePage() {
   const session = await requireUser();
   const userId = session.user!.id;
 
-  const [courses, stats, { folders, tags }, recentDocs, docsResult] = await Promise.all([
-    prisma.course.findMany({
-      where: visibleCoursesWhere(session, { includeArchived: false }),
-      select: { id: true, name: true, code: true, kind: true },
-      orderBy: { name: "asc" },
-    }),
-    getKnowledgeOverviewStats(userId),
-    getUserFoldersAndTags(userId),
-    getRecentlyAccessedDocuments(userId, 4),
-    listUserStudyDocuments(userId, { archived: false }),
-  ]);
+  const [courses, stats, { folders, tags }, recentDocs, docsResult, conceptsResult] =
+    await Promise.all([
+      prisma.course.findMany({
+        where: visibleCoursesWhere(session, { includeArchived: false }),
+        select: { id: true, name: true, code: true, kind: true },
+        orderBy: { name: "asc" },
+      }),
+      getKnowledgeOverviewStats(userId),
+      getUserFoldersAndTags(userId),
+      getRecentlyAccessedDocuments(userId, 4),
+      listUserStudyDocuments(userId, { archived: false, excludeType: "CONCEPT" }),
+      listUserStudyDocuments(userId, { archived: false, type: "CONCEPT" }),
+    ]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -43,6 +45,7 @@ export default async function PersonalKnowledgePage() {
         initialTags={tags}
         initialRecentDocs={recentDocs}
         initialDocs={docsResult.items}
+        initialConcepts={conceptsResult.items}
         workspaces={session.workspaces.map((w) => ({
           id: w.id,
           name: w.name,

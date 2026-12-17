@@ -18,10 +18,11 @@ import type { CurrentUserSession } from "../src/lib/auth/session";
 const ROOT = process.cwd();
 
 describe("Knowledge Space (Ruang Pengetahuan) - Logic & Validation", () => {
-  test("Menyediakan 7 tipe StudyDocument beserta starter template ProseMirror yang valid", () => {
-    assert.equal(DOCUMENT_TYPE_OPTIONS.length, 7);
+  test("Menyediakan 8 tipe StudyDocument (termasuk CONCEPT) beserta starter template ProseMirror yang valid", () => {
+    assert.equal(DOCUMENT_TYPE_OPTIONS.length, 8);
     const expectedTypes = [
       "NOTE",
+      "CONCEPT",
       "SUMMARY",
       "CHEAT_SHEET",
       "LECTURE_NOTE",
@@ -41,7 +42,7 @@ describe("Knowledge Space (Ruang Pengetahuan) - Logic & Validation", () => {
       assert.equal(doc.type, "doc");
       assert.ok(Array.isArray(doc.content) && doc.content.length > 0);
       const plain = extractPlainTextFromProseMirror(doc);
-      if (type !== "NOTE") {
+      if (type !== "NOTE" && type !== "CONCEPT") {
         assert.ok(plain.length > 10, `Starter template ${type} harus memiliki teks awal`);
       }
     }
@@ -185,13 +186,15 @@ describe("Knowledge Space - Schema, Security & Wiring Contracts", () => {
       path.join(ROOT, "src/components/layout/Sidebar.tsx"),
       "utf8"
     );
-    assert.ok(sidebarSrc.includes('label: "Knowledge & Kamus"'));
+    assert.ok(sidebarSrc.includes('label: "Ruang Pengetahuan"'));
     assert.ok(sidebarSrc.includes('href: "/app/knowledge"'));
 
     const hubSrc = fs.readFileSync(
       path.join(ROOT, "src/components/knowledge/KnowledgeSpaceClient.tsx"),
       "utf8"
     );
+    assert.ok(hubSrc.includes("Konsep Pengetahuan"));
+    assert.ok(hubSrc.includes("Kartu Recall"));
     assert.ok(hubSrc.includes("GlossaryPageClient"));
     assert.ok(hubSrc.includes("/app/knowledge/"));
     assert.ok(hubSrc.includes("CourseSearchCombobox"));

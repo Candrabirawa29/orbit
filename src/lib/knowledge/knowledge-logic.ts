@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export type StudyDocumentType =
   | "NOTE"
+  | "CONCEPT"
   | "SUMMARY"
   | "CHEAT_SHEET"
   | "LECTURE_NOTE"
@@ -29,6 +30,13 @@ export const DOCUMENT_TYPE_OPTIONS: {
     shortLabel: "Catatan",
     description: "Kanvas bebas untuk mencatat pemikiran, poin belajar, atau catatan cepat.",
     defaultTitle: "Catatan Baru",
+  },
+  {
+    value: "CONCEPT",
+    label: "Konsep Pengetahuan",
+    shortLabel: "Konsep",
+    description: "Hukum, istilah ilmiah, teori, mekanisme psikologis/biologis, dan konsep lintas disiplin.",
+    defaultTitle: "Konsep Pengetahuan Baru",
   },
   {
     value: "SUMMARY",
@@ -73,6 +81,10 @@ export const DOCUMENT_TYPE_OPTIONS: {
     defaultTitle: "Kumpulan Referensi",
   },
 ];
+
+export const NOTE_DOCUMENT_TYPE_OPTIONS = DOCUMENT_TYPE_OPTIONS.filter(
+  (opt) => opt.value !== "CONCEPT"
+);
 
 export const DOCUMENT_TYPE_MAP: Record<StudyDocumentType, (typeof DOCUMENT_TYPE_OPTIONS)[number]> =
   Object.fromEntries(DOCUMENT_TYPE_OPTIONS.map((opt) => [opt.value, opt])) as Record<
@@ -208,6 +220,7 @@ export function getStarterDocumentContent(type: StudyDocumentType): ProseMirrorN
       };
 
     case "NOTE":
+    case "CONCEPT":
     default:
       return {
         type: "doc",
@@ -291,6 +304,7 @@ export const CreateStudyDocumentSchema = z.object({
   title: z.string().trim().min(1, "Judul tidak boleh kosong").max(160, "Judul maksimal 160 karakter").optional(),
   type: z.enum([
     "NOTE",
+    "CONCEPT",
     "SUMMARY",
     "CHEAT_SHEET",
     "LECTURE_NOTE",
@@ -313,7 +327,16 @@ export const AutosaveStudyDocumentSchema = z.object({
 export const UpdateDocumentMetadataSchema = z.object({
   id: z.string().uuid(),
   type: z
-    .enum(["NOTE", "SUMMARY", "CHEAT_SHEET", "LECTURE_NOTE", "STUDY_GUIDE", "IDEA", "RESOURCE"])
+    .enum([
+      "NOTE",
+      "CONCEPT",
+      "SUMMARY",
+      "CHEAT_SHEET",
+      "LECTURE_NOTE",
+      "STUDY_GUIDE",
+      "IDEA",
+      "RESOURCE",
+    ])
     .optional(),
   courseId: z.string().uuid().nullable().optional(),
   folderId: z.string().uuid().nullable().optional(),

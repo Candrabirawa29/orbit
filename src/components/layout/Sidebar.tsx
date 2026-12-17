@@ -47,7 +47,7 @@ export function SidebarNav({
     { href: "/app/breathing", label: "Box Breathing", icon: Wind },
     { href: "/app/routines", label: "Life Systems", icon: Layers },
     { href: "/app/analytics", label: "Analitik & AI Coach", icon: BarChart2 },
-    { href: "/app/knowledge", label: "Knowledge & Kamus", icon: BookA },
+    { href: "/app/knowledge", label: "Ruang Pengetahuan", icon: BookA },
     { href: "/app/settings", label: "Profil & Privasi", icon: Settings },
   ];
 

@@ -74,6 +74,8 @@ export interface StudyDocumentDetailDto extends StudyDocumentCardDto {
 
 export interface KnowledgeOverviewStatsDto {
   totalDocuments: number;
+  totalStudyNotes: number;
+  totalConcepts: number;
   totalNotes: number;
   totalSummaries: number;
   totalGlossaryTerms: number;
@@ -83,6 +85,7 @@ export interface KnowledgeOverviewStatsDto {
 export interface ListDocumentsQuery {
   search?: string;
   type?: StudyDocumentType | "ALL";
+  excludeType?: StudyDocumentType;
   courseId?: string;
   folderId?: string;
   tag?: string;
@@ -96,6 +99,7 @@ export interface ListDocumentsQuery {
 export interface ListSharedDocumentsQuery {
   search?: string;
   type?: StudyDocumentType | "ALL";
+  excludeType?: StudyDocumentType;
   workspaceId?: string;
   courseId?: string;
   scope?: "ALL" | "WORKSPACE" | "PUBLIC";
@@ -165,27 +169,37 @@ function serializeCard(
 export async function getKnowledgeOverviewStats(
   userId: string
 ): Promise<KnowledgeOverviewStatsDto> {
-  const [totalDocuments, totalNotes, totalSummaries, totalGlossaryTerms, docCourses, termCourses] =
-    await Promise.all([
-      prisma.studyDocument.count({ where: { ownerId: userId, archivedAt: null, deletedAt: null } }),
-      prisma.studyDocument.count({
-        where: { ownerId: userId, archivedAt: null, deletedAt: null, type: DocumentType.NOTE },
-      }),
-      prisma.studyDocument.count({
-        where: { ownerId: userId, archivedAt: null, deletedAt: null, type: DocumentType.SUMMARY },
-      }),
-      prisma.glossaryTerm.count({ where: { userId, archivedAt: null } }),
-      prisma.studyDocument.findMany({
-        where: { ownerId: userId, archivedAt: null, deletedAt: null, courseId: { not: null } },
-        distinct: ["courseId"],
-        select: { courseId: true },
-      }),
-      prisma.glossaryTerm.findMany({
-        where: { userId, archivedAt: null, courseId: { not: null } },
-        distinct: ["courseId"],
-        select: { courseId: true },
-      }),
-    ]);
+  const [
+    totalDocuments,
+    totalConcepts,
+    totalNotes,
+    totalSummaries,
+    totalGlossaryTerms,
+    docCourses,
+    termCourses,
+  ] = await Promise.all([
+    prisma.studyDocument.count({ where: { ownerId: userId, archivedAt: null, deletedAt: null } }),
+    prisma.studyDocument.count({
+      where: { ownerId: userId, archivedAt: null, deletedAt: null, type: DocumentType.CONCEPT },
+    }),
+    prisma.studyDocument.count({
+      where: { ownerId: userId, archivedAt: null, deletedAt: null, type: DocumentType.NOTE },
+    }),
+    prisma.studyDocument.count({
+      where: { ownerId: userId, archivedAt: null, deletedAt: null, type: DocumentType.SUMMARY },
+    }),
+    prisma.glossaryTerm.count({ where: { userId, archivedAt: null } }),
+    prisma.studyDocument.findMany({
+      where: { ownerId: userId, archivedAt: null, deletedAt: null, courseId: { not: null } },
+      distinct: ["courseId"],
+      select: { courseId: true },
+    }),
+    prisma.glossaryTerm.findMany({
+      where: { userId, archivedAt: null, courseId: { not: null } },
+      distinct: ["courseId"],
+      select: { courseId: true },
+    }),
+  ]);
 
   const courseIds = new Set<string>();
   for (const r of docCourses) if (r.courseId) courseIds.add(r.courseId);
@@ -193,6 +207,8 @@ export async function getKnowledgeOverviewStats(
 
   return {
     totalDocuments,
+    totalStudyNotes: Math.max(0, totalDocuments - totalConcepts),
+    totalConcepts,
     totalNotes,
     totalSummaries,
     totalGlossaryTerms,
@@ -263,6 +279,8 @@ export async function listUserStudyDocuments(
 
   if (query.type && query.type !== "ALL") {
     where.type = query.type as DocumentType;
+  } else if (query.excludeType) {
+    where.type = { not: query.excludeType as DocumentType };
   }
   if (query.courseId && query.courseId.toLowerCase() !== "all") {
     where.courseId = query.courseId;
@@ -498,6 +516,8 @@ export async function listSharedStudyDocuments(
 
   if (query.type && query.type !== "ALL") {
     where.type = query.type as DocumentType;
+  } else if (query.excludeType) {
+    where.type = { not: query.excludeType as DocumentType };
   }
   if (query.courseId && query.courseId.toLowerCase() !== "all") {
     where.courseId = query.courseId;

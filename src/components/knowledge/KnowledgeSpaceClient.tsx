@@ -69,6 +69,7 @@ import type { SearchableCourse } from "@/lib/focus/context-search";
 import {
   DOCUMENT_TYPE_MAP,
   DOCUMENT_TYPE_OPTIONS,
+  NOTE_DOCUMENT_TYPE_OPTIONS,
   type StudyDocumentType,
 } from "@/lib/knowledge/knowledge-logic";
 import type {
@@ -84,7 +85,7 @@ import {
   TagSearchCombobox,
 } from "./KnowledgeComboboxes";
 
-type TopView = "DOCS" | "CARDS" | "EXPLORE";
+type TopView = "DOCS" | "CONCEPTS" | "CARDS" | "EXPLORE";
 type DocStatusScope = "ACTIVE" | "FAVORITES" | "ARCHIVED";
 
 interface KnowledgeSpaceClientProps {
@@ -94,6 +95,7 @@ interface KnowledgeSpaceClientProps {
   initialTags: DocumentTagDto[];
   initialRecentDocs: StudyDocumentCardDto[];
   initialDocs: StudyDocumentCardDto[];
+  initialConcepts?: StudyDocumentCardDto[];
   workspaces?: { id: string; name: string; slug: string }[];
 }
 
@@ -109,6 +111,7 @@ export function KnowledgeSpaceClient({
   initialFolders,
   initialTags,
   initialDocs,
+  initialConcepts = [],
   workspaces = [],
 }: KnowledgeSpaceClientProps) {
   const router = useRouter();
@@ -120,6 +123,8 @@ export function KnowledgeSpaceClient({
   const [tags, setTags] = useState<DocumentTagDto[]>(initialTags);
   const [docs, setDocs] = useState<StudyDocumentCardDto[]>(initialDocs);
   const [matchingTerms, setMatchingTerms] = useState<GlossaryTermDto[]>([]);
+  const cachedNotesRef = useRef<StudyDocumentCardDto[]>(initialDocs);
+  const cachedConceptsRef = useRef<StudyDocumentCardDto[]>(initialConcepts);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -186,15 +191,33 @@ export function KnowledgeSpaceClient({
     return ws?.name || "Ruang Belajar";
   };
 
+  const isConceptView = activeView === "CONCEPTS";
+
   const hasActiveFilter = Boolean(
     search.trim() ||
-      docTypeFilter !== "ALL" ||
+      (!isConceptView && docTypeFilter !== "ALL") ||
       docStatus !== "ACTIVE" ||
       courseFilter ||
       folderFilter ||
       tagFilter ||
       sortBy !== "updated_desc"
   );
+
+  const handleSwitchTopView = (nextView: TopView) => {
+    if (nextView === activeView) return;
+    if (nextView === "CONCEPTS") {
+      setDocTypeFilter("ALL");
+      if (!search.trim() && docStatus === "ACTIVE" && !courseFilter && !folderFilter && !tagFilter) {
+        setDocs(cachedConceptsRef.current);
+      }
+    } else if (nextView === "DOCS") {
+      if (docTypeFilter === "CONCEPT") setDocTypeFilter("ALL");
+      if (!search.trim() && docStatus === "ACTIVE" && !courseFilter && !folderFilter && !tagFilter) {
+        setDocs(cachedNotesRef.current);
+      }
+    }
+    setActiveView(nextView);
+  };
 
   const resetFilters = () => {
     setSearch("");
@@ -223,14 +246,22 @@ export function KnowledgeSpaceClient({
 
   const refreshWorkspace = useCallback(
     async (opts?: { silent?: boolean }) => {
-      if (activeView !== "DOCS") return;
+      if (activeView !== "DOCS" && activeView !== "CONCEPTS") return;
 
       if (!opts?.silent) {
         setLoadingDocs(true);
       }
       try {
+        const isConceptTab = activeView === "CONCEPTS";
+        const effectiveType: StudyDocumentType | "ALL" = isConceptTab
+          ? "CONCEPT"
+          : docTypeFilter === "CONCEPT"
+          ? "ALL"
+          : docTypeFilter;
+
         const workspace = await fetchKnowledgeWorkspaceAction({
-          type: docTypeFilter,
+          type: effectiveType,
+          excludeType: !isConceptTab && effectiveType === "ALL" ? "CONCEPT" : undefined,
           favoriteOnly: docStatus === "FAVORITES",
           archived: docStatus === "ARCHIVED",
           search: debouncedSearch.trim() || undefined,
@@ -245,7 +276,26 @@ export function KnowledgeSpaceClient({
         setTags(workspace.tags);
         setDocs(workspace.documents.items);
 
-        if (docTypeFilter === "ALL" && docStatus === "ACTIVE" && debouncedSearch.trim().length >= 2) {
+        const isUnfilteredActive =
+          docStatus === "ACTIVE" &&
+          !debouncedSearch.trim() &&
+          !courseFilter &&
+          !folderFilter &&
+          !tagFilter &&
+          sortBy === "updated_desc";
+        if (isUnfilteredActive) {
+          if (isConceptTab) {
+            cachedConceptsRef.current = workspace.documents.items;
+          } else if (effectiveType === "ALL") {
+            cachedNotesRef.current = workspace.documents.items;
+          }
+        }
+
+        if (
+          (isConceptTab || effectiveType === "ALL") &&
+          docStatus === "ACTIVE" &&
+          debouncedSearch.trim().length >= 2
+        ) {
           const termRes = await listGlossaryTerms({
             search: debouncedSearch.trim(),
             courseId: courseFilter || undefined,
@@ -292,7 +342,7 @@ export function KnowledgeSpaceClient({
   }, [search]);
 
   useEffect(() => {
-    if (activeView !== "DOCS") return;
+    if (activeView !== "DOCS" && activeView !== "CONCEPTS") return;
     // SSR sudah memuat initialDocs; jangan flash loading ulang saat mount pertama
     if (!hasMountedDocsEffectRef.current) {
       hasMountedDocsEffectRef.current = true;
@@ -377,9 +427,14 @@ export function KnowledgeSpaceClient({
 
     // Optimistic UI: keluarkan langsung dari tab aktif/arsip tanpa spinner penuh
     setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    const delta = archiving ? -1 : 1;
     setStats((prev) => ({
       ...prev,
-      totalDocuments: Math.max(0, prev.totalDocuments + (archiving ? -1 : 1)),
+      totalDocuments: Math.max(0, prev.totalDocuments + delta),
+      totalConcepts:
+        doc.type === "CONCEPT" ? Math.max(0, prev.totalConcepts + delta) : prev.totalConcepts,
+      totalStudyNotes:
+        doc.type !== "CONCEPT" ? Math.max(0, prev.totalStudyNotes + delta) : prev.totalStudyNotes,
     }));
 
     try {
@@ -412,6 +467,12 @@ export function KnowledgeSpaceClient({
         setStats((prev) => ({
           ...prev,
           totalDocuments: Math.max(0, prev.totalDocuments - 1),
+          totalConcepts:
+            target.type === "CONCEPT" ? Math.max(0, prev.totalConcepts - 1) : prev.totalConcepts,
+          totalStudyNotes:
+            target.type !== "CONCEPT"
+              ? Math.max(0, prev.totalStudyNotes - 1)
+              : prev.totalStudyNotes,
         }));
       }
       toast.success("Dokumen dihapus permanen.");
@@ -475,7 +536,7 @@ export function KnowledgeSpaceClient({
             Ruang Pengetahuan
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Catatan terstruktur, kartu Active Recall (FSRS), dan koleksi bersama.
+            Catatan materi, konsep pengetahuan lintas disiplin, dan kartu Active Recall (FSRS).
           </p>
         </div>
 
@@ -509,39 +570,40 @@ export function KnowledgeSpaceClient({
               }
             />
             <PopoverContent align="end" className="w-80 p-1.5">
-              {/* Section 1: Active Recall Card / Glossary Term */}
+              {/* Section 1: Konsep Pengetahuan (Full Word Editor) */}
               <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Active Recall &amp; Kamus
+                Konsep Pengetahuan (Editor Penuh)
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setCreateMenuOpen(false);
-                  setGlossaryDialogOpen(true);
-                }}
-                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-primary/5"
+                disabled={creatingType !== null}
+                onClick={() => handleCreateDocument("CONCEPT")}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted"
               >
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Brain className="h-3.5 w-3.5" />
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300">
+                  <Lightbulb className="h-3.5 w-3.5" />
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold text-foreground">
-                    Kartu Recall / Istilah Baru
+                    Konsep Pengetahuan Baru
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    Buat kartu konsep berjadwal FSRS untuk latihan aktif.
+                    Hukum, istilah ilmiah, teori, mekanisme psikologis/biologis, &amp; konsep.
                   </div>
                 </div>
+                {creatingType === "CONCEPT" && (
+                  <Loader2 className="mt-1 h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+                )}
               </button>
 
               <div className="my-1.5 border-t border-border" />
 
-              {/* Section 2: Documents & Notes */}
+              {/* Section 2: Catatan & Materi */}
               <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Dokumen &amp; Catatan
+                Catatan &amp; Materi Belajar
               </div>
               <div className="space-y-0.5">
-                {DOCUMENT_TYPE_OPTIONS.map((opt) => (
+                {NOTE_DOCUMENT_TYPE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
@@ -563,6 +625,33 @@ export function KnowledgeSpaceClient({
                   </button>
                 ))}
               </div>
+
+              <div className="my-1.5 border-t border-border" />
+
+              {/* Section 3: Active Recall FSRS Flashcard */}
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Active Recall (FSRS)
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateMenuOpen(false);
+                  setGlossaryDialogOpen(true);
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted"
+              >
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Brain className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground">
+                    Kartu Recall Cepat
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Buat kartu tanya-jawab / definisi berjadwal FSRS lintas catatan &amp; konsep.
+                  </div>
+                </div>
+              </button>
             </PopoverContent>
           </Popover>
         </div>
@@ -582,18 +671,18 @@ export function KnowledgeSpaceClient({
         </div>
       )}
 
-      {/* Level-1 Top Navigation Bar (Linear / Notion Segmented Pattern) */}
+      {/* Level-1 Top Navigation Bar (4 Distinct Knowledge Modes) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div
           role="tablist"
           aria-label="Navigasi Ruang Pengetahuan"
-          className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/40 p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeView === "DOCS"}
-            onClick={() => setActiveView("DOCS")}
+            onClick={() => handleSwitchTopView("DOCS")}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
               activeView === "DOCS"
                 ? "bg-background text-foreground shadow-xs"
@@ -603,7 +692,25 @@ export function KnowledgeSpaceClient({
             <FileText className="h-3.5 w-3.5" />
             <span>Catatan</span>
             <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
-              {stats.totalDocuments}
+              {stats.totalStudyNotes}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "CONCEPTS"}
+            onClick={() => handleSwitchTopView("CONCEPTS")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              activeView === "CONCEPTS"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Lightbulb className="h-3.5 w-3.5" />
+            <span>Konsep Pengetahuan</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
+              {stats.totalConcepts}
             </span>
           </button>
 
@@ -611,7 +718,7 @@ export function KnowledgeSpaceClient({
             type="button"
             role="tab"
             aria-selected={activeView === "CARDS"}
-            onClick={() => setActiveView("CARDS")}
+            onClick={() => handleSwitchTopView("CARDS")}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
               activeView === "CARDS"
                 ? "bg-background text-foreground shadow-xs"
@@ -619,7 +726,7 @@ export function KnowledgeSpaceClient({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>Kartu &amp; Kamus</span>
+            <span>Kartu Recall</span>
             <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
               {stats.totalGlossaryTerms}
             </span>
@@ -629,7 +736,7 @@ export function KnowledgeSpaceClient({
             type="button"
             role="tab"
             aria-selected={activeView === "EXPLORE"}
-            onClick={() => setActiveView("EXPLORE")}
+            onClick={() => handleSwitchTopView("EXPLORE")}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
               activeView === "EXPLORE"
                 ? "bg-background text-foreground shadow-xs"
@@ -641,14 +748,14 @@ export function KnowledgeSpaceClient({
           </button>
         </div>
 
-        {/* Subtle Summary Metadata (replaces bulky 4-card overview grid) */}
-        <div className="hidden items-center gap-3 text-[11px] text-muted-foreground md:flex">
+        {/* Subtle Summary Metadata */}
+        <div className="hidden items-center gap-3 text-[11px] text-muted-foreground lg:flex">
           <span>
-            <strong className="font-semibold text-foreground">{stats.totalNotes}</strong> catatan
+            <strong className="font-semibold text-foreground">{stats.totalStudyNotes}</strong> catatan
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-semibold text-foreground">{stats.totalSummaries}</strong> ringkasan
+            <strong className="font-semibold text-foreground">{stats.totalConcepts}</strong> konsep
           </span>
           <span aria-hidden="true">·</span>
           <span>
@@ -900,15 +1007,25 @@ export function KnowledgeSpaceClient({
         <div className="space-y-5">
           {/* Clean Faceted Filter Toolbar (1-row facets on desktop + status utility row) */}
           <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
-            {/* Row 1: Search + 4 Facet Dropdowns aligned on 1 row */}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1.5fr)_repeat(4,minmax(0,1fr))]">
+            {/* Row 1: Search + Facet Dropdowns aligned on 1 row */}
+            <div
+              className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${
+                isConceptView
+                  ? "lg:grid-cols-[minmax(220px,1.7fr)_repeat(3,minmax(0,1fr))]"
+                  : "lg:grid-cols-[minmax(180px,1.5fr)_repeat(4,minmax(0,1fr))]"
+              }`}
+            >
               <div className="relative min-w-0 sm:col-span-2 lg:col-span-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari judul, isi catatan, atau kartu..."
+                  placeholder={
+                    isConceptView
+                      ? "Cari konsep, hukum, istilah ilmiah, atau penjelasan..."
+                      : "Cari judul, isi catatan, atau kartu..."
+                  }
                   className="h-9 w-full rounded-lg border border-input bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
                 />
                 {search && (
@@ -923,30 +1040,32 @@ export function KnowledgeSpaceClient({
                 )}
               </div>
 
-              <Select
-                value={docTypeFilter}
-                onValueChange={(val) =>
-                  setDocTypeFilter((val as "ALL" | StudyDocumentType) || "ALL")
-                }
-              >
-                <SelectTrigger className="h-9! w-full text-xs">
-                  <SelectValue>
-                    {docTypeFilter === "ALL"
-                      ? "Semua Tipe"
-                      : DOCUMENT_TYPE_MAP[docTypeFilter].label}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL" className="text-xs">
-                    Semua Tipe
-                  </SelectItem>
-                  {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                      {opt.label}
+              {!isConceptView && (
+                <Select
+                  value={docTypeFilter}
+                  onValueChange={(val) =>
+                    setDocTypeFilter((val as "ALL" | StudyDocumentType) || "ALL")
+                  }
+                >
+                  <SelectTrigger className="h-9! w-full text-xs">
+                    <SelectValue>
+                      {docTypeFilter === "ALL"
+                        ? "Semua Tipe"
+                        : DOCUMENT_TYPE_MAP[docTypeFilter].label}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL" className="text-xs">
+                      Semua Tipe
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    {NOTE_DOCUMENT_TYPE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
               <CourseSearchCombobox
                 courses={courses}
@@ -1050,19 +1169,19 @@ export function KnowledgeSpaceClient({
             </div>
           </div>
 
-          {/* Universal Search Match Preview for Glossary Terms */}
+          {/* Universal Search Match Preview for Recall Cards */}
           {matchingTerms.length > 0 && (
-            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
-                  Kartu &amp; Istilah yang Cocok ({matchingTerms.length})
+                <span className="text-xs font-semibold text-foreground">
+                  Kartu Recall yang Cocok ({matchingTerms.length})
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveView("CARDS")}
-                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  onClick={() => handleSwitchTopView("CARDS")}
+                  className="text-xs font-semibold text-foreground underline-offset-2 hover:underline"
                 >
-                  Buka di Kartu &amp; Kamus →
+                  Buka di Kartu Recall →
                 </button>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -1073,7 +1192,7 @@ export function KnowledgeSpaceClient({
                   >
                     <div className="font-semibold text-foreground">{term.term}</div>
                     <div className="mt-0.5 line-clamp-1 text-muted-foreground">
-                      {term.shortDefinition || term.body || "Istilah kamus"}
+                      {term.shortDefinition || term.body || "Kartu recall"}
                     </div>
                   </div>
                 ))}
@@ -1085,25 +1204,43 @@ export function KnowledgeSpaceClient({
           {loadingDocs && docs.length === 0 ? (
             <div className="flex items-center justify-center rounded-2xl border border-border bg-card py-16">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              <span className="ml-2 text-sm text-muted-foreground">Memuat dokumen...</span>
+              <span className="ml-2 text-sm text-muted-foreground">
+                {isConceptView ? "Memuat konsep pengetahuan..." : "Memuat dokumen..."}
+              </span>
             </div>
           ) : docs.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center">
               <Lightbulb className="h-10 w-10 text-muted-foreground" />
               <h3 className="mt-3 text-base font-semibold text-foreground">
                 {hasActiveFilter
-                  ? "Tidak ada dokumen yang cocok"
+                  ? isConceptView
+                    ? "Tidak ada konsep yang cocok"
+                    : "Tidak ada dokumen yang cocok"
+                  : isConceptView
+                  ? "Bangun Bank Konsep Pengetahuanmu"
                   : "Mulai Bangun Ruang Pengetahuanmu"}
               </h3>
               <p className="mt-1 max-w-md text-xs text-muted-foreground">
                 {hasActiveFilter
                   ? "Coba ubah kata kunci pencarian atau reset filter yang aktif."
-                  : "Buat catatan kuliah, ringkasan materi, cheat sheet rumus, atau panduan belajar pertamamu di sini."}
+                  : isConceptView
+                  ? "Simpan hukum, istilah ilmiah, bias kognitif, hingga mekanisme biologis atau psikologis dengan Word Editor penuh — lalu ubah jadi kartu Active Recall kapan saja."
+                  : "Buat catatan kuliah, ringkasan materi, cheat sheet rumus, atau panduan belajar pertamamu di sini (tautan matkul bersifat opsional)."}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {hasActiveFilter ? (
                   <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
                     Reset Filter
+                  </Button>
+                ) : isConceptView ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleCreateDocument("CONCEPT")}
+                    className="gap-1.5 text-xs font-semibold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Buat Konsep Pengetahuan
                   </Button>
                 ) : (
                   <>
@@ -1120,10 +1257,10 @@ export function KnowledgeSpaceClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => handleCreateDocument("SUMMARY")}
+                      onClick={() => handleCreateDocument("CONCEPT")}
                       className="text-xs font-semibold"
                     >
-                      Buat Ringkasan Materi
+                      Buat Konsep Pengetahuan
                     </Button>
                   </>
                 )}
@@ -1147,7 +1284,13 @@ export function KnowledgeSpaceClient({
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                          <span
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                              doc.type === "CONCEPT"
+                                ? "bg-amber-500/12 text-amber-800 dark:text-amber-300"
+                                : "bg-muted text-foreground/85"
+                            }`}
+                          >
                             {typeMeta.label}
                           </span>
                           {doc.visibility === "WORKSPACE" && (

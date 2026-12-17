@@ -901,7 +901,13 @@ export function LearningEditorClient({
                 <span>/</span>
               </>
             )}
-            <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <span
+              className={`rounded-md px-2 py-0.5 font-medium ${
+                doc.type === "CONCEPT"
+                  ? "bg-amber-500/12 text-amber-800 dark:text-amber-300"
+                  : "bg-muted text-foreground/85"
+              }`}
+            >
               {typeMeta.label}
             </span>
           </div>
