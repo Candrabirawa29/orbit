@@ -35,9 +35,6 @@ export function GatedExperimentsPanel({ experiments }: GatedExperimentsPanelProp
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <FlaskConical className="h-3.5 w-3.5 text-primary" />
         <span className="font-semibold text-foreground">Modul Eksperimen Riset Aktif</span>
-        <Badge variant="outline" className="text-[10px]">
-          Feature-Flag Gated
-        </Badge>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

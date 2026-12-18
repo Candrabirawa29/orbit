@@ -2,7 +2,6 @@ import { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { getRoutineWorkspaceData } from "@/lib/routines/routine-queries";
 import { LifeSystemsClient } from "@/components/routines/LifeSystemsClient";
-import { Badge } from "@/components/ui/badge";
 import { Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -26,17 +25,9 @@ export default async function PersonalRoutinesPage() {
             <Layers className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Life Systems
-              </h1>
-              <Badge
-                variant="outline"
-                className="text-[10px] font-semibold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              >
-                Adaptif · Grace-Day
-              </Badge>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Life Systems
+            </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               Adopsi template rutinitas harian, cek bentrok jadwal otomatis, dan jaga konsistensi dengan mode pemulihan yang realistis.
             </p>

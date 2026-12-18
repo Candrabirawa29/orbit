@@ -14,7 +14,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatWib, getWibDayOfWeek } from "@/lib/datetime";
-import { Activity, Clock, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Clock, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 export interface TrendDataPoint {
   dateKey: string;
@@ -166,16 +166,8 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
       <CardHeader className="p-4 sm:p-5 pb-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge
-                variant="outline"
-                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 border-blue-500/30 bg-blue-500/10 gap-1 px-2 py-0.5"
-              >
-                <Activity className="h-3 w-3" />
-                Perbandingan 2 Periode
-              </Badge>
-
-              {percentChange !== null && (
+            {percentChange !== null && (
+              <div className="flex items-center gap-2 flex-wrap mb-1">
                 <Badge
                   variant="outline"
                   className={`text-[10px] font-semibold gap-1 px-2 py-0.5 ${
@@ -195,8 +187,8 @@ export function StudyTrendAreaChart({ data, periodLabel }: StudyTrendAreaChartPr
                   )}
                   {percentChange > 0 ? `+${percentChange}%` : `${percentChange}%`} vs periode lalu
                 </Badge>
-              )}
-            </div>
+              </div>
+            )}
 
             <CardTitle className="text-sm font-semibold tracking-tight mt-1.5">
               Tren Akumulasi Waktu Fokus ({periodLabel})

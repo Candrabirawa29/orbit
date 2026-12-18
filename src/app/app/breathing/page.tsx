@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth/session";
 import { getOrCreateStudyPreference } from "@/actions/focus";
 import { getBreathingOverviewAction } from "@/actions/breathing";
 import { BreathingPageClient } from "@/components/breathing/BreathingPageClient";
-import { Badge } from "@/components/ui/badge";
 import { Wind } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -31,17 +30,9 @@ export default async function PersonalBreathingPage() {
             <Wind className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Box Breathing &amp; Pemulihan Fokus
-              </h1>
-              <Badge
-                variant="outline"
-                className="text-[10px] font-semibold border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-              >
-                Regulasi Fisiologis
-              </Badge>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Box Breathing &amp; Pemulihan Fokus
+            </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               Atur ritme napas 4 fase dengan panduan visual dan audio lembut untuk menurunkan ketegangan sebelum atau di sela belajar.
             </p>

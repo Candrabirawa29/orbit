@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth/session";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
 import { buildVisibleTasksForUserWhere } from "@/lib/tasks/personal-task-logic";
 import { FocusRoomClient } from "@/components/focus/FocusRoomClient";
-import { Badge } from "@/components/ui/badge";
 import { Timer } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -35,17 +34,9 @@ export default async function PersonalFocusPage() {
             <Timer className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Ruang Fokus Belajar
-              </h1>
-              <Badge
-                variant="outline"
-                className="text-[10px] font-semibold border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
-              >
-                Pomodoro &amp; Flowtime
-              </Badge>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Ruang Fokus Belajar
+            </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               Kelola sesi fokus mendalam tanpa distraksi dengan jeda terukur dan catatan sesi pribadi.
             </p>

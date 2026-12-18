@@ -13,13 +13,11 @@ import { WeeklyLearningReviewCard } from "@/components/analytics/WeeklyLearningR
 import { GatedExperimentsPanel } from "@/components/analytics/GatedExperimentsPanel";
 import { FocusPreferenceDialog } from "@/components/focus/FocusPreferenceDialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   BarChart3,
   MessageSquare,
   Settings,
-  Lock,
   Brain,
   CheckSquare,
 } from "lucide-react";
@@ -74,16 +72,10 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
       {/* Top Header: Title, Privacy Note & Global Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              <BarChart3 className="h-6 w-6 text-primary" />
-              Analitik Belajar
-            </h1>
-            <Badge variant="outline" className="text-xs flex items-center gap-1 font-normal text-muted-foreground">
-              <Lock className="h-3 w-3 text-muted-foreground" />
-              Pribadi
-            </Badge>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <BarChart3 className="h-6 w-6 text-primary" />
+            Analitik Belajar
+          </h1>
           <p className="text-xs text-muted-foreground mt-1">
             Tren fokus, retensi FSRS, dan refleksi mingguan Anda bersifat pribadi dan hanya dapat diakses oleh Anda.
           </p>
