@@ -284,19 +284,21 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
               </p>
             </div>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={mastery.dueCount > 0 ? "default" : "outline"}
-            disabled={dueTerms.length === 0}
-            onClick={() => setRecallOpen(true)}
-            className="gap-1.5 text-xs shrink-0"
-          >
-            <Brain className="w-3.5 h-3.5" />
-            {dueTerms.length > 0
-              ? `Mulai Active Recall (${dueTerms.length})`
-              : "Semua Kartu Terjadwal"}
-          </Button>
+          {!embedded && (
+            <Button
+              type="button"
+              size="sm"
+              variant={mastery.dueCount > 0 ? "default" : "outline"}
+              disabled={dueTerms.length === 0}
+              onClick={() => setRecallOpen(true)}
+              className="gap-1.5 text-xs shrink-0"
+            >
+              <Brain className="w-3.5 h-3.5" />
+              {dueTerms.length > 0
+                ? `Mulai Active Recall (${dueTerms.length})`
+                : "Semua Kartu Terjadwal"}
+            </Button>
+          )}
         </div>
       )}
 
@@ -322,9 +324,12 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
           </TabsList>
         </Tabs>
 
-        <span className="text-xs text-muted-foreground">
-          Total: <strong className="text-foreground">{totalCount}</strong> kartu
-        </span>
+        {(!embedded || isFiltered || activeTab === "archived") && (
+          <span className="text-xs text-muted-foreground">
+            {isFiltered ? "Hasil: " : "Total: "}
+            <strong className="text-foreground">{totalCount}</strong> kartu
+          </span>
+        )}
       </div>
 
       {/* Toolbar Filter & Pencarian */}

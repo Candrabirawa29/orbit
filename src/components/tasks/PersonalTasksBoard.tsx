@@ -254,13 +254,6 @@ export function PersonalTasksBoard({
     });
   }, [workspaceTasks, normalizedSearch, statusFilter, priorityFilter]);
 
-  const activePersonalCount = localPersonalTasks.filter(
-    (t) => t.status !== TaskStatus.DONE
-  ).length;
-  const donePersonalCount = localPersonalTasks.filter(
-    (t) => t.status === TaskStatus.DONE
-  ).length;
-
   const handleStatusChange = async (taskId: string, nextStatus: TaskStatus) => {
     const prevSnapshot = localPersonalTasks;
     const target = localPersonalTasks.find((t) => t.id === taskId);
@@ -415,24 +408,6 @@ export function PersonalTasksBoard({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="hidden lg:flex items-center gap-2 text-[11px] text-muted-foreground">
-            <span>
-              <strong className="font-mono tabular-nums text-foreground">
-                {activePersonalCount}
-              </strong>{" "}
-              aktif
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="font-mono tabular-nums text-foreground">
-                {donePersonalCount}
-              </strong>{" "}
-              selesai
-            </span>
-            <span>·</span>
-            <span>{joinedWorkspaceCount} ruang</span>
-          </div>
-
           <div
             role="tablist"
             aria-label="Mode tampilan tugas"

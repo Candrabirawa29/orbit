@@ -747,21 +747,6 @@ export function KnowledgeSpaceClient({
             <span>Jelajah Ruang</span>
           </button>
         </div>
-
-        {/* Subtle Summary Metadata */}
-        <div className="hidden items-center gap-3 text-[11px] text-muted-foreground lg:flex">
-          <span>
-            <strong className="font-semibold text-foreground">{stats.totalStudyNotes}</strong> catatan
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            <strong className="font-semibold text-foreground">{stats.totalConcepts}</strong> konsep
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            <strong className="font-semibold text-foreground">{stats.totalGlossaryTerms}</strong> kartu recall
-          </span>
-        </div>
       </div>
 
       {/* View Switcher */}
