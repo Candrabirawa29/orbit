@@ -9,7 +9,6 @@ import {
   PersonalTaskRow,
   PersonalTasksBoard,
 } from "@/components/tasks/PersonalTasksBoard";
-import { CheckSquare } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -106,11 +105,10 @@ export default async function PersonalAndCrossWorkspaceTasksPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/80 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <CheckSquare className="h-5 w-5 text-amber-500" />
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Tugas Saya
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">

@@ -13,6 +13,7 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   ExternalLink,
@@ -62,6 +63,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -154,6 +160,7 @@ export function LearningEditorClient({
     term?: string;
     body?: string;
   }>({});
+  const [recallMenuOpen, setRecallMenuOpen] = useState(false);
   const [recallModalOpen, setRecallModalOpen] = useState(false);
   const [noteRecallOpen, setNoteRecallOpen] = useState(autoOpenNoteRecall);
   const [noteRecallInitialTab, setNoteRecallInitialTab] = useState<"instant" | "ai">("instant");
@@ -974,44 +981,121 @@ export function LearningEditorClient({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleOpenNoteRecall("instant")}
-            title="Uji ingatan langsung dari isi catatan (tanpa AI) atau ekstrak kartu FSRS dengan AI"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
-          >
-            <Zap className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Uji Catatan</span>
-          </button>
+          <Popover open={recallMenuOpen} onOpenChange={setRecallMenuOpen}>
+            <PopoverTrigger
+              render={
+                <button
+                  type="button"
+                  title="Uji catatan, buat kartu, atau latih FSRS khusus dokumen ini"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-muted cursor-pointer"
+                >
+                  <Brain className="h-3.5 w-3.5 text-primary" />
+                  <span className="hidden sm:inline">Active Recall</span>
+                  {doc.linkedTerms.length > 0 && (
+                    <span className="rounded-full bg-muted px-1.5 py-0.2 font-mono text-[10px] font-semibold text-foreground">
+                      {doc.linkedTerms.length}
+                    </span>
+                  )}
+                  <ChevronDown className="h-3 w-3 opacity-70" />
+                </button>
+              }
+            />
+            <PopoverContent align="end" className="w-80 p-1.5">
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Latih &amp; Buat Kartu dari Dokumen Ini
+              </div>
 
-          <button
-            type="button"
-            onClick={() => void handleOpenCreateRecallCard()}
-            title="Buat kartu Active Recall dari catatan ini (blok teks dulu untuk isi otomatis)"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-muted"
-          >
-            <Plus className="h-3.5 w-3.5 text-primary" />
-            <span className="hidden sm:inline">Kartu Recall</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecallMenuOpen(false);
+                  handleOpenNoteRecall("instant");
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
+              >
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300">
+                  <Zap className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground">
+                    Uji Instan dari Teks (Tanpa AI)
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Tes langsung dari heading, definisi, atau paragraf dokumen ini.
+                  </div>
+                </div>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setRecallModalOpen(true)}
-            title="Mulai latihan Active Recall (FSRS) khusus catatan ini"
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
-              doc.linkedTerms.length > 0
-                ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
-                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            <Brain className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">FSRS</span>
-            {doc.linkedTerms.length > 0 && (
-              <span className="rounded-full bg-primary/15 px-1.5 py-0.2 text-[10px] font-semibold">
-                {doc.linkedTerms.length}
-              </span>
-            )}
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecallMenuOpen(false);
+                  handleOpenNoteRecall("ai");
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
+              >
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground">
+                    Ekstrak Kartu FSRS dengan AI
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Ubah poin penting dokumen menjadi 3–5 kartu tanya-jawab otomatis.
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRecallMenuOpen(false);
+                  void handleOpenCreateRecallCard();
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
+              >
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+                  <Plus className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground">
+                    Buat Kartu Manual
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Tulis Depan → Belakang (otomatis tertaut ke dokumen ini).
+                  </div>
+                </div>
+              </button>
+
+              <div className="my-1.5 border-t border-border" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRecallMenuOpen(false);
+                  setRecallModalOpen(true);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                    <Brain className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground">
+                      Latih Kartu FSRS Dokumen Ini
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {doc.linkedTerms.length > 0
+                        ? `${doc.linkedTerms.length} kartu tertaut siap ditinjau dengan FSRS.`
+                        : "Belum ada kartu FSRS — buat atau ekstrak dulu di atas."}
+                    </div>
+                  </div>
+                </div>
+              </button>
+            </PopoverContent>
+          </Popover>
 
           <button
             type="button"

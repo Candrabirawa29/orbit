@@ -26,6 +26,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  FileText,
   Loader2,
   Tag as TagIcon,
   X,
@@ -59,6 +60,7 @@ export function GlossaryFormDialog({
   onSelectExisting,
 }: GlossaryFormDialogProps) {
   const isEditing = Boolean(termToEdit);
+  const isBoundToDocument = Boolean(defaultDocumentId && !isEditing);
 
   const [term, setTerm] = useState("");
   const [body, setBody] = useState("");
@@ -237,10 +239,23 @@ export function GlossaryFormDialog({
             {isEditing ? "Ubah Kartu Active Recall" : "Buat Kartu Active Recall"}
           </DialogTitle>
           <DialogDescription>
-            Buat kartu uji memori (depan → belakang) berjadwal FSRS. Untuk menulis penjelasan
-            konsep panjang, gunakan Word Editor di tab Konsep Pengetahuan.
+            {isBoundToDocument
+              ? "Tulis pertanyaan/konsep di depan dan jawaban inti di belakang — mata kuliah & tautan dokumen diisi otomatis."
+              : "Buat kartu uji memori (depan → belakang) berjadwal FSRS. Untuk menulis penjelasan konsep panjang, gunakan Word Editor di tab Konsep Pengetahuan."}
           </DialogDescription>
         </DialogHeader>
+
+        {isBoundToDocument && (
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <FileText className="h-3.5 w-3.5 shrink-0 text-foreground" />
+            <span className="truncate">
+              Tertaut otomatis ke:{" "}
+              <strong className="font-semibold text-foreground">
+                {defaultDocumentTitle || "Dokumen ini"}
+              </strong>
+            </span>
+          </div>
+        )}
 
         {duplicateError && (
           <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
@@ -341,7 +356,8 @@ export function GlossaryFormDialog({
             </Tabs>
           </div>
 
-          {/* Bagian Detail (Expandable) */}
+          {/* Bagian Detail Tambahan — disembunyikan bila kartu dibuat langsung di dalam catatan (sudah otomatis mewarisi konteks dokumen & matkul) */}
+          {!isBoundToDocument && (
           <div className="rounded-lg border border-border bg-card/60 p-3 space-y-3">
             <button
               type="button"
@@ -461,6 +477,7 @@ export function GlossaryFormDialog({
               </div>
             )}
           </div>
+          )}
 
           <DialogFooter className="mt-4 pt-2 border-t">
             <Button

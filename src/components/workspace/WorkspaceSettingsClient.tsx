@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Archive, Crown, Globe, Loader2, Lock, Settings, Trash2, LogOut } from "lucide-react";
+import { Archive, Crown, Globe, Loader2, Lock, Trash2, LogOut } from "lucide-react";
 
 interface WorkspaceSettingsClientProps {
   workspace: {
@@ -171,14 +171,13 @@ export function WorkspaceSettingsClient({
   };
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="border-b pb-4 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
+    <div className="space-y-6">
+      <div className="border-b border-border/70 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Pengaturan Ruang Belajar
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Atur identitas ruang, visibilitas etalase publik terbatas, dan tata kelola kepemilikan.
           </p>
         </div>
@@ -188,6 +187,8 @@ export function WorkspaceSettingsClient({
           </Badge>
         )}
       </div>
+
+      <div className="max-w-3xl space-y-6">
 
       <Card>
         <CardHeader>
@@ -413,6 +414,7 @@ export function WorkspaceSettingsClient({
           </CardContent>
         </Card>
       )}
+      </div>
     </div>
   );
 }

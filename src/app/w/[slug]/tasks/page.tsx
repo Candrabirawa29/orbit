@@ -9,7 +9,7 @@ import { TaskCalendar } from "@/components/tasks/TaskCalendar";
 import { TaskFormDialog } from "@/components/tasks/TaskFormDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, CheckSquare, Kanban, List } from "lucide-react";
+import { CalendarDays, Kanban, List } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -75,12 +75,11 @@ export default async function WorkspaceTasksPage({ params }: WorkspaceTasksPageP
   const canCreate = canCreateTask(ctx);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/80 pb-4">
-        <div>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <CheckSquare className="h-5 w-5 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Tugas Ruang: {ctx.workspace.name}
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono tabular-nums">

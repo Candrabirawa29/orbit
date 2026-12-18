@@ -37,8 +37,7 @@ export default async function PersonalKnowledgePage() {
     ]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <KnowledgeSpaceClient
+    <KnowledgeSpaceClient
         courses={courses}
         initialStats={stats}
         initialFolders={folders}
@@ -52,6 +51,5 @@ export default async function PersonalKnowledgePage() {
           slug: w.slug,
         }))}
       />
-    </div>
   );
 }

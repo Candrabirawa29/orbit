@@ -207,13 +207,17 @@ export function PersonalSettingsClient({
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div className="border-b pb-4">
-        <h1 className="text-xl font-bold tracking-tight">Profil, Privasi &amp; Keamanan Akun</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+    <div className="space-y-6">
+      <div className="border-b border-border/70 pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Profil, Privasi &amp; Keamanan Akun
+        </h1>
+        <p className="text-sm text-muted-foreground mt-0.5">
           Kelola identitas Orbit Anda, izin berbagi analitik belajar per ruang, dan kata sandi.
         </p>
       </div>
+
+      <div className="max-w-3xl space-y-6">
 
       {/* Profil */}
       <Card className="bg-card">
@@ -546,6 +550,7 @@ export function PersonalSettingsClient({
           </CardFooter>
         </form>
       </Card>
+      </div>
     </div>
   );
 }

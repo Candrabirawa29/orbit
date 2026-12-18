@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth/session";
 import { getOrCreateStudyPreference } from "@/actions/focus";
 import { getBreathingOverviewAction } from "@/actions/breathing";
 import { BreathingPageClient } from "@/components/breathing/BreathingPageClient";
-import { Wind } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -23,20 +22,15 @@ export default async function PersonalBreathingPage() {
   ]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sky-500/[0.06] p-5 shadow-xs">
-        <div className="flex items-start gap-3.5">
-          <div className="h-10 w-10 rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400 ring-1 ring-sky-500/20 flex items-center justify-center shrink-0">
-            <Wind className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Box Breathing &amp; Pemulihan Fokus
-            </h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Atur ritme napas 4 fase dengan panduan visual dan audio lembut untuk menurunkan ketegangan sebelum atau di sela belajar.
-            </p>
-          </div>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Box Breathing &amp; Pemulihan Fokus
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Atur ritme napas terpandu untuk menurunkan ketegangan sebelum atau di sela belajar.
+          </p>
         </div>
       </div>
 

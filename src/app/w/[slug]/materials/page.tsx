@@ -7,7 +7,6 @@ import { getWorkspaceTypeLabels } from "@/lib/workspace-labels";
 import { CourseCardGrid } from "@/components/courses/CourseCardGrid";
 import { WeeklySchedule } from "@/components/courses/WeeklySchedule";
 import { CourseDialog } from "@/components/courses/CourseDialog";
-import { BookOpen } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -69,14 +68,13 @@ export default async function WorkspaceMaterialsPage({
   const members = memberRows.map((m) => ({ id: m.profile.id, name: m.profile.name }));
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-primary" />
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {labels.courseLabelPlural} — {ctx.workspace.name}
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Kelola materi belajar, topik mingguan, dan jadwal rutin ruang ini.
           </p>
         </div>

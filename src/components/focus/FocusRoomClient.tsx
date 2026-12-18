@@ -40,39 +40,50 @@ export function FocusRoomClient({ courses, tasks }: FocusRoomClientProps) {
 
   return (
     <div className="space-y-6">
-      {/* Action Bar */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setBreathingOpen(true)}
-          className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-sky-500/40"
-          title="Pemanasan ketenangan 1 menit sebelum mulai fokus"
-        >
-          <Wind className="h-3.5 w-3.5 text-sky-500" />
-          <span>Napas Tenang</span>
-        </Button>
+      {/* Unified Single-Row Page Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Ruang Fokus Belajar
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Kelola sesi fokus Pomodoro &amp; Flowtime tanpa distraksi dengan jeda terukur.
+          </p>
+        </div>
 
-        <Link href="/app/analytics">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-violet-500/40"
+            onClick={() => setBreathingOpen(true)}
+            className="h-9 rounded-lg text-xs gap-1.5 cursor-pointer"
+            title="Pemanasan ketenangan 1 menit sebelum mulai fokus"
           >
-            <BarChart2 className="h-3.5 w-3.5 text-violet-500" />
-            <span>Lihat Analitik</span>
+            <Wind className="h-3.5 w-3.5 text-sky-500" />
+            <span>Napas Tenang</span>
           </Button>
-        </Link>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setPrefOpen(true)}
-          className="h-9 rounded-lg bg-card text-xs gap-1.5 cursor-pointer shadow-2xs hover:border-primary/40"
-        >
-          <Settings2 className="h-3.5 w-3.5 text-primary" />
-          <span>Pengaturan Target</span>
-        </Button>
+          <Link href="/app/analytics">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-lg text-xs gap-1.5 cursor-pointer"
+            >
+              <BarChart2 className="h-3.5 w-3.5" />
+              <span>Analitik</span>
+            </Button>
+          </Link>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPrefOpen(true)}
+            className="h-9 rounded-lg text-xs gap-1.5 cursor-pointer"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            <span>Target</span>
+          </Button>
+        </div>
       </div>
 
       {/* Main Focus Timer Display with interactive context chips */}

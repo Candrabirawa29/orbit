@@ -68,72 +68,74 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
   }, [data.trendChartData]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Header: Title, Privacy Note & Global Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-primary" />
+    <div className="space-y-6">
+      {/* Unified Single-Row Page Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Analitik Belajar
           </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            Tren fokus, retensi FSRS, dan refleksi mingguan Anda bersifat pribadi dan hanya dapat diakses oleh Anda.
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Tren fokus, retensi FSRS, dan refleksi mingguan Anda — tersimpan privat untuk akun Anda.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Filter Period Buttons */}
-          <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
-            <button
-              onClick={() => handleFilterChange("7d")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                filter === "7d"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              7 hari terakhir
-            </button>
-            <button
-              onClick={() => handleFilterChange("30d")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                filter === "30d"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              30 hari terakhir
-            </button>
-            <button
-              onClick={() => handleFilterChange("year")}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                filter === "year"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              1 tahun ini
-            </button>
-          </div>
-
-          {/* Direct link ke halaman khusus AI Study Coach */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link href="/app/coach">
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Button variant="outline" size="sm" className="h-9 rounded-lg gap-1.5 text-xs">
               <MessageSquare className="h-3.5 w-3.5" />
               <span>AI Coach</span>
             </Button>
           </Link>
 
-          {/* Preferences Button */}
           <Button
             variant="outline"
             size="sm"
             onClick={() => setIsPreferenceOpen(true)}
-            className="h-8 gap-1.5 text-xs"
+            className="h-9 rounded-lg gap-1.5 text-xs"
           >
             <Settings className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Target &amp; AI</span>
+            <span>Target &amp; AI</span>
           </Button>
+        </div>
+      </div>
+
+      {/* Period Filter Segmented Control (Tidak menumpuk di header kanan) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-border/80 bg-muted/40 p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => handleFilterChange("7d")}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+              filter === "7d"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            7 hari terakhir
+          </button>
+          <button
+            type="button"
+            onClick={() => handleFilterChange("30d")}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+              filter === "30d"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            30 hari terakhir
+          </button>
+          <button
+            type="button"
+            onClick={() => handleFilterChange("year")}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+              filter === "year"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            1 tahun ini
+          </button>
         </div>
       </div>
 

@@ -72,12 +72,11 @@ Karena Orbit memiliki puluhan modul, **jangan pernah menumpuk semua fitur di sat
 
 ## 5. Layout, Spacing & Component Standards
 
-### A. Page Header Standard (Single-Row Aligned)
+### A. App Shell Container & Page Header Standard (Single-Row Aligned)
+- **Single Shell Container (`AppShell.tsx`):** Semua halaman di bawah `/app/*` dan `/w/*` otomatis terbungkus satu kontainer terpusat `mx-auto w-full max-w-6xl` dengan jarak atas & samping identik (`px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7`). Halaman tidak boleh menambah `max-w-4xl`/`max-w-7xl` liar atau kartu banner gradient di bagian atas yang menggeser posisi judul.
 - Setiap halaman kerja menggunakan header **1 baris bersih** (`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between`):
-  - **Kiri:** `h1` + 1 baris deskripsi ringkas.
-  - **Kanan:** Maksimal **2 tombol aksi utama** dengan tinggi seragam (`h-9 shrink-0 rounded-lg`):
-    - 1 tombol sekunder/aksi cepat (`variant="outline"`, misal `Latih Recall`).
-    - 1 tombol aksi primer (`variant="default"`, misal `+ Buat Baru` dengan dropdown terkelompok).
+  - **Kiri:** `h1` (`text-2xl font-bold tracking-tight text-foreground`, tanpa ikon hiasan yang menggeser rata kiri huruf pertama) + 1 baris deskripsi ringkas (`text-sm text-muted-foreground mt-0.5`).
+  - **Kanan:** Tombol aksi utama seragam (`h-9 shrink-0 rounded-lg`) dalam satu baris (tidak boleh turun menjadi 2 baris di desktop).
 - Hindari menaruh 4 kotak KPI besar (*stat cards*) di bagian paling atas jika tidak benar-benar esensial—ganti dengan **inline summary strip** di samping tab (`20 catatan · 1 ringkasan · 2 kartu recall`) agar konten utama langsung terlihat tanpa scroll.
 
 ### B. Card Anatomy (Clean & Scannable)

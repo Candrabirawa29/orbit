@@ -4,7 +4,6 @@ import { getValidatedWorkspacePageContext } from "@/lib/auth/workspace-page";
 import { canCreateAnnouncement } from "@/lib/auth/rbac";
 import { AnnouncementList } from "@/components/announcements/AnnouncementList";
 import { CreateAnnouncementDialog } from "@/components/announcements/CreateAnnouncementDialog";
-import { Megaphone } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +40,13 @@ export default async function WorkspaceAnnouncementsPage({
   }));
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-primary" />
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Pengumuman — {ctx.workspace.name}
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Informasi resmi dan pemberitahuan penting dari pengurus ruang.
           </p>
         </div>

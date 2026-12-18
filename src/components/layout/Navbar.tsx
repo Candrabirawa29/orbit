@@ -44,7 +44,7 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-card/85 backdrop-blur-md supports-[backdrop-filter]:bg-card/75 pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 items-center justify-between px-4 sm:px-6 max-w-7xl mx-auto">
+      <div className="flex h-14 items-center justify-between px-4 sm:px-6 w-full">
         <div className="flex items-center gap-3">
           <Sheet>
             <SheetTrigger

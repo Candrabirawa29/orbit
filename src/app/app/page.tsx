@@ -123,7 +123,7 @@ export default async function PersonalHomePage() {
   ]);
 
   return (
-    <div className="space-y-7 max-w-6xl mx-auto">
+    <div className="space-y-7">
       {/* Editorial Greeting Header (Notion-clean, adapts to active theme preset) */}
       <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

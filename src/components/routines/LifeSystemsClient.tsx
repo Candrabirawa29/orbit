@@ -282,7 +282,32 @@ export function LifeSystemsClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Unified Single-Row Page Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Life Systems
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Adopsi template rutinitas harian, cek bentrok jadwal, dan jaga konsistensi secara realistis.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            setEditingTemplate(null);
+            setBuilderOpen(true);
+          }}
+          className="h-9 rounded-lg px-3.5 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Buat Template
+        </Button>
+      </div>
+
       {/* Main Segmented Tabs Bar (DESIGN.md 3-Tab Pattern) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div
@@ -343,19 +368,6 @@ export function LifeSystemsClient({
             <span>Kustomisasi</span>
           </button>
         </div>
-
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => {
-            setEditingTemplate(null);
-            setBuilderOpen(true);
-          }}
-          className="h-9 rounded-lg px-3.5 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Buat Template
-        </Button>
       </div>
 
       {/* =====================================================================

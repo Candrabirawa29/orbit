@@ -556,30 +556,30 @@ export function StudyCoachChat({
 
   return (
     <>
-      <div className="flex flex-col h-[calc(100dvh-8.5rem)] md:h-[calc(100dvh-7.5rem)] min-h-[520px] max-w-3xl mx-auto">
-        {/* Minimal 1-Row Top Bar (Tanpa Badge Warna-Warni) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3 shrink-0">
+      <div className="flex flex-col h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-7.5rem)] min-h-[540px]">
+        {/* Unified Single-Row Page Header (sejajar penuh dengan semua halaman) */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4 shrink-0">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               AI Study Coach
             </h1>
-            <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+            <p className="text-sm text-muted-foreground mt-0.5 font-mono tabular-nums">
               {quota.isUnlimited
                 ? "Akses tanpa batas · Riwayat tersimpan"
                 : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini · Riwayat tersimpan`}
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 shrink-0">
             <Link href="/app/analytics">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+                className="h-9 rounded-lg px-3 text-xs gap-1.5"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Analitik</span>
+                <span>Analitik</span>
               </Button>
             </Link>
 
@@ -588,7 +588,7 @@ export function StudyCoachChat({
               variant="outline"
               size="sm"
               onClick={() => setIsMemoryOpen(true)}
-              className="h-8 px-2.5 text-xs gap-1.5"
+              className="h-9 rounded-lg px-3 text-xs gap-1.5"
               title="Lihat atau atur memori belajar lintas obrolan"
             >
               <Brain className="h-3.5 w-3.5 text-muted-foreground" />
@@ -605,7 +605,7 @@ export function StudyCoachChat({
                 size="sm"
                 disabled={isResetting || isLoading}
                 onClick={handleClearHistory}
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+                className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
                 title="Mulai obrolan baru dan hapus riwayat"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -615,14 +615,15 @@ export function StudyCoachChat({
           </div>
         </div>
 
-        {/* Open Editorial Conversation Canvas */}
+        {/* Open Editorial Conversation Canvas (max-w-3xl nyaman dibaca di tengah) */}
         <div
           ref={messagesContainerRef}
           onScroll={handleContainerScroll}
-          className="flex-1 overflow-y-auto py-6 space-y-6 pr-1"
+          className="flex-1 overflow-y-auto py-6 pr-1"
         >
+          <div className="max-w-3xl mx-auto w-full space-y-6 min-h-full flex flex-col">
           {currentMessages.length === 0 ? (
-            <div className="min-h-full flex flex-col justify-center max-w-2xl mx-auto py-8 space-y-6">
+            <div className="flex-1 flex flex-col justify-center py-8 space-y-6">
               <div className="space-y-1.5">
                 <h2 className="text-2xl font-semibold tracking-tight text-foreground">
                   {firstName
@@ -803,10 +804,11 @@ export function StudyCoachChat({
               );
             })
           )}
+          </div>
         </div>
 
         {/* Claude-Style Integrated Composer */}
-        <div className="pt-2 shrink-0">
+        <div className="pt-2 shrink-0 max-w-3xl mx-auto w-full">
           <div className="rounded-2xl border border-border bg-card p-3 shadow-xs focus-within:border-foreground/35 transition-colors">
             <Textarea
               value={input}
