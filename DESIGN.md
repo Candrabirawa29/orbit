@@ -25,13 +25,13 @@ Orbit mengutamakan ketenangan, kejelasan baca, dan nuansa *human-crafted editori
 
 Orbit menggunakan **Tailwind CSS v4** + **CSS Custom Properties (`oklch`)** yang dapat di-override secara dinamis oleh `getPublishedSiteTheme()`.
 
-| Token Role | Light Mode Intent | Dark Mode Intent | Penggunaan |
+| Token Role | Light Mode Intent (`notion` Default) | Dark Mode Intent (`notion` Default) | Penggunaan |
 | :--- | :--- | :--- | :--- |
-| `--background` | Soft Cool Off-White (`oklch(0.985 0.002 260)`) | Deep Obsidian Slate (`oklch(0.13 0.01 260)`) | Kanvas utama halaman |
-| `--card` | Crisp White (`oklch(1 0 0)`) | Elevated Slate (`oklch(0.175 0.012 260)`) | Kartu konten, panel editor, dialog |
-| `--muted` | Subtle Mist (`oklch(0.955 0.004 260)`) | Muted Slate (`oklch(0.23 0.012 260)`) | Track segmented tab, badge netral, input tray |
-| `--primary` | Orbit Indigo (`oklch(0.51 0.21 264)`) | Luminous Indigo (`oklch(0.64 0.19 264)`) | CTA utama, active indicator, link aksi |
-| `--border` | Hairline Cool Gray (`oklch(0.90 0.005 260)`) | Subtle Translucent (`oklch(1 0 0 / 10%)`) | Pemisah kartu & section |
+| `--background` | Pure Neutral Off-White (`oklch(0.992 0 0)`) | Deep Neutral Charcoal (`oklch(0.155 0 0)`) | Kanvas utama halaman (chroma `0`, tanpa semburat kuning) |
+| `--card` | Crisp Pure White (`oklch(1 0 0)`) | Elevated Neutral (`oklch(0.195 0 0)`) | Kartu konten, panel editor, dialog |
+| `--muted` | Subtle Neutral Gray (`oklch(0.962 0 0)`) | Muted Charcoal (`oklch(0.245 0 0)`) | Track segmented tab, badge netral, input tray |
+| `--primary` | Editorial Ink (`oklch(0.195 0 0)`) | Crisp Off-White (`oklch(0.955 0 0)`) | CTA utama, active indicator, link aksi |
+| `--border` | Hairline Neutral (`oklch(0.905 0 0)`) | Subtle Translucent (`oklch(1 0 0 / 11%)`) | Pemisah kartu & section |
 | `--destructive` | Crisp Crimson (`oklch(0.577 0.245 27)`) | Soft Coral Red (`oklch(0.70 0.19 22)`) | Hapus permanen, error kritis, over-deadline |
 
 > **Aturan:** Jangan hardcode warna hex sembarangan di komponen. Selalu pakai semantic token (`bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary/10 text-primary`).
@@ -47,7 +47,7 @@ Menggunakan **`Geist`** (`--font-sans`) untuk UI dan **`Geist Mono`** (`--font-m
 | **Page Title (`h1`)** | `text-2xl font-bold` (24px) | `tracking-tight` | Judul halaman utama (1 per halaman) |
 | **Subtitle / Context** | `text-sm text-muted-foreground` (14px) | `mt-0.5` | Penjelasan singkat 1 baris di bawah `h1` |
 | **Section Heading (`h2`)** | `text-sm font-semibold` (14px) | `tracking-tight` | Judul blok konten atau panel sidebar |
-| **Overline / Group Label** | `text-[11px] font-semibold uppercase` | `tracking-wider text-muted-foreground` | Label grup sidebar, section dropdown, strip "Baru Dibuka" |
+| **Overline / Group Label** | `text-[11px] font-semibold uppercase` | `tracking-wider text-muted-foreground` | Label grup sidebar, section dropdown, header grup metadata |
 | **Card Title** | `text-base font-bold` / `text-sm font-semibold` | `line-clamp-1` atau `line-clamp-2` | Judul dokumen, tugas, atau kartu |
 | **Body & Controls** | `text-xs` (12px) atau `text-sm` (14px) | `leading-relaxed` | Teks kartu, tombol kontrol (`h-8`/`h-9`), filter |
 | **Tabular Numbers** | `font-mono tabular-nums` | — | Timer Pomodoro, skor FSRS, durasi menit, kuota |
@@ -62,7 +62,7 @@ Karena Orbit memiliki puluhan modul, **jangan pernah menumpuk semua fitur di sat
    - **Desktop:** Sidebar kiri tetap (`240px`) dengan pemisahan jelas: **Context Switcher** (Area Pribadi vs Ruang Belajar), **Alat Pribadi**, dan **Platform Control** (khusus Superadmin).
    - **Mobile / Android PWA:** Sidebar otomatis berubah menjadi **Top Header ringkas + Slide-over Drawer** + **Bottom Quick Bar** (maksimal 4–5 tujuan utama: Beranda, Tugas, Fokus, Knowledge, Menu Lainnya).
 2. **Tier 2 — Page View Switcher (Maksimal 3–4 Tab):**
-   - Gunakan **Segmented Control** (`bg-muted/40 p-1 rounded-xl`) untuk memisahkan **mode kerja utama** (contoh di Ruang Pengetahuan: `Catatan` | `Kartu & Kamus` | `Jelajah Ruang`).
+   - Gunakan **Segmented Control** (`bg-muted/40 p-1 rounded-xl`) untuk memisahkan **mode kerja utama** (contoh di Ruang Pengetahuan: `Catatan` | `Konsep Pengetahuan` | `Kartu Recall` | `Jelajah Ruang`).
    - **Dilarang** mencampur tab level-1 (seperti Kamus atau Jelajah) dengan pill filter tipe dokumen!
 3. **Tier 3 — Faceted Filter & Contextual Actions:**
    - Filter sekunder (Tipe Dokumen, Mata Kuliah, Folder, Tag, Urutkan) harus masuk ke **Dropdown / Combobox (`h-9`)**, bukan deretan 10+ tombol pill yang membungkus ke 2–3 baris.
@@ -77,7 +77,8 @@ Karena Orbit memiliki puluhan modul, **jangan pernah menumpuk semua fitur di sat
 - Setiap halaman kerja menggunakan header **1 baris bersih** (`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between`):
   - **Kiri:** `h1` (`text-2xl font-bold tracking-tight text-foreground`, tanpa ikon hiasan yang menggeser rata kiri huruf pertama) + 1 baris deskripsi ringkas (`text-sm text-muted-foreground mt-0.5`).
   - **Kanan:** Tombol aksi utama seragam (`h-9 shrink-0 rounded-lg`) dalam satu baris (tidak boleh turun menjadi 2 baris di desktop).
-- Hindari menaruh 4 kotak KPI besar (*stat cards*) di bagian paling atas jika tidak benar-benar esensial—ganti dengan **inline summary strip** di samping tab (`20 catatan · 1 ringkasan · 2 kartu recall`) agar konten utama langsung terlihat tanpa scroll.
+- **Zero Redundant Counters & Zero In-App Footer:** Jangan menaruh strip angka ringkasan yang menduplikasi hitungan pada tab (misalnya `13 catatan · 12 konsep` di samping tab yang sudah menampilkan angka tersebut). Jangan menaruh marketing `<footer>` di dalam `AppShell.tsx` — link legal (`Privasi · Ketentuan · Riset`) cukup ditaruh halus di bagian bawah `Sidebar.tsx`.
+- **Numbered Pagination Wajib:** Setiap daftar, grid, atau tabel yang memiliki batas `take`/`skip` wajib menampilkan `<PaginationBar />` (`1, 2, ..., halaman terakhir`) dan otomatis kembali ke halaman `1` saat filter/tab/pencarian berubah.
 
 ### B. Card Anatomy (Clean & Scannable)
 - **Container:** `rounded-2xl border border-border bg-card p-4 sm:p-5 transition hover:border-primary/40 hover:shadow-xs`
@@ -111,8 +112,8 @@ Orbit dirancang **Desktop-First untuk produktivitas intensif**, namun **tetap ny
 
 - **DO:** Gunakan *segmented tabs* maksimal 3–4 item untuk perpindahan mode utama.
 - **DO:** Kelompokkan pembuatan item sejenis ke dalam satu tombol `+ Buat Baru` dengan *section header* di dalam popover.
-- **DO:** Beri aksen visual halus (ikon berwarna semantik, progress bar tipis, badge jumlah) agar antarmuka terasa hidup dan profesional.
-- **DO:** Pastikan semua komponen baru responsif di viewport `375px` (HP) maupun `1440px` (Desktop).
-- **DON'T:** Jangan membuat barisan `> 5` tombol pill filter sekaligus—pakai *Select / Combobox*.
-- **DON'T:** Jangan menumpuk tombol aksi di header dengan tinggi atau lebar yang tidak sejajar.
-- **DON'T:** Jangan membuat halaman terasa "mati/polos" dengan membiarkan semua elemen tanpa hirarki visual, tanpa *empty state* yang membantu, atau tanpa umpan balik hover/aktif.
+- **DO:** Gunakan aksen visual yang membawa informasi nyata (badge status/prioritas/jumlah aktif, progress bar progres, indikator FSRS).
+- **DO:** Pastikan semua komponen baru responsif di viewport `375px` (HP) maupun `1440px` (Desktop), serta beri jarak `bottom-[calc(4.25rem+env(safe-area-inset-bottom))]` di mobile untuk widget floating agar tidak menimpa `MobileBottomNav`.
+- **DON'T:** Jangan menambahkan badge dekoratif statis tanpa status/data nyata (seperti `"Pomodoro & Flowtime"`, `"Regulasi Fisiologis"`, `"Pribadi"`), jangan mengulang angka hitungan tab, dan jangan membuat barisan `> 5` tombol pill filter sekaligus—pakai *Select / Combobox*.
+- **DON'T:** Jangan menumpuk tombol aksi di header dengan tinggi atau lebar yang tidak sejajar, dan jangan menambahkan `<footer>` website di dalam `AppShell.tsx`.
+- **DON'T:** Jangan membuat halaman terasa "mati/polos" dengan membiarkan semua elemen tanpa hirarki visual, tanpa *empty state* yang membantu, atau tanpa umpan balik hover/aktif (gunakan *optimistic UI* untuk toggle cepat seperti favorit/arsip).
