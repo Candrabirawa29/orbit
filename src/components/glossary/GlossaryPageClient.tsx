@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -32,8 +33,6 @@ import type { SearchableCourse } from "@/lib/focus/context-search";
 import {
   BookA,
   Brain,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Plus,
   RotateCcw,
@@ -534,35 +533,16 @@ export function GlossaryPageClient({ courses, embedded = false }: GlossaryPageCl
             ))}
           </div>
 
-          {/* Navigasi Paginasi */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border/70 pt-4 text-xs text-muted-foreground">
-              <span>
-                Halaman <strong className="text-foreground">{page}</strong> dari{" "}
-                <strong className="text-foreground">{totalPages}</strong> ({totalCount} total)
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                  disabled={page <= 1 || isLoading}
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-                  Sebelumnya
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                  disabled={page >= totalPages || isLoading}
-                >
-                  Berikutnya
-                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                </Button>
-              </div>
-            </div>
-          )}
+          {/* Navigasi Paginasi Bernomor (1, 2, ..., Terakhir) */}
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalCount}
+            pageSize={limit}
+            itemLabel="kartu"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
         </div>
       )}
 

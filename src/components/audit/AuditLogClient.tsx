@@ -28,12 +28,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Search,
   RotateCcw,
   X,
-  ChevronLeft,
-  ChevronRight,
   Calendar,
   Layers,
   User,
@@ -592,59 +591,14 @@ export function AuditLogClient({
       </div>
 
       {/* PAGINATION */}
-      {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs pt-1">
-          <span className="text-muted-foreground">
-            Halaman <strong>{page}</strong> dari <strong>{totalPages}</strong>
-          </span>
-
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => applyFilter({ page: String(page - 1) })}
-              className="h-8 gap-1 text-xs"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Sebelumnya
-            </Button>
-
-            {/* Quick Page Jump */}
-            <div className="flex items-center gap-1 px-1">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNum = i + 1;
-                if (totalPages > 5 && page > 3) {
-                  pageNum = Math.min(page - 2 + i, totalPages);
-                }
-                const isActive = pageNum === page;
-                return (
-                  <Button
-                    key={pageNum}
-                    variant={isActive ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => applyFilter({ page: String(pageNum) })}
-                    className="h-8 w-8 p-0 text-xs font-medium"
-                  >
-                    {pageNum}
-                  </Button>
-                );
-              })}
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => applyFilter({ page: String(page + 1) })}
-              className="h-8 gap-1 text-xs"
-            >
-              Selanjutnya
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalCount}
+        pageSize={pageSize}
+        itemLabel="aktivitas"
+        onPageChange={(nextPage) => applyFilter({ page: String(nextPage) })}
+      />
 
       {/* DETAIL METADATA DIALOG */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>

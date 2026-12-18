@@ -47,10 +47,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   History,
-  ChevronLeft,
-  ChevronRight,
   Edit2,
   Trash2,
 } from "lucide-react";
@@ -492,35 +491,15 @@ export function FocusHistoryTable({ courses, tasks = [] }: FocusHistoryTableProp
       </div>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs px-1 text-muted-foreground">
-          <span>
-            Halaman {page} dari {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 text-xs gap-1 cursor-pointer"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              <span>Sebelumnya</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 text-xs gap-1 cursor-pointer"
-            >
-              <span>Selanjutnya</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalCount}
+        pageSize={10}
+        itemLabel="sesi"
+        disabled={isLoading}
+        onPageChange={(nextPage) => setPage(nextPage)}
+      />
 
       {/* Edit Session Dialog */}
       <Dialog open={Boolean(editingItem)} onOpenChange={(open) => !open && setEditingItem(null)}>

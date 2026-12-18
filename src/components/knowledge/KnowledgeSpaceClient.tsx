@@ -46,6 +46,7 @@ import { FsrsActiveRecallModal } from "@/components/glossary/FsrsActiveRecallMod
 import { GlossaryFormDialog } from "@/components/glossary/GlossaryFormDialog";
 import { GlossaryPageClient } from "@/components/glossary/GlossaryPageClient";
 import { Button } from "@/components/ui/button";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Dialog,
   DialogContent,
@@ -95,9 +96,15 @@ interface KnowledgeSpaceClientProps {
   initialTags: DocumentTagDto[];
   initialRecentDocs: StudyDocumentCardDto[];
   initialDocs: StudyDocumentCardDto[];
+  initialDocsTotal?: number;
+  initialDocsTotalPages?: number;
   initialConcepts?: StudyDocumentCardDto[];
+  initialConceptsTotal?: number;
+  initialConceptsTotalPages?: number;
   workspaces?: { id: string; name: string; slug: string }[];
 }
+
+const DOCS_PAGE_SIZE = 12;
 
 const SORT_LABELS: Record<"updated_desc" | "created_desc" | "title_asc", string> = {
   updated_desc: "Terbaru Diubah",
@@ -111,7 +118,11 @@ export function KnowledgeSpaceClient({
   initialFolders,
   initialTags,
   initialDocs,
+  initialDocsTotal = initialDocs.length,
+  initialDocsTotalPages = 1,
   initialConcepts = [],
+  initialConceptsTotal = initialConcepts.length,
+  initialConceptsTotalPages = 1,
   workspaces = [],
 }: KnowledgeSpaceClientProps) {
   const router = useRouter();
@@ -122,9 +133,28 @@ export function KnowledgeSpaceClient({
   const [folders, setFolders] = useState<DocumentFolderDto[]>(initialFolders);
   const [tags, setTags] = useState<DocumentTagDto[]>(initialTags);
   const [docs, setDocs] = useState<StudyDocumentCardDto[]>(initialDocs);
+  const [docsPage, setDocsPage] = useState(1);
+  const [docsTotal, setDocsTotal] = useState(initialDocsTotal);
+  const [docsTotalPages, setDocsTotalPages] = useState(initialDocsTotalPages);
   const [matchingTerms, setMatchingTerms] = useState<GlossaryTermDto[]>([]);
-  const cachedNotesRef = useRef<StudyDocumentCardDto[]>(initialDocs);
-  const cachedConceptsRef = useRef<StudyDocumentCardDto[]>(initialConcepts);
+  const cachedNotesRef = useRef<{
+    items: StudyDocumentCardDto[];
+    total: number;
+    totalPages: number;
+  }>({
+    items: initialDocs,
+    total: initialDocsTotal,
+    totalPages: initialDocsTotalPages,
+  });
+  const cachedConceptsRef = useRef<{
+    items: StudyDocumentCardDto[];
+    total: number;
+    totalPages: number;
+  }>({
+    items: initialConcepts,
+    total: initialConceptsTotal,
+    totalPages: initialConceptsTotalPages,
+  });
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -167,6 +197,9 @@ export function KnowledgeSpaceClient({
 
   // Explore (Jelajah Kelas & Publik) state
   const [exploreDocs, setExploreDocs] = useState<StudyDocumentCardDto[]>([]);
+  const [explorePage, setExplorePage] = useState(1);
+  const [exploreTotal, setExploreTotal] = useState(0);
+  const [exploreTotalPages, setExploreTotalPages] = useState(1);
   const [loadingExplore, setLoadingExplore] = useState(false);
   const [exploreSearch, setExploreSearch] = useState("");
   const [exploreScope, setExploreScope] = useState<"ALL" | "WORKSPACE" | "PUBLIC">("ALL");
@@ -205,15 +238,21 @@ export function KnowledgeSpaceClient({
 
   const handleSwitchTopView = (nextView: TopView) => {
     if (nextView === activeView) return;
+    setDocsPage(1);
+    setExplorePage(1);
     if (nextView === "CONCEPTS") {
       setDocTypeFilter("ALL");
       if (!search.trim() && docStatus === "ACTIVE" && !courseFilter && !folderFilter && !tagFilter) {
-        setDocs(cachedConceptsRef.current);
+        setDocs(cachedConceptsRef.current.items);
+        setDocsTotal(cachedConceptsRef.current.total);
+        setDocsTotalPages(cachedConceptsRef.current.totalPages);
       }
     } else if (nextView === "DOCS") {
       if (docTypeFilter === "CONCEPT") setDocTypeFilter("ALL");
       if (!search.trim() && docStatus === "ACTIVE" && !courseFilter && !folderFilter && !tagFilter) {
-        setDocs(cachedNotesRef.current);
+        setDocs(cachedNotesRef.current.items);
+        setDocsTotal(cachedNotesRef.current.total);
+        setDocsTotalPages(cachedNotesRef.current.totalPages);
       }
     }
     setActiveView(nextView);
@@ -227,6 +266,7 @@ export function KnowledgeSpaceClient({
     setFolderFilter("");
     setTagFilter("");
     setSortBy("updated_desc");
+    setDocsPage(1);
   };
 
   const openRecallSetup = (opts?: {
@@ -269,14 +309,19 @@ export function KnowledgeSpaceClient({
           folderId: folderFilter || undefined,
           tag: tagFilter || undefined,
           sortBy,
+          page: docsPage,
+          limit: DOCS_PAGE_SIZE,
         });
 
         setStats(workspace.stats);
         setFolders(workspace.folders);
         setTags(workspace.tags);
         setDocs(workspace.documents.items);
+        setDocsTotal(workspace.documents.total);
+        setDocsTotalPages(workspace.documents.totalPages);
 
         const isUnfilteredActive =
+          docsPage === 1 &&
           docStatus === "ACTIVE" &&
           !debouncedSearch.trim() &&
           !courseFilter &&
@@ -284,10 +329,15 @@ export function KnowledgeSpaceClient({
           !tagFilter &&
           sortBy === "updated_desc";
         if (isUnfilteredActive) {
+          const snapshot = {
+            items: workspace.documents.items,
+            total: workspace.documents.total,
+            totalPages: workspace.documents.totalPages,
+          };
           if (isConceptTab) {
-            cachedConceptsRef.current = workspace.documents.items;
+            cachedConceptsRef.current = snapshot;
           } else if (effectiveType === "ALL") {
-            cachedNotesRef.current = workspace.documents.items;
+            cachedNotesRef.current = snapshot;
           }
         }
 
@@ -312,7 +362,7 @@ export function KnowledgeSpaceClient({
         }
       }
     },
-    [activeView, courseFilter, debouncedSearch, docStatus, docTypeFilter, folderFilter, sortBy, tagFilter]
+    [activeView, courseFilter, debouncedSearch, docStatus, docTypeFilter, docsPage, folderFilter, sortBy, tagFilter]
   );
 
   const refreshExplore = useCallback(async () => {
@@ -324,15 +374,18 @@ export function KnowledgeSpaceClient({
         type: exploreType,
         courseId: exploreCourseId || undefined,
         sortBy: exploreSort,
-        limit: 36,
+        page: explorePage,
+        limit: DOCS_PAGE_SIZE,
       });
       setExploreDocs(res.items);
+      setExploreTotal(res.total);
+      setExploreTotalPages(res.totalPages);
     } catch {
       toast.error("Gagal memuat direktori Jelajah.");
     } finally {
       setLoadingExplore(false);
     }
-  }, [exploreCourseId, exploreScope, exploreSearch, exploreSort, exploreType]);
+  }, [exploreCourseId, explorePage, exploreScope, exploreSearch, exploreSort, exploreType]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -342,6 +395,14 @@ export function KnowledgeSpaceClient({
   }, [search]);
 
   useEffect(() => {
+    setDocsPage(1);
+  }, [docTypeFilter, docStatus, debouncedSearch, courseFilter, folderFilter, tagFilter, sortBy]);
+
+  useEffect(() => {
+    setExplorePage(1);
+  }, [exploreScope, exploreSearch, exploreType, exploreCourseId, exploreSort]);
+
+  useEffect(() => {
     if (activeView !== "DOCS" && activeView !== "CONCEPTS") return;
     // SSR sudah memuat initialDocs; jangan flash loading ulang saat mount pertama
     if (!hasMountedDocsEffectRef.current) {
@@ -349,7 +410,7 @@ export function KnowledgeSpaceClient({
       return;
     }
     void refreshWorkspace();
-  }, [activeView, docTypeFilter, docStatus, debouncedSearch, courseFilter, folderFilter, tagFilter, sortBy, refreshWorkspace]);
+  }, [activeView, docTypeFilter, docStatus, debouncedSearch, courseFilter, folderFilter, tagFilter, sortBy, docsPage, refreshWorkspace]);
 
   useEffect(() => {
     if (activeView !== "EXPLORE") return;
@@ -987,6 +1048,21 @@ export function KnowledgeSpaceClient({
               })}
             </div>
           )}
+
+          <PaginationBar
+            page={explorePage}
+            totalPages={exploreTotalPages}
+            totalItems={exploreTotal}
+            pageSize={DOCS_PAGE_SIZE}
+            itemLabel="dokumen bersama"
+            disabled={loadingExplore}
+            onPageChange={(nextPage) => {
+              setExplorePage(nextPage);
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+          />
         </div>
       ) : (
         <div className="space-y-5">
@@ -1405,6 +1481,21 @@ export function KnowledgeSpaceClient({
               })}
             </div>
           )}
+
+          <PaginationBar
+            page={docsPage}
+            totalPages={docsTotalPages}
+            totalItems={docsTotal}
+            pageSize={DOCS_PAGE_SIZE}
+            itemLabel={isConceptView ? "konsep" : "catatan"}
+            disabled={loadingDocs}
+            onPageChange={(nextPage) => {
+              setDocsPage(nextPage);
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+          />
         </div>
       )}
 

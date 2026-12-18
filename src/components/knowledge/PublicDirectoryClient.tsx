@@ -28,10 +28,14 @@ import {
   type StudyDocumentType,
 } from "@/lib/knowledge/knowledge-logic";
 import type { StudyDocumentCardDto } from "@/lib/knowledge/knowledge-queries";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 
 interface PublicDirectoryClientProps {
   items: StudyDocumentCardDto[];
   total: number;
+  page?: number;
+  totalPages?: number;
+  pageSize?: number;
   courses: { id: string; name: string; code: string | null }[];
   isLoggedIn: boolean;
   initialQuery: {
@@ -45,6 +49,9 @@ interface PublicDirectoryClientProps {
 export function PublicDirectoryClient({
   items,
   total,
+  page = 1,
+  totalPages = 1,
+  pageSize = 12,
   courses,
   isLoggedIn,
   initialQuery,
@@ -61,17 +68,20 @@ export function PublicDirectoryClient({
     type?: string;
     courseId?: string;
     sort?: string;
+    page?: number;
   }) => {
     const q = next.search !== undefined ? next.search : search;
     const t = next.type !== undefined ? next.type : type;
     const c = next.courseId !== undefined ? next.courseId : courseId;
     const s = next.sort !== undefined ? next.sort : sort;
+    const p = next.page !== undefined ? next.page : 1;
 
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (t && t !== "ALL") params.set("type", t);
     if (c && c !== "ALL") params.set("courseId", c);
     if (s && s !== "recent") params.set("sort", s);
+    if (p > 1) params.set("page", String(p));
 
     const qs = params.toString();
     startTransition(() => {
@@ -311,6 +321,21 @@ export function PublicDirectoryClient({
             })}
           </div>
         )}
+
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          totalItems={total}
+          pageSize={pageSize}
+          itemLabel="dokumen publik"
+          disabled={isPending}
+          onPageChange={(nextPage) => {
+            applyFilters({ page: nextPage });
+            if (typeof window !== "undefined") {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
+        />
       </main>
     </div>
   );

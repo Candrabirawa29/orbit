@@ -20,10 +20,12 @@ interface PublicKnowledgePageProps {
     type?: string;
     courseId?: string;
     sort?: string;
+    page?: string;
   }>;
 }
 
 const VALID_TYPES = new Set<string>(Object.values(DocumentType));
+const PUBLIC_DIRECTORY_PAGE_SIZE = 12;
 
 export default async function PublicKnowledgeDirectoryPage({
   searchParams,
@@ -36,6 +38,8 @@ export default async function PublicKnowledgeDirectoryPage({
   const courseId = typeof sp.courseId === "string" && sp.courseId.trim() ? sp.courseId.trim() : "ALL";
   const sort =
     sp.sort === "popular" || sp.sort === "copied" || sp.sort === "recent" ? sp.sort : "recent";
+  const rawPage = typeof sp.page === "string" ? Number.parseInt(sp.page, 10) : 1;
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
 
   const [result, courses] = await Promise.all([
     // Selalu kirim viewer = null pada direktori /knowledge agar dokumen WORKSPACE tidak pernah bocor ke rute publik.
@@ -46,7 +50,8 @@ export default async function PublicKnowledgeDirectoryPage({
         type,
         courseId: courseId === "ALL" ? undefined : courseId,
         sortBy: sort === "copied" ? "most_copied" : sort,
-        limit: 36,
+        page,
+        limit: PUBLIC_DIRECTORY_PAGE_SIZE,
       },
       null
     ),
@@ -61,6 +66,9 @@ export default async function PublicKnowledgeDirectoryPage({
     <PublicDirectoryClient
       items={result.items}
       total={result.total}
+      page={result.page}
+      totalPages={result.totalPages}
+      pageSize={PUBLIC_DIRECTORY_PAGE_SIZE}
       courses={courses}
       isLoggedIn={Boolean(session.user)}
       initialQuery={{

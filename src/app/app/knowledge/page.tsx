@@ -44,7 +44,11 @@ export default async function PersonalKnowledgePage() {
         initialTags={tags}
         initialRecentDocs={recentDocs}
         initialDocs={docsResult.items}
+        initialDocsTotal={docsResult.total}
+        initialDocsTotalPages={docsResult.totalPages}
         initialConcepts={conceptsResult.items}
+        initialConceptsTotal={conceptsResult.total}
+        initialConceptsTotalPages={conceptsResult.totalPages}
         workspaces={session.workspaces.map((w) => ({
           id: w.id,
           name: w.name,
