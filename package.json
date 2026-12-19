@@ -8,6 +8,7 @@
     "postinstall": "prisma generate",
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-include=\"src/**\" tests/**/*.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:seed": "tsx prisma/seed.ts",
     "db:migrate": "prisma migrate deploy",

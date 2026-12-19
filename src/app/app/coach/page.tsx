@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import "katex/dist/katex.min.css";
 import { requireUser } from "@/lib/auth/session";
 import { getAiCoachWorkspaceData } from "@/actions/analytics";
 import { StudyCoachChat } from "@/components/analytics/StudyCoachChat";

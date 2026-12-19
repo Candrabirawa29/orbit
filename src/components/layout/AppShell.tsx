@@ -5,7 +5,7 @@ import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { ActiveWorkspaceHeaderMeta } from "@/components/layout/WorkspaceSwitcher";
 import { FocusTimerProvider } from "@/components/focus/FocusTimerContext";
 import { MiniFocusFloatingWidget } from "@/components/focus/MiniFocusFloatingWidget";
-import { PictureInPicturePortal } from "@/components/focus/PictureInPicturePortal";
+import { DeferredPipPortal } from "@/components/focus/DeferredPipPortal";
 import { GlobalErrorInterceptor } from "@/components/audit/GlobalErrorInterceptor";
 
 interface AppShellProps {
@@ -29,7 +29,7 @@ export function AppShell({ session, activeWorkspace, children }: AppShellProps) 
           </main>
         </div>
         <MiniFocusFloatingWidget />
-        <PictureInPicturePortal />
+        <DeferredPipPortal />
         <MobileBottomNav session={session} activeWorkspace={activeWorkspace} />
       </div>
     </FocusTimerProvider>

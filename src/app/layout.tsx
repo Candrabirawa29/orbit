@@ -7,7 +7,6 @@ import {
   buildThemeCssVariables,
   getPublishedSiteTheme,
 } from "@/lib/platform/config-loader";
-import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const geistSans = Geist({
