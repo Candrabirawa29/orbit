@@ -381,4 +381,32 @@ describe("AI Study Analyst: Markdown/LaTeX, Mode Coach, Unlimited Admin, Chat Pe
     assert.ok(!html.includes('href="/home/focus" target="_blank"'));
     assert.ok(html.includes('href="https://example.com" target="_blank"'));
   });
+
+  test("21. SafeMarkdown & StudyCoachChat terisolasi dari re-render tiap ketikan (React.memo)", () => {
+    const safeMarkdownSource = fs.readFileSync(
+      path.join(process.cwd(), "src/components/glossary/SafeMarkdown.tsx"),
+      "utf-8"
+    );
+    const chatSource = fs.readFileSync(
+      path.join(process.cwd(), "src/components/analytics/StudyCoachChat.tsx"),
+      "utf-8"
+    );
+
+    assert.strictEqual(typeof SafeMarkdown, "object", "SafeMarkdown harus dibungkus React.memo");
+    assert.ok(safeMarkdownSource.includes("React.memo"), "SafeMarkdown.tsx harus memakai React.memo");
+    assert.ok(
+      safeMarkdownSource.includes("const REMARK_PLUGINS") &&
+        safeMarkdownSource.includes("const REHYPE_PLUGINS") &&
+        safeMarkdownSource.includes("const MARKDOWN_COMPONENTS"),
+      "Plugin dan components Markdown harus di-hoist ke module level"
+    );
+    assert.ok(
+      chatSource.includes("const StudyCoachComposer = React.memo("),
+      "Input composer harus diisolasi dalam StudyCoachComposer (React.memo)"
+    );
+    assert.ok(
+      chatSource.includes("const ChatMessageItem = React.memo("),
+      "Baris pesan harus dimemoize dalam ChatMessageItem (React.memo)"
+    );
+  });
 });

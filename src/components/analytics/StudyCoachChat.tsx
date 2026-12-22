@@ -91,6 +91,299 @@ function mapHistoryToMessages(items: AiChatMessageDto[]): ChatMessage[] {
   }));
 }
 
+interface MessageEditBoxProps {
+  initialText: string;
+  isLoading: boolean;
+  onCancel: () => void;
+  onSubmit: (text: string) => void;
+}
+
+function MessageEditBox({
+  initialText,
+  isLoading,
+  onCancel,
+  onSubmit,
+}: MessageEditBoxProps) {
+  const [editDraft, setEditDraft] = React.useState(initialText);
+
+  const handleSubmit = () => {
+    const cleaned = editDraft.trim();
+    if (!cleaned || isLoading) return;
+    onSubmit(cleaned);
+  };
+
+  return (
+    <div className="w-full max-w-[88%] sm:max-w-[80%] rounded-2xl border border-border bg-card p-3.5 space-y-2.5 shadow-xs">
+      <Textarea
+        value={editDraft}
+        onChange={(e) => setEditDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            handleSubmit();
+          } else if (e.key === "Escape") {
+            onCancel();
+          }
+        }}
+        rows={2}
+        className="text-sm min-h-[60px] max-h-40 resize-y"
+        autoFocus
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-muted-foreground">
+          Jawaban setelah pesan ini akan dibuat ulang
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onCancel}
+            className="h-7 px-2.5 text-xs gap-1"
+          >
+            <X className="h-3 w-3" />
+            Batal
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!editDraft.trim() || isLoading}
+            onClick={handleSubmit}
+            className="h-7 px-2.5 text-xs gap-1"
+          >
+            <Check className="h-3 w-3" />
+            Simpan &amp; Kirim
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ChatMessageItemProps {
+  message: ChatMessage;
+  isEditing: boolean;
+  canRetry: boolean;
+  isCopied: boolean;
+  isLoading: boolean;
+  onStartEdit: (msg: ChatMessage) => void;
+  onCancelEdit: () => void;
+  onSubmitEdit: (msgId: string, text: string) => void;
+  onRetry: (msgId: string) => void;
+  onCopy: (msg: ChatMessage) => void;
+}
+
+const ChatMessageItem = React.memo(function ChatMessageItem({
+  message: m,
+  isEditing,
+  canRetry,
+  isCopied,
+  isLoading,
+  onStartEdit,
+  onCancelEdit,
+  onSubmitEdit,
+  onRetry,
+  onCopy,
+}: ChatMessageItemProps) {
+  if (m.role === "user") {
+    return (
+      <div className="group flex justify-end">
+        {isEditing ? (
+          <MessageEditBox
+            initialText={m.content}
+            isLoading={isLoading}
+            onCancel={onCancelEdit}
+            onSubmit={(cleaned) => onSubmitEdit(m.id, cleaned)}
+          />
+        ) : (
+          <div className="max-w-[86%] sm:max-w-[78%] space-y-1">
+            <div className="rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">
+              {m.content}
+            </div>
+            <div className="flex items-center justify-end gap-2.5 px-1 text-[11px] text-muted-foreground">
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => onStartEdit(m)}
+                className="inline-flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground disabled:opacity-40 cursor-pointer transition"
+                title="Edit pesan dan buat ulang jawaban"
+              >
+                <Pencil className="h-3 w-3" />
+                <span>Edit</span>
+              </button>
+              <span className="font-mono text-[10px]">{m.timestamp}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Assistant message — unboxed Claude / ChatGPT editorial prose
+  return (
+    <div className="group space-y-1.5">
+      <div className="text-[11px] font-medium text-muted-foreground">
+        Orbit Coach
+      </div>
+      <div className="text-sm leading-relaxed text-foreground">
+        {m.content ? (
+          <SafeMarkdown
+            content={m.content}
+            className="text-sm leading-relaxed text-foreground space-y-2.5"
+          />
+        ) : (
+          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.2s]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.1s]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce" />
+            </span>
+            <span>Menyusun respons...</span>
+          </span>
+        )}
+      </div>
+
+      {m.content && (
+        <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => onCopy(m)}
+            className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
+            title="Salin jawaban"
+          >
+            {isCopied ? (
+              <>
+                <Check className="h-3 w-3" />
+                <span>Tersalin</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3 w-3" />
+                <span>Salin</span>
+              </>
+            )}
+          </button>
+
+          {canRetry && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => onRetry(m.id)}
+              className="inline-flex items-center gap-1 hover:text-foreground disabled:opacity-40 cursor-pointer transition-colors"
+              title="Minta AI menjawab ulang (Retry)"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Coba lagi</span>
+            </button>
+          )}
+
+          <span className="font-mono text-[10px] ml-auto">{m.timestamp}</span>
+        </div>
+      )}
+    </div>
+  );
+});
+
+interface StudyCoachComposerProps {
+  isLoading: boolean;
+  socraticMode: boolean;
+  includeNotes: boolean;
+  onToggleSocratic: () => void;
+  onToggleNotes: () => void;
+  onSend: (text: string) => Promise<void> | void;
+}
+
+const StudyCoachComposer = React.memo(function StudyCoachComposer({
+  isLoading,
+  socraticMode,
+  includeNotes,
+  onToggleSocratic,
+  onToggleNotes,
+  onSend,
+}: StudyCoachComposerProps) {
+  const [input, setInput] = React.useState("");
+
+  const handleSubmit = () => {
+    const trimmed = input.trim();
+    if (!trimmed || isLoading) return;
+    setInput("");
+    void onSend(trimmed);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
+  return (
+    <div className="pt-2 shrink-0 max-w-3xl mx-auto w-full">
+      <div className="rounded-2xl border border-border bg-card p-3 shadow-xs focus-within:border-foreground/35 transition-colors">
+        <Textarea
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Tanyakan materi, evaluasi belajar, atau bedah catatan..."
+          disabled={isLoading}
+          className="min-h-[44px] max-h-36 resize-none border-0 bg-transparent p-1 text-sm shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
+          rows={1}
+        />
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={socraticMode}
+              onClick={onToggleSocratic}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                socraticMode
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              }`}
+              title="Bimbing bertahap lewat pertanyaan tanpa langsung memberi jawaban akhir"
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              <span>Mode Sokratik</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={includeNotes}
+              onClick={onToggleNotes}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                includeNotes
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              }`}
+              title="Izinkan AI membaca catatan & konsep Ruang Pengetahuan Anda untuk pesan ini"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Pakai Catatan</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span className="hidden sm:inline text-[10px] text-muted-foreground">
+              Shift + Enter baris baru
+            </span>
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!input.trim() || isLoading}
+              size="icon"
+              className="h-8 w-8 rounded-full shrink-0"
+              aria-label="Kirim pesan"
+            >
+              <ArrowUp className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export function StudyCoachChat({
   userName,
   preferences,
@@ -106,7 +399,6 @@ export function StudyCoachChat({
     COACH: mapHistoryToMessages(initialHistory.coach),
   }));
   const [quota, setQuota] = React.useState<AiQuotaStatusDto>(initialQuota);
-  const [input, setInput] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
   const [includeNotes, setIncludeNotes] = React.useState(false);
@@ -114,7 +406,6 @@ export function StudyCoachChat({
   const [isConsentUpdating, setIsConsentUpdating] = React.useState(false);
   const [isMemoryOpen, setIsMemoryOpen] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
-  const [editingText, setEditingText] = React.useState("");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
     preferences.aiMemoryEnabled ?? false
@@ -122,6 +413,15 @@ export function StudyCoachChat({
   const [userMemory, setUserMemory] = React.useState<AiUserMemory>(() =>
     normalizeAiMemory(preferences.aiMemory)
   );
+
+  const historiesRef = React.useRef(histories);
+  const isLoadingRef = React.useRef(isLoading);
+  React.useEffect(() => {
+    historiesRef.current = histories;
+  }, [histories]);
+  React.useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
 
   const messagesContainerRef = React.useRef<HTMLDivElement>(null);
   const isAtBottomRef = React.useRef<boolean>(true);
@@ -239,7 +539,7 @@ export function StudyCoachChat({
         userMessageId,
         forceIncludeNotes,
       } = params;
-      const previousHistory = histories[sendMode];
+      const previousHistory = historiesRef.current[sendMode];
       const botMsgId = generateClientUuid();
       const nowTime = formatMessageTime();
 
@@ -358,13 +658,21 @@ export function StudyCoachChat({
         setIsLoading(false);
       }
     },
-    [histories, includeNotes, socraticMode]
+    [includeNotes, socraticMode]
   );
 
+  const handleToggleSocratic = React.useCallback(() => {
+    setSocraticMode((prev) => !prev);
+  }, []);
+
+  const handleToggleNotes = React.useCallback(() => {
+    setIncludeNotes((prev) => !prev);
+  }, []);
+
   const handleSendMessage = React.useCallback(
-    async (textToSend?: string, opts?: { forceIncludeNotes?: boolean }) => {
-      const text = (textToSend || input).trim();
-      if (!text || isLoading) return;
+    async (textToSend: string, opts?: { forceIncludeNotes?: boolean }) => {
+      const text = textToSend.trim();
+      if (!text || isLoadingRef.current) return;
 
       const sendMode = activeMode;
       const userMsgId = generateClientUuid();
@@ -375,10 +683,8 @@ export function StudyCoachChat({
         timestamp: formatMessageTime(),
       };
 
-      const existingMessages = histories[sendMode];
-      setInput("");
+      const existingMessages = historiesRef.current[sendMode];
       setEditingMessageId(null);
-      setEditingText("");
 
       await runAiTurn({
         sendMode,
@@ -388,60 +694,59 @@ export function StudyCoachChat({
         forceIncludeNotes: opts?.forceIncludeNotes,
       });
     },
-    [input, isLoading, activeMode, histories, runAiTurn]
+    [activeMode, runAiTurn]
   );
 
-  const handleStartEdit = (msg: ChatMessage) => {
-    if (isLoading || msg.role !== "user") return;
+  const handleStartEdit = React.useCallback((msg: ChatMessage) => {
+    if (isLoadingRef.current || msg.role !== "user") return;
     setEditingMessageId(msg.id);
-    setEditingText(msg.content);
-  };
+  }, []);
 
-  const handleCancelEdit = () => {
+  const handleCancelEdit = React.useCallback(() => {
     setEditingMessageId(null);
-    setEditingText("");
-  };
+  }, []);
 
-  const handleSubmitEdit = React.useCallback(async () => {
-    if (!editingMessageId || isLoading) return;
-    const cleaned = editingText.trim();
-    if (!cleaned) {
-      toast.error("Pesan yang diedit tidak boleh kosong.");
-      return;
-    }
+  const handleSubmitEdit = React.useCallback(
+    async (targetId: string, rawText: string) => {
+      if (!targetId || isLoadingRef.current) return;
+      const cleaned = rawText.trim();
+      if (!cleaned) {
+        toast.error("Pesan yang diedit tidak boleh kosong.");
+        return;
+      }
 
-    const sendMode = activeMode;
-    const list = histories[sendMode];
-    const idx = list.findIndex((m) => m.id === editingMessageId);
-    if (idx === -1) {
+      const sendMode = activeMode;
+      const list = historiesRef.current[sendMode];
+      const idx = list.findIndex((m) => m.id === targetId);
+      if (idx === -1) {
+        setEditingMessageId(null);
+        return;
+      }
+
+      const editedUserMsg: ChatMessage = {
+        ...list[idx],
+        content: cleaned,
+        timestamp: formatMessageTime(),
+      };
+      const nextHistoryBeforeBot = [...list.slice(0, idx), editedUserMsg];
+
       setEditingMessageId(null);
-      return;
-    }
 
-    const targetId = editingMessageId;
-    const editedUserMsg: ChatMessage = {
-      ...list[idx],
-      content: cleaned,
-      timestamp: formatMessageTime(),
-    };
-    const nextHistoryBeforeBot = [...list.slice(0, idx), editedUserMsg];
-
-    setEditingMessageId(null);
-    setEditingText("");
-
-    await runAiTurn({
-      sendMode,
-      action: "edit",
-      targetMessageId: targetId,
-      nextHistoryBeforeBot,
-    });
-  }, [editingMessageId, editingText, isLoading, activeMode, histories, runAiTurn]);
+      await runAiTurn({
+        sendMode,
+        action: "edit",
+        targetMessageId: targetId,
+        nextHistoryBeforeBot,
+      });
+    },
+    [activeMode, runAiTurn]
+  );
 
   const handleRetryAnswer = React.useCallback(
     async (assistantMsgId: string) => {
-      if (isLoading) return;
+      if (isLoadingRef.current) return;
       const sendMode = activeMode;
-      const list = histories[sendMode];
+      const list = historiesRef.current[sendMode];
       const idx = list.findIndex((m) => m.id === assistantMsgId);
       if (idx <= 0 || list[idx]?.role !== "assistant" || list[idx - 1]?.role !== "user") {
         toast.error("Pesan sebelumnya tidak ditemukan untuk diulang.");
@@ -449,7 +754,6 @@ export function StudyCoachChat({
       }
 
       setEditingMessageId(null);
-      setEditingText("");
 
       await runAiTurn({
         sendMode,
@@ -458,10 +762,10 @@ export function StudyCoachChat({
         nextHistoryBeforeBot: list.slice(0, idx),
       });
     },
-    [isLoading, activeMode, histories, runAiTurn]
+    [activeMode, runAiTurn]
   );
 
-  const handleCopyMessage = async (msg: ChatMessage) => {
+  const handleCopyMessage = React.useCallback(async (msg: ChatMessage) => {
     try {
       await navigator.clipboard.writeText(msg.content);
       setCopiedId(msg.id);
@@ -469,14 +773,7 @@ export function StudyCoachChat({
     } catch {
       toast.error("Gagal menyalin teks.");
     }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  };
+  }, []);
 
   const handleClearHistory = async () => {
     if (!confirm("Mulai obrolan baru dan hapus riwayat percakapan saat ini dari akun Anda?")) {
@@ -493,7 +790,6 @@ export function StudyCoachChat({
         throw new Error(data.error || "Gagal menghapus riwayat percakapan.");
       }
       setEditingMessageId(null);
-      setEditingText("");
       setHistories((prev) => ({
         ...prev,
         [activeMode]: [],
@@ -659,218 +955,39 @@ export function StudyCoachChat({
               </div>
             </div>
           ) : (
-            currentMessages.map((m, index) => {
-              const isEditingThis = m.role === "user" && editingMessageId === m.id;
-              const canRetry =
-                m.role === "assistant" &&
-                Boolean(m.content) &&
-                index > 0 &&
-                currentMessages[index - 1]?.role === "user";
-
-              if (m.role === "user") {
-                return (
-                  <div key={m.id} className="group flex justify-end">
-                    {isEditingThis ? (
-                      <div className="w-full max-w-[88%] sm:max-w-[80%] rounded-2xl border border-border bg-card p-3.5 space-y-2.5 shadow-xs">
-                        <Textarea
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.shiftKey) {
-                              e.preventDefault();
-                              handleSubmitEdit();
-                            } else if (e.key === "Escape") {
-                              handleCancelEdit();
-                            }
-                          }}
-                          rows={2}
-                          className="text-sm min-h-[60px] max-h-40 resize-y"
-                          autoFocus
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-muted-foreground">
-                            Jawaban setelah pesan ini akan dibuat ulang
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={handleCancelEdit}
-                              className="h-7 px-2.5 text-xs gap-1"
-                            >
-                              <X className="h-3 w-3" />
-                              Batal
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={!editingText.trim() || isLoading}
-                              onClick={handleSubmitEdit}
-                              className="h-7 px-2.5 text-xs gap-1"
-                            >
-                              <Check className="h-3 w-3" />
-                              Simpan &amp; Kirim
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="max-w-[86%] sm:max-w-[78%] space-y-1">
-                        <div className="rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">
-                          {m.content}
-                        </div>
-                        <div className="flex items-center justify-end gap-2.5 px-1 text-[11px] text-muted-foreground">
-                          <button
-                            type="button"
-                            disabled={isLoading}
-                            onClick={() => handleStartEdit(m)}
-                            className="inline-flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground disabled:opacity-40 cursor-pointer transition"
-                            title="Edit pesan dan buat ulang jawaban"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            <span>Edit</span>
-                          </button>
-                          <span className="font-mono text-[10px]">{m.timestamp}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
-              // Assistant message — unboxed Claude / ChatGPT editorial prose
-              return (
-                <div key={m.id} className="group space-y-1.5">
-                  <div className="text-[11px] font-medium text-muted-foreground">
-                    Orbit Coach
-                  </div>
-                  <div className="text-sm leading-relaxed text-foreground">
-                    {m.content ? (
-                      <SafeMarkdown
-                        content={m.content}
-                        className="text-sm leading-relaxed text-foreground space-y-2.5"
-                      />
-                    ) : (
-                      <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="inline-flex gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.2s]" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.1s]" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/70 animate-bounce" />
-                        </span>
-                        <span>Menyusun respons...</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {m.content && (
-                    <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyMessage(m)}
-                        className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
-                        title="Salin jawaban"
-                      >
-                        {copiedId === m.id ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            <span>Tersalin</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            <span>Salin</span>
-                          </>
-                        )}
-                      </button>
-
-                      {canRetry && (
-                        <button
-                          type="button"
-                          disabled={isLoading}
-                          onClick={() => handleRetryAnswer(m.id)}
-                          className="inline-flex items-center gap-1 hover:text-foreground disabled:opacity-40 cursor-pointer transition-colors"
-                          title="Minta AI menjawab ulang (Retry)"
-                        >
-                          <RefreshCw className="h-3 w-3" />
-                          <span>Coba lagi</span>
-                        </button>
-                      )}
-
-                      <span className="font-mono text-[10px] ml-auto">{m.timestamp}</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })
+            currentMessages.map((m, index) => (
+              <ChatMessageItem
+                key={m.id}
+                message={m}
+                isEditing={m.role === "user" && editingMessageId === m.id}
+                canRetry={
+                  m.role === "assistant" &&
+                  Boolean(m.content) &&
+                  index > 0 &&
+                  currentMessages[index - 1]?.role === "user"
+                }
+                isCopied={copiedId === m.id}
+                isLoading={isLoading}
+                onStartEdit={handleStartEdit}
+                onCancelEdit={handleCancelEdit}
+                onSubmitEdit={handleSubmitEdit}
+                onRetry={handleRetryAnswer}
+                onCopy={handleCopyMessage}
+              />
+            ))
           )}
           </div>
         </div>
 
         {/* Claude-Style Integrated Composer */}
-        <div className="pt-2 shrink-0 max-w-3xl mx-auto w-full">
-          <div className="rounded-2xl border border-border bg-card p-3 shadow-xs focus-within:border-foreground/35 transition-colors">
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Tanyakan materi, evaluasi belajar, atau bedah catatan..."
-              disabled={isLoading}
-              className="min-h-[44px] max-h-36 resize-none border-0 bg-transparent p-1 text-sm shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
-              rows={1}
-            />
-
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={socraticMode}
-                  onClick={() => setSocraticMode((prev) => !prev)}
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
-                    socraticMode
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                  }`}
-                  title="Bimbing bertahap lewat pertanyaan tanpa langsung memberi jawaban akhir"
-                >
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  <span>Mode Sokratik</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={includeNotes}
-                  onClick={() => setIncludeNotes((prev) => !prev)}
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
-                    includeNotes
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                  }`}
-                  title="Izinkan AI membaca catatan & konsep Ruang Pengetahuan Anda untuk pesan ini"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>Pakai Catatan</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline text-[10px] text-muted-foreground">
-                  Shift + Enter baris baru
-                </span>
-                <Button
-                  type="button"
-                  onClick={() => handleSendMessage()}
-                  disabled={!input.trim() || isLoading}
-                  size="icon"
-                  className="h-8 w-8 rounded-full shrink-0"
-                  aria-label="Kirim pesan"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <StudyCoachComposer
+          isLoading={isLoading}
+          socraticMode={socraticMode}
+          includeNotes={includeNotes}
+          onToggleSocratic={handleToggleSocratic}
+          onToggleNotes={handleToggleNotes}
+          onSend={handleSendMessage}
+        />
       </div>
 
       <AiMemoryDialog
