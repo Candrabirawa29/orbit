@@ -12,6 +12,7 @@ import {
 import {
   getConfiguredProviders,
   parseOpenAiSseLine,
+  resolveTokenGatewayEndpoint,
   runWithProviderFallback,
   toGeminiToolDeclarations,
   toOpenAiTools,
@@ -65,9 +66,17 @@ describe("AI Study Analyst: Markdown/LaTeX, Mode Coach, Unlimited Admin, Chat Pe
     assert.ok(coachPrompt.includes("ISOLASI KEAMANAN"));
   });
 
-  test("5. hasUnlimitedAiQuota selalu false jika ENABLE_DEMO_OVERRIDE tidak aktif", () => {
+  test("5. hasUnlimitedAiQuota memberi akses tanpa batas hanya untuk SUPERADMIN (atau demo override)", () => {
     assert.strictEqual(
-      hasUnlimitedAiQuota({ profile: { email: "admin@orbit.local" } }),
+      hasUnlimitedAiQuota({ profile: { email: "owner@orbit.local", platformRole: "SUPERADMIN" } }),
+      true
+    );
+    assert.strictEqual(
+      hasUnlimitedAiQuota({ profile: { email: "admin@orbit.local", platformRole: "USER" } }),
+      false
+    );
+    assert.strictEqual(
+      hasUnlimitedAiQuota({ profile: { email: "mod@orbit.local", platformRole: "MODERATOR" } }),
       false
     );
     assert.strictEqual(
@@ -77,20 +86,30 @@ describe("AI Study Analyst: Markdown/LaTeX, Mode Coach, Unlimited Admin, Chat Pe
     assert.strictEqual(hasUnlimitedAiQuota(null), false);
   });
 
-  test("6. StudyCoachChat tidak lagi memiliki tombol Pengaturan redundan dan memakai SafeMarkdown + endpoint persistensi DB", () => {
+  test("6. StudyCoachChat tidak lagi memiliki tombol Pengaturan redundan, tidak menampilkan badge/teks unlimited, dan memakai SafeMarkdown + endpoint persistensi DB", () => {
     const chatSource = fs.readFileSync(
       path.join(process.cwd(), "src/components/analytics/StudyCoachChat.tsx"),
       "utf-8"
     );
     assert.ok(!chatSource.includes("openPreferenceDialog"), "Tombol Pengaturan duplikat harus dihapus");
     assert.ok(!chatSource.includes("scrollIntoView"), "Tidak boleh memakai scrollIntoView karena menarik scroll halaman utama");
+    assert.ok(!chatSource.includes("Akses tanpa batas"), "Tidak boleh menampilkan teks/badge Akses tanpa batas");
     assert.ok(chatSource.includes("<SafeMarkdown"), "StudyCoachChat harus merender balasan dengan SafeMarkdown");
     assert.ok(chatSource.includes("DELETE"), "Reset harus menghapus riwayat tersimpan melalui DELETE /api/study-coach");
     assert.ok(!chatSource.includes("PartnerConfigDialog"), "Mode Pacar harus dihapus di Orbit");
   });
 
-  test("7. getConfiguredProviders menyusun rantai fallback Gemini -> Groq -> OpenRouter sesuai env yang terpasang", () => {
+  test("7. getConfiguredProviders menyusun rantai fallback Token Gateway -> Gemini -> Groq -> OpenRouter dan menormalisasi endpoint", () => {
     assert.deepStrictEqual(getConfiguredProviders({}), []);
+    assert.deepStrictEqual(
+      getConfiguredProviders({
+        TOKENGATEWAY_API_KEY: "tg",
+        GEMINI_API_KEY: "g",
+        GROQ_API_KEY: "k",
+        OPENROUTER_API_KEY: "o",
+      }),
+      ["tokengateway", "gemini", "groq", "openrouter"]
+    );
     assert.deepStrictEqual(
       getConfiguredProviders({ GEMINI_API_KEY: "g", GROQ_API_KEY: "k", OPENROUTER_API_KEY: "o" }),
       ["gemini", "groq", "openrouter"]
@@ -98,6 +117,20 @@ describe("AI Study Analyst: Markdown/LaTeX, Mode Coach, Unlimited Admin, Chat Pe
     assert.deepStrictEqual(
       getConfiguredProviders({ GROQ_API_KEY: "k", OPENROUTER_API_KEY: "o" }),
       ["groq", "openrouter"]
+    );
+    assert.strictEqual(
+      resolveTokenGatewayEndpoint({}),
+      "https://tokengateway.dev/v1/chat/completions"
+    );
+    assert.strictEqual(
+      resolveTokenGatewayEndpoint({ TOKENGATEWAY_BASE_URL: "https://custom.tokengateway.dev/v1///" }),
+      "https://custom.tokengateway.dev/v1/chat/completions"
+    );
+    assert.strictEqual(
+      resolveTokenGatewayEndpoint({
+        TOKENGATEWAY_BASE_URL: "https://tokengateway.dev/v1/chat/completions",
+      }),
+      "https://tokengateway.dev/v1/chat/completions"
     );
   });
 

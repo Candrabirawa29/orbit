@@ -4,16 +4,19 @@ import { isDemoOverrideEmail } from "@/lib/limits";
 export type AiPersonaModeType = "COACH";
 
 /**
- * Menentukan apakah sesi saat ini memakai bypass kuota AI untuk demo terotorisasi (`ENABLE_DEMO_OVERRIDE`).
+ * Menentukan apakah sesi saat ini memiliki kuota AI tanpa batas (Platform SUPERADMIN atau demo terotorisasi `ENABLE_DEMO_OVERRIDE`).
  */
 export function hasUnlimitedAiQuota(
   session:
     | {
-        profile?: { email?: string | null } | null;
+        profile?: { email?: string | null; platformRole?: string | null } | null;
       }
     | null
     | undefined
 ): boolean {
+  if (session?.profile?.platformRole === "SUPERADMIN") {
+    return true;
+  }
   return isDemoOverrideEmail(session?.profile?.email);
 }
 

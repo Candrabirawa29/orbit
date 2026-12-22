@@ -348,7 +348,7 @@ export async function POST(req: NextRequest) {
       "X-Ai-Quota-Used": String(quotaCheck.used),
     };
 
-    // 5. Periksa Ketersediaan Minimal 1 API Key Provider (Gemini / Groq / OpenRouter)
+    // 5. Periksa Ketersediaan Minimal 1 API Key Provider (Token Gateway / Gemini / Groq / OpenRouter)
     if (getConfiguredProviders().length === 0) {
       if (action !== "send") {
         return NextResponse.json(
@@ -357,7 +357,7 @@ export async function POST(req: NextRequest) {
         );
       }
       return new Response(
-        "Fitur AI Study Analyst sedang offline karena belum ada API key AI yang terpasang di server (`GEMINI_API_KEY`, `GROQ_API_KEY`, atau `OPENROUTER_API_KEY`). Statistik dan grafik analitik Anda tetap berjalan normal.",
+        "Fitur AI Study Analyst sedang offline karena belum ada API key AI yang terpasang di server (`TOKENGATEWAY_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, atau `OPENROUTER_API_KEY`). Statistik dan grafik analitik Anda tetap berjalan normal.",
         {
           status: 200,
           headers: { "Content-Type": "text/plain; charset=utf-8", ...quotaHeaders },

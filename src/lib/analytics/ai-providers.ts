@@ -11,7 +11,7 @@ import {
   StudyPlanSchema,
 } from "@/lib/analytics/ai-coach";
 
-export type AiProviderId = "gemini" | "groq" | "openrouter";
+export type AiProviderId = "tokengateway" | "gemini" | "groq" | "openrouter";
 
 export interface NormalizedChatMessage {
   role: "user" | "assistant";
@@ -38,7 +38,7 @@ export interface StudyToolSpec {
 }
 
 /**
- * Definisi tunggal seluruh tool read-only AI Study Analyst (dipakai bersama oleh Gemini, Groq, & OpenRouter).
+ * Definisi tunggal seluruh tool read-only AI Study Analyst (dipakai bersama oleh Token Gateway, Gemini, Groq, & OpenRouter).
  */
 export const STUDY_COACH_TOOLS: StudyToolSpec[] = [
   {
@@ -216,8 +216,19 @@ export async function executeStudyTool(
   }
 }
 
+export function resolveTokenGatewayEndpoint(
+  env: Record<string, string | undefined> = process.env
+): string {
+  const raw = (env.TOKENGATEWAY_BASE_URL?.trim() || "https://tokengateway.dev/v1").replace(
+    /\/+$/,
+    ""
+  );
+  return raw.endsWith("/chat/completions") ? raw : `${raw}/chat/completions`;
+}
+
 export function getConfiguredProviders(env: Record<string, string | undefined> = process.env): AiProviderId[] {
   const order: AiProviderId[] = [];
+  if (env.TOKENGATEWAY_API_KEY?.trim()) order.push("tokengateway");
   if (env.GEMINI_API_KEY?.trim()) order.push("gemini");
   if (env.GROQ_API_KEY?.trim()) order.push("groq");
   if (env.OPENROUTER_API_KEY?.trim()) order.push("openrouter");
@@ -412,19 +423,24 @@ interface OpenAiChatResponse {
 }
 
 async function runOpenAiCompatibleProvider(
-  provider: "groq" | "openrouter",
+  provider: "tokengateway" | "groq" | "openrouter",
   params: ProviderGenerationParams,
-  apiKey: string
+  apiKey: string,
+  env: Record<string, string | undefined> = process.env
 ): Promise<ProviderGenerationResult> {
   const endpoint =
-    provider === "groq"
-      ? "https://api.groq.com/openai/v1/chat/completions"
-      : "https://openrouter.ai/api/v1/chat/completions";
+    provider === "tokengateway"
+      ? resolveTokenGatewayEndpoint(env)
+      : provider === "groq"
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://openrouter.ai/api/v1/chat/completions";
 
   const model =
-    provider === "groq"
-      ? process.env.GROQ_MODEL || "openai/gpt-oss-120b"
-      : process.env.OPENROUTER_MODEL || "openrouter/free";
+    provider === "tokengateway"
+      ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash"
+      : provider === "groq"
+        ? env.GROQ_MODEL || "openai/gpt-oss-120b"
+        : env.OPENROUTER_MODEL || "openrouter/free";
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -581,13 +597,26 @@ export async function generateWithAiFallback(
   }
 
   return runWithProviderFallback(providers, async (provider) => {
+    if (provider === "tokengateway") {
+      return runOpenAiCompatibleProvider(
+        "tokengateway",
+        params,
+        env.TOKENGATEWAY_API_KEY!.trim(),
+        env
+      );
+    }
     if (provider === "gemini") {
       return runGeminiProvider(params, env.GEMINI_API_KEY!.trim());
     }
     if (provider === "groq") {
-      return runOpenAiCompatibleProvider("groq", params, env.GROQ_API_KEY!.trim());
+      return runOpenAiCompatibleProvider("groq", params, env.GROQ_API_KEY!.trim(), env);
     }
-    return runOpenAiCompatibleProvider("openrouter", params, env.OPENROUTER_API_KEY!.trim());
+    return runOpenAiCompatibleProvider(
+      "openrouter",
+      params,
+      env.OPENROUTER_API_KEY!.trim(),
+      env
+    );
   });
 }
 
@@ -635,17 +664,28 @@ export async function generateSimpleTextWithAiFallback(
       }
 
       const endpoint =
-        provider === "groq"
-          ? "https://api.groq.com/openai/v1/chat/completions"
-          : "https://openrouter.ai/api/v1/chat/completions";
+        provider === "tokengateway"
+          ? resolveTokenGatewayEndpoint(env)
+          : provider === "groq"
+            ? "https://api.groq.com/openai/v1/chat/completions"
+            : "https://openrouter.ai/api/v1/chat/completions";
       const model =
-        provider === "groq"
-          ? env.GROQ_MODEL || "openai/gpt-oss-120b"
-          : env.OPENROUTER_MODEL || "openrouter/free";
+        provider === "tokengateway"
+          ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash"
+          : provider === "groq"
+            ? env.GROQ_MODEL || "openai/gpt-oss-120b"
+            : env.OPENROUTER_MODEL || "openrouter/free";
+
+      const apiKey =
+        provider === "tokengateway"
+          ? env.TOKENGATEWAY_API_KEY
+          : provider === "groq"
+            ? env.GROQ_API_KEY
+            : env.OPENROUTER_API_KEY;
 
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${(provider === "groq" ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY)!.trim()}`,
+        Authorization: `Bearer ${apiKey!.trim()}`,
       };
       if (provider === "openrouter") {
         headers["HTTP-Referer"] =

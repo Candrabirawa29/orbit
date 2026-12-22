@@ -565,7 +565,7 @@ export function StudyCoachChat({
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5 font-mono tabular-nums">
               {quota.isUnlimited
-                ? "Akses tanpa batas · Riwayat tersimpan"
+                ? "Riwayat tersimpan"
                 : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini · Riwayat tersimpan`}
             </p>
           </div>
