@@ -61,6 +61,7 @@ export const getCurrentSession = cache(async (): Promise<CurrentUserSession> => 
               slug: true,
               type: true,
               isPublic: true,
+              archivedAt: true,
             },
           },
         },
@@ -129,6 +130,7 @@ export const getCurrentSession = cache(async (): Promise<CurrentUserSession> => 
     isPublic: m.workspace.isPublic,
     role: m.role,
     studyShareMode: m.studyShareMode,
+    archivedAt: m.workspace.archivedAt,
   }));
 
   return {

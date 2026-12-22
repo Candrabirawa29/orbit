@@ -83,9 +83,11 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
   };
 
   const labels = getWorkspaceTypeLabels(context.workspace.type);
+  const isWorkspaceArchived = Boolean(context.workspace.archivedAt);
   const canAddAnySchedule =
-    canManageWorkspaceSettings(context) ||
-    (context.role === WorkspaceRole.PJ && context.assignedCourseIds.length > 0);
+    !isWorkspaceArchived &&
+    (canManageWorkspaceSettings(context) ||
+      (context.role === WorkspaceRole.PJ && context.assignedCourseIds.length > 0));
 
   return (
     <div className="space-y-4">
@@ -148,11 +150,13 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
                   </div>
                 ) : (
                   daySchedules.map((item) => {
-                    const canManage = canManageCourse(context, {
-                      id: item.courseId,
-                      workspaceId: context.workspace.id,
-                      kind: "REGULAR",
-                    });
+                    const canManage =
+                      !isWorkspaceArchived &&
+                      canManageCourse(context, {
+                        id: item.courseId,
+                        workspaceId: context.workspace.id,
+                        kind: "REGULAR",
+                      });
                     return (
                       <div
                         key={item.id}
@@ -259,11 +263,13 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
             .filter((s) => s.dayOfWeek === activeMobileDay)
             .sort((a, b) => a.startMinute - b.startMinute)
             .map((item) => {
-              const canManage = canManageCourse(context, {
-                id: item.courseId,
-                workspaceId: context.workspace.id,
-                kind: "REGULAR",
-              });
+              const canManage =
+                !isWorkspaceArchived &&
+                canManageCourse(context, {
+                  id: item.courseId,
+                  workspaceId: context.workspace.id,
+                  kind: "REGULAR",
+                });
               return (
                 <div
                   key={item.id}

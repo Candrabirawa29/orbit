@@ -3,6 +3,12 @@ import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { getWorkspaceRoleMeta, getWorkspaceTypeLabels } from "@/lib/workspace-labels";
+import {
+  getWorkspaceTypePreset,
+  splitActiveAndArchivedWorkspaces,
+} from "@/lib/workspace-modules";
+import { minutesToTimeString } from "@/lib/date";
+import { getWibDayOfWeek } from "@/lib/datetime";
 import { CreateWorkspaceDialog } from "@/components/layout/CreateWorkspaceDialog";
 import { JoinWorkspaceByCodeDialog } from "@/components/layout/JoinWorkspaceByCodeDialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,16 +17,20 @@ import { Button } from "@/components/ui/button";
 import { formatWib } from "@/lib/datetime";
 import { buildVisibleTasksForUserWhere } from "@/lib/tasks/personal-task-logic";
 import {
+  Archive,
   ArrowRight,
   BarChart2,
   BookA,
   Brain,
+  Calendar,
   CheckSquare,
+  Clock,
   FileText,
   FolderKanban,
   Layers,
   Lock,
   Globe,
+  MapPin,
   MessageSquare,
   Timer,
   Wind,
@@ -93,12 +103,18 @@ const PRIORITY_BADGE_CLASS: Record<string, string> = {
 export default async function PersonalHomePage() {
   const session = await requireUser();
   const userId = session.user!.id;
-  const userWorkspaceIds = session.workspaces.map((w) => w.id);
+  const { active: activeWorkspaces, archived: archivedWorkspaces } =
+    splitActiveAndArchivedWorkspaces(session.workspaces);
+  const activeWorkspaceIds = activeWorkspaces.map((w) => w.id);
+  const scheduleWorkspaceIds = activeWorkspaces
+    .filter((w) => getWorkspaceTypePreset(w.type).showTodayScheduleOnPersonalHome)
+    .map((w) => w.id);
+  const todayDow = getWibDayOfWeek();
   const now = new Date();
 
-  const [upcomingTasks, totalDocsCount, dueRecallCount] = await Promise.all([
+  const [upcomingTasks, totalDocsCount, dueRecallCount, todaySchedules] = await Promise.all([
     prisma.task.findMany({
-      where: buildVisibleTasksForUserWhere(userId, userWorkspaceIds, { onlyPending: true }),
+      where: buildVisibleTasksForUserWhere(userId, activeWorkspaceIds, { onlyPending: true }),
       select: {
         id: true,
         title: true,
@@ -120,6 +136,34 @@ export default async function PersonalHomePage() {
         OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
       },
     }),
+    scheduleWorkspaceIds.length > 0
+      ? prisma.courseSchedule.findMany({
+          where: {
+            dayOfWeek: todayDow,
+            course: {
+              workspaceId: { in: scheduleWorkspaceIds },
+              kind: "REGULAR",
+              archivedAt: null,
+              deletedAt: null,
+            },
+          },
+          select: {
+            id: true,
+            startMinute: true,
+            endMinute: true,
+            room: true,
+            course: {
+              select: {
+                id: true,
+                name: true,
+                lecturer: true,
+                workspace: { select: { name: true, slug: true } },
+              },
+            },
+          },
+          orderBy: { startMinute: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -226,23 +270,78 @@ export default async function PersonalHomePage() {
         </div>
       </section>
 
+      {/* Jadwal Hari Ini dari Ruang Tipe Kelas / Asrama Aktif */}
+      {todaySchedules.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold tracking-tight flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              Jadwal Hari Ini ({todaySchedules.length})
+            </h2>
+          </div>
+          <Card className="border-border/80 shadow-xs overflow-hidden">
+            <CardContent className="p-0 divide-y divide-border/60 text-xs">
+              {todaySchedules.map((item) => {
+                const wsSlug = item.course.workspace?.slug;
+                const href = wsSlug
+                  ? `/w/${wsSlug}/materials/${item.course.id}`
+                  : "/app/workspaces";
+                return (
+                  <Link
+                    key={item.id}
+                    href={href}
+                    className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-semibold text-foreground truncate">{item.course.name}</p>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                        {item.course.workspace && <span>{item.course.workspace.name}</span>}
+                        {item.room && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {item.room}
+                          </span>
+                        )}
+                        {item.course.lecturer && (
+                          <span className="truncate">{item.course.lecturer}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="shrink-0 inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-medium text-foreground bg-muted px-2 py-1 rounded-md">
+                      <Clock className="h-3 w-3 text-muted-foreground" />
+                      {minutesToTimeString(item.startMinute)}–{minutesToTimeString(item.endMinute)}
+                    </div>
+                  </Link>
+                );
+              })}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       {/* Ruang Belajar yang Diikuti */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold tracking-tight flex items-center gap-2">
             <FolderKanban className="h-4 w-4 text-primary" />
-            Ruang Kolaborasi Anda ({session.workspaces.length})
+            Ruang Kolaborasi Aktif ({activeWorkspaces.length})
           </h2>
+          <Link
+            href="/app/workspaces"
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Lihat semua →
+          </Link>
         </div>
 
-        {session.workspaces.length === 0 ? (
+        {activeWorkspaces.length === 0 ? (
           <Card className="border-dashed bg-card/60">
             <CardContent className="py-8 flex flex-col items-center text-center space-y-3">
               <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                 <FolderKanban className="h-5 w-5" />
               </div>
               <div className="space-y-1 max-w-md">
-                <p className="text-sm font-semibold">Anda belum tergabung ke ruang belajar mana pun</p>
+                <p className="text-sm font-semibold">Anda belum tergabung ke ruang belajar aktif</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Tidak masalah — Anda bisa langsung memakai Ruang Fokus, Box Breathing, Rutinitas, Knowledge Space, dan AI Coach secara mandiri, atau buat ruang baru untuk kelompok belajar Anda.
                 </p>
@@ -255,7 +354,7 @@ export default async function PersonalHomePage() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {session.workspaces.map((ws) => {
+            {activeWorkspaces.map((ws) => {
               const typeLabels = getWorkspaceTypeLabels(ws.type);
               const roleMeta = getWorkspaceRoleMeta(ws.role);
               return (
@@ -288,6 +387,24 @@ export default async function PersonalHomePage() {
                 </Link>
               );
             })}
+          </div>
+        )}
+
+        {archivedWorkspaces.length > 0 && (
+          <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground font-medium">
+              <Archive className="h-3.5 w-3.5" />
+              Arsip Ruang:
+            </span>
+            {archivedWorkspaces.map((ws) => (
+              <Link
+                key={ws.id}
+                href={`/w/${ws.slug}/materials`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+              >
+                <span className="truncate max-w-[180px]">{ws.name}</span>
+              </Link>
+            ))}
           </div>
         )}
       </section>

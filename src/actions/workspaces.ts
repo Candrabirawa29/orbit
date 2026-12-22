@@ -55,7 +55,7 @@ export async function createWorkspaceAction(data: {
         where: {
           profileId: session.user.id,
           role: WorkspaceRole.OWNER,
-          workspace: { deletedAt: null },
+          workspace: { deletedAt: null, archivedAt: null },
         },
       }),
       getEffectivePlatformQuotaLimits(),
@@ -365,7 +365,7 @@ export async function archiveWorkspaceAction(workspaceId: string) {
 
 export async function unarchiveWorkspaceAction(workspaceId: string) {
   const ctx = await requireWorkspaceContext(workspaceId, [WorkspaceRole.OWNER]);
-  assertCanMutateWorkspace(ctx);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
 
   if (!canDeleteOrArchiveWorkspace(ctx)) {
     throw new Error("Hanya Pemilik ruang yang dapat mengaktifkan kembali ruang.");
@@ -392,7 +392,7 @@ export async function unarchiveWorkspaceAction(workspaceId: string) {
 
 export async function deleteWorkspaceAction(workspaceId: string) {
   const ctx = await requireWorkspaceContext(workspaceId, [WorkspaceRole.OWNER]);
-  assertCanMutateWorkspace(ctx);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
 
   if (!canDeleteOrArchiveWorkspace(ctx)) {
     throw new Error("Hanya Pemilik ruang yang dapat menghapus ruang.");
@@ -419,7 +419,7 @@ export async function deleteWorkspaceAction(workspaceId: string) {
 
 export async function leaveWorkspaceAction(workspaceId: string) {
   const ctx = await requireWorkspaceContext(workspaceId);
-  assertCanMutateWorkspace(ctx);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
 
   if (!canLeaveWorkspace(ctx)) {
     throw new Error(

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createWorkspaceAction } from "@/actions/workspaces";
 import { slugifyWorkspaceName } from "@/lib/workspace-labels";
+import { getWorkspaceTypePreset } from "@/lib/workspace-modules";
 import { WorkspaceType } from "@prisma/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ interface CreateWorkspaceDialogProps {
   triggerVariant?: "default" | "outline" | "ghost" | "secondary";
   triggerSize?: "default" | "sm" | "xs" | "icon";
   triggerClassName?: string;
+  triggerTitle?: string;
 }
 
 export function CreateWorkspaceDialog({
@@ -40,7 +42,9 @@ export function CreateWorkspaceDialog({
   triggerVariant = "default",
   triggerSize = "sm",
   triggerClassName,
+  triggerTitle,
 }: CreateWorkspaceDialogProps) {
+  const isIconOnly = triggerSize === "icon" || !triggerLabel;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -102,10 +106,12 @@ export function CreateWorkspaceDialog({
             type="button"
             variant={triggerVariant}
             size={triggerSize}
+            title={triggerTitle}
+            aria-label={isIconOnly ? triggerTitle || "Buat Ruang Baru" : undefined}
             className={triggerClassName ?? "h-8 text-xs gap-1.5"}
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>{triggerLabel}</span>
+            {!isIconOnly && <span>{triggerLabel}</span>}
           </Button>
         }
       />
@@ -183,6 +189,10 @@ export function CreateWorkspaceDialog({
               </Select>
             </div>
           </div>
+
+          <p className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            {getWorkspaceTypePreset(type).summary}
+          </p>
 
           <div className="space-y-1.5">
             <Label htmlFor="ws-desc" className="text-xs font-medium">

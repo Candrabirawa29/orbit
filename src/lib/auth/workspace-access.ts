@@ -31,6 +31,7 @@ export interface WorkspaceSummary {
   isPublic: boolean;
   role: WorkspaceRole;
   studyShareMode: StudyShareMode;
+  archivedAt?: Date | null;
 }
 
 /**

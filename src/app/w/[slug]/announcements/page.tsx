@@ -50,7 +50,7 @@ export default async function WorkspaceAnnouncementsPage({
             Informasi resmi dan pemberitahuan penting dari pengurus ruang.
           </p>
         </div>
-        {canCreateAnnouncement(ctx) && (
+        {!ctx.workspace.archivedAt && canCreateAnnouncement(ctx) && (
           <CreateAnnouncementDialog workspaceId={ctx.workspace.id} />
         )}
       </div>

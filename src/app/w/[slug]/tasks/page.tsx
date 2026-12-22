@@ -72,7 +72,7 @@ export default async function WorkspaceTasksPage({ params }: WorkspaceTasksPageP
     createdBy: t.createdBy ?? { id: "", name: "Mantan anggota" },
   }));
 
-  const canCreate = canCreateTask(ctx);
+  const canCreate = !ctx.workspace.archivedAt && canCreateTask(ctx);
 
   return (
     <div className="space-y-6">

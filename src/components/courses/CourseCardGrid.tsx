@@ -109,7 +109,8 @@ export function CourseCardGrid({
   const [selectedCourseForPJ, setSelectedCourseForPJ] = React.useState<CourseWithDetails | null>(null);
   const [pjDialogOpen, setPjDialogOpen] = React.useState(false);
 
-  // Belajar Tambahan (Extra Course) state
+  // Belajar Tambahan (Extra Course) & Arsip Matkul/Topik state
+  const [regularSubTab, setRegularSubTab] = React.useState<"active" | "archived">("active");
   const [extraSubTab, setExtraSubTab] = React.useState<"active" | "archived">("active");
   const [createExtraOpen, setCreateExtraOpen] = React.useState(false);
   const [extraName, setExtraName] = React.useState("");
@@ -118,14 +119,16 @@ export function CourseCardGrid({
   const [isCreatingExtra, setIsCreatingExtra] = React.useState(false);
 
   const labels = getWorkspaceTypeLabels(context.workspace.type);
+  const isWorkspaceArchived = Boolean(context.workspace.archivedAt);
   const isAdmin = canManageWorkspaceSettings(context);
-  const allowCreateCourse = canCreateCourse(context);
+  const allowCreateCourse = !isWorkspaceArchived && canCreateCourse(context);
 
   const activeList = courses.filter((c) => !c.archivedAt);
   const archivedList =
     archivedCourses.length > 0 ? archivedCourses : courses.filter((c) => Boolean(c.archivedAt));
 
   const regularCourses = activeList.filter((c) => c.kind !== "EXTRA");
+  const archivedRegularCourses = archivedList.filter((c) => c.kind !== "EXTRA");
   const myActiveExtraCourses = activeList.filter(
     (c) => c.kind === "EXTRA" && (!c.ownerId || c.ownerId === context.user.id)
   );
@@ -219,170 +222,300 @@ export function CourseCardGrid({
     <div className="space-y-10">
       {/* 1. SEKSI MATA KULIAH / MODUL RESMI RUANG */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-base text-foreground">
               Daftar {labels.courseLabel} — {context.workspace.name}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Pilih {labels.courseLabel.toLowerCase()} untuk melihat materi per bab, berkas unduhan, dan penugasan spesifik.
+              Pilih {labels.courseLabel.toLowerCase()} untuk membuka materi per bab, berkas unduhan, dan penugasan spesifik.
             </p>
           </div>
 
-          {allowCreateCourse && (
-            <Button
-              size="sm"
-              onClick={() => setCreateCourseOpen(true)}
-              className="h-8 text-xs gap-1.5 font-medium cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tambah {labels.courseLabel}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(archivedRegularCourses.length > 0 || (isAdmin && !isWorkspaceArchived)) && (
+              <div className="flex items-center p-0.5 rounded-lg bg-muted/60 border text-xs">
+                <button
+                  type="button"
+                  onClick={() => setRegularSubTab("active")}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-all text-xs cursor-pointer ${
+                    regularSubTab === "active"
+                      ? "bg-card text-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Aktif ({regularCourses.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegularSubTab("archived")}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-all text-xs cursor-pointer flex items-center gap-1.5 ${
+                    regularSubTab === "archived"
+                      ? "bg-card text-amber-700 dark:text-amber-400 shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Archive className="h-3 w-3" />
+                  Arsip ({archivedRegularCourses.length})
+                </button>
+              </div>
+            )}
+
+            {allowCreateCourse && (
+              <Button
+                size="sm"
+                onClick={() => setCreateCourseOpen(true)}
+                className="h-8 text-xs gap-1.5 font-medium cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah {labels.courseLabel}
+              </Button>
+            )}
+          </div>
         </div>
 
-        {regularCourses.length === 0 ? (
-          <div className="p-12 text-center border rounded-lg bg-card text-muted-foreground text-xs">
-            Belum ada {labels.courseLabel.toLowerCase()} yang terdaftar di ruang belajar ini.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {regularCourses.map((course) => {
-              const canManage = canManageCourse(context, course);
+        {regularSubTab === "active" ? (
+          regularCourses.length === 0 ? (
+            <div className="p-12 text-center border rounded-lg bg-card text-muted-foreground text-xs">
+              Belum ada {labels.courseLabel.toLowerCase()} aktif di ruang belajar ini.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {regularCourses.map((course) => {
+                const canManage = !isWorkspaceArchived && canManageCourse(context, course);
 
-              return (
-                <Card
-                  key={course.id}
-                  className="flex flex-col justify-between hover:shadow-md transition-all border group bg-card"
-                >
-                  <CardHeader className="p-4 pb-2 space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                          <BookOpen className="h-4 w-4" />
+                return (
+                  <Card
+                    key={course.id}
+                    className="flex flex-col justify-between hover:shadow-md transition-all border group bg-card"
+                  >
+                    <CardHeader className="p-4 pb-2 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="p-1.5 rounded-md bg-primary/10 text-primary">
+                            <BookOpen className="h-4 w-4" />
+                          </div>
+                          {course.code && (
+                            <Badge variant="outline" className="text-[10px] font-mono">
+                              {course.code}
+                            </Badge>
+                          )}
                         </div>
-                        {course.code && (
-                          <Badge variant="outline" className="text-[10px] font-mono">
-                            {course.code}
-                          </Badge>
+
+                        {canManage && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground cursor-pointer">
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end" className="text-xs">
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setSelectedCourseForEdit(course);
+                                  setEditCourseOpen(true);
+                                }}
+                                className="gap-2 text-xs"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                                Edit {labels.courseLabel}
+                              </DropdownMenuItem>
+
+                              {isAdmin && (
+                                <>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setSelectedCourseForPJ(course);
+                                      setPjDialogOpen(true);
+                                    }}
+                                    className="gap-2 text-xs"
+                                  >
+                                    <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                                    Atur PJ {labels.courseLabel}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleArchiveCourse(course.id, course.name)}
+                                    className="gap-2 text-xs text-amber-700 dark:text-amber-400 focus:text-amber-700"
+                                  >
+                                    <Archive className="h-3.5 w-3.5" />
+                                    Arsipkan {labels.courseLabel}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteCourse(course.id, course.name)}
+                                    className="gap-2 text-xs text-red-600 focus:text-red-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    Hapus {labels.courseLabel}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         )}
                       </div>
 
-                      {canManage && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground cursor-pointer">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            }
-                          />
-                          <DropdownMenuContent align="end" className="text-xs">
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setSelectedCourseForEdit(course);
-                                setEditCourseOpen(true);
-                              }}
-                              className="gap-2 text-xs"
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                              Edit Mata Kuliah
-                            </DropdownMenuItem>
+                      <CardTitle className="text-sm font-bold leading-snug group-hover:text-primary transition-colors line-clamp-1">
+                        {course.name}
+                      </CardTitle>
 
-                            {isAdmin && (
-                              <>
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setSelectedCourseForPJ(course);
-                                    setPjDialogOpen(true);
-                                  }}
-                                  className="gap-2 text-xs"
-                                >
-                                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                                  Atur PJ Mata Kuliah
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteCourse(course.id, course.name)}
-                                  className="gap-2 text-xs text-red-600 focus:text-red-600"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  Hapus Mata Kuliah
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                    </div>
-
-                    <CardTitle className="text-sm font-bold leading-snug group-hover:text-primary transition-colors line-clamp-1">
-                      {course.name}
-                    </CardTitle>
-
-                    {course.lecturer && (
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <User className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{course.lecturer}</span>
-                      </div>
-                    )}
-                  </CardHeader>
-
-                  <CardContent className="p-4 pt-1 pb-3 space-y-3 text-xs flex-1">
-                    {course.description && (
-                      <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                        {course.description}
-                      </p>
-                    )}
-
-                    {/* PJ List */}
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                        Penanggung Jawab (PJ)
-                      </span>
-                      {course.pjs.length === 0 ? (
-                        <span className="text-[11px] text-muted-foreground italic">
-                          Belum ditetapkan
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {course.pjs.map((pj) => (
-                            <Badge
-                              key={pj.user.id}
-                              variant="secondary"
-                              className="text-[10px] font-normal py-0 h-4 bg-muted text-foreground"
-                            >
-                              {pj.user.name || pj.user.email?.split("@")[0] || "Anggota"}
-                            </Badge>
-                          ))}
+                      {course.lecturer && (
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <User className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{course.lecturer}</span>
                         </div>
                       )}
-                    </div>
-                  </CardContent>
+                    </CardHeader>
 
-                  <CardFooter className="p-4 pt-2 border-t flex items-center justify-between bg-muted/10 text-xs">
-                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                      <span className="flex items-center gap-1" title="Jumlah Materi">
-                        <FileText className="h-3.5 w-3.5" />
-                        {course._count.materials} Materi
-                      </span>
-                      <span className="flex items-center gap-1" title="Jumlah Tugas">
-                        <CheckSquare className="h-3.5 w-3.5" />
-                        {course._count.tasks} Tugas
-                      </span>
+                    <CardContent className="p-4 pt-1 pb-3 space-y-3 text-xs flex-1">
+                      {course.description && (
+                        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                          {course.description}
+                        </p>
+                      )}
+
+                      {/* PJ List */}
+                      <div className="space-y-1 pt-1">
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                          Penanggung Jawab (PJ)
+                        </span>
+                        {course.pjs.length === 0 ? (
+                          <span className="text-[11px] text-muted-foreground italic">
+                            Belum ditetapkan
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {course.pjs.map((pj) => (
+                              <Badge
+                                key={pj.user.id}
+                                variant="secondary"
+                                className="text-[10px] font-normal py-0 h-4 bg-muted text-foreground"
+                              >
+                                {pj.user.name || pj.user.email?.split("@")[0] || "Anggota"}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+
+                    <CardFooter className="p-4 pt-2 border-t flex items-center justify-between bg-muted/10 text-xs">
+                      <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                        <span className="flex items-center gap-1" title="Jumlah Materi">
+                          <FileText className="h-3.5 w-3.5" />
+                          {course._count.materials} Materi
+                        </span>
+                        <span className="flex items-center gap-1" title="Jumlah Tugas">
+                          <CheckSquare className="h-3.5 w-3.5" />
+                          {course._count.tasks} Tugas
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/w/${context.workspace.slug}/materials/${course.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        Buka {labels.courseLabel}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+          )
+        ) : archivedRegularCourses.length === 0 ? (
+          <div className="p-10 text-center border border-dashed rounded-xl bg-card/50 text-muted-foreground text-xs space-y-1.5">
+            <Archive className="h-6 w-6 text-muted-foreground/50 mx-auto" />
+            <p className="font-medium text-foreground">
+              Belum ada {labels.courseLabel.toLowerCase()} di arsip
+            </p>
+            <p className="text-[11px] max-w-md mx-auto">
+              Saat semester berakhir, arsipkan {labels.courseLabel.toLowerCase()} agar tidak
+              mengganggu daftar aktif namun seluruh materinya tetap bisa dibuka kembali.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {archivedRegularCourses.map((course) => (
+              <Card
+                key={course.id}
+                className="flex flex-col justify-between border bg-card/85 hover:border-foreground/30 transition-colors"
+              >
+                <CardHeader className="p-4 pb-2 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                        <Archive className="h-4 w-4" />
+                      </div>
+                      {course.code && (
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {course.code}
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"
+                      >
+                        Arsip
+                      </Badge>
                     </div>
 
-                    <Link
-                      href={`/w/${context.workspace.slug}/materials/${course.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                    >
-                      Buka {labels.courseLabel}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </CardFooter>
-                </Card>
-              );
-            })}
+                    {isAdmin && !isWorkspaceArchived && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleUnarchiveCourse(course.id, course.name)}
+                        className="h-7 text-xs gap-1 cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Pulihkan
+                      </Button>
+                    )}
+                  </div>
+
+                  <CardTitle className="text-sm font-bold leading-snug line-clamp-1">
+                    {course.name}
+                  </CardTitle>
+
+                  {course.lecturer && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <User className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{course.lecturer}</span>
+                    </div>
+                  )}
+
+                  {course.archivedAt && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Diarsipkan {formatDateIndo(course.archivedAt)}
+                    </p>
+                  )}
+                </CardHeader>
+
+                <CardFooter className="p-4 pt-2 border-t flex items-center justify-between bg-muted/10 text-xs mt-2">
+                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <FileText className="h-3.5 w-3.5" />
+                      {course._count.materials} Materi
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <CheckSquare className="h-3.5 w-3.5" />
+                      {course._count.tasks} Tugas
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/w/${context.workspace.slug}/materials/${course.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
+                  >
+                    Buka Materi
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </CardFooter>
+              </Card>
+            ))}
           </div>
         )}
       </div>
@@ -430,14 +563,16 @@ export function CourseCardGrid({
               </button>
             </div>
 
-            <Button
-              size="sm"
-              onClick={() => setCreateExtraOpen(true)}
-              className="h-8 text-xs gap-1.5 font-medium cursor-pointer shrink-0"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tambah Topik Mandiri
-            </Button>
+            {!isWorkspaceArchived && (
+              <Button
+                size="sm"
+                onClick={() => setCreateExtraOpen(true)}
+                className="h-8 text-xs gap-1.5 font-medium cursor-pointer shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah Topik Mandiri
+              </Button>
+            )}
           </div>
         </div>
 
@@ -509,7 +644,7 @@ export function CourseCardGrid({
                                 )}
                               </div>
 
-                              {(canManage || canArchive) && (
+                              {!isWorkspaceArchived && (canManage || canArchive) && (
                                 <DropdownMenu>
                                   <DropdownMenuTrigger
                                     render={
@@ -752,15 +887,17 @@ export function CourseCardGrid({
                           )}
                         </div>
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleUnarchiveCourse(course.id, course.name)}
-                          className="h-7 text-xs gap-1 text-primary hover:text-primary cursor-pointer"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          Pulihkan
-                        </Button>
+                        {!isWorkspaceArchived && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleUnarchiveCourse(course.id, course.name)}
+                            className="h-7 text-xs gap-1 text-primary hover:text-primary cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Pulihkan
+                          </Button>
+                        )}
                       </div>
 
                       <CardTitle className="text-sm font-bold leading-snug line-clamp-1">
@@ -811,7 +948,7 @@ export function CourseCardGrid({
       </div>
 
       {/* Dialogs */}
-      {isAdmin && (
+      {isAdmin && !isWorkspaceArchived && (
         <CourseDialog
           workspaceId={context.workspace.id}
           courseLabel={labels.courseLabel}

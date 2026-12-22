@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { Archive } from "lucide-react";
+import { WorkspaceRole } from "@prisma/client";
 import {
   getCurrentSession,
   getPublicWorkspacePreview,
@@ -15,6 +17,7 @@ import {
 import { isPlatformStaffRole } from "@/lib/platform/permissions";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { WorkspaceMobileTabs } from "@/components/workspace/WorkspaceSubnav";
 import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +48,7 @@ export default async function WorkspaceLayout({
 
   if (isMember) {
     const ctx = await requireWorkspaceContext(slug);
+    const isArchived = Boolean(ctx.workspace.archivedAt);
     return (
       <AppShell
         session={session}
@@ -54,8 +58,35 @@ export default async function WorkspaceLayout({
           slug: ctx.workspace.slug,
           type: ctx.workspace.type,
           role: ctx.role,
+          archivedAt: ctx.workspace.archivedAt ? ctx.workspace.archivedAt.toISOString() : null,
         }}
       >
+        <WorkspaceMobileTabs
+          slug={ctx.workspace.slug}
+          type={ctx.workspace.type}
+          role={ctx.role}
+          workspaceName={ctx.workspace.name}
+          isArchived={isArchived}
+        />
+        {isArchived && (
+          <div className="mb-5 rounded-xl border border-amber-300/60 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/25 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 min-w-0">
+              <Archive className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                <strong>Mode Arsip (Baca-Saja):</strong> Ruang ini telah berlalu. Seluruh mata
+                kuliah, materi, dan catatan tetap dapat dibuka kembali kapan saja.
+              </span>
+            </div>
+            {ctx.role === WorkspaceRole.OWNER && (
+              <Link
+                href={`/w/${ctx.workspace.slug}/manage/settings`}
+                className="shrink-0 font-semibold text-amber-900 dark:text-amber-200 underline underline-offset-4 hover:opacity-80"
+              >
+                Kelola Status
+              </Link>
+            )}
+          </div>
+        )}
         {children}
       </AppShell>
     );

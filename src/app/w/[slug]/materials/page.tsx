@@ -1,17 +1,21 @@
+import Link from "next/link";
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getValidatedWorkspacePageContext } from "@/lib/auth/workspace-page";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
-import { canCreateCourse } from "@/lib/auth/rbac";
+import { canCreateCourse, canUploadMaterial } from "@/lib/auth/rbac";
 import { getWorkspaceTypeLabels } from "@/lib/workspace-labels";
+import { workspaceHasModule } from "@/lib/workspace-modules";
 import { CourseCardGrid } from "@/components/courses/CourseCardGrid";
-import { WeeklySchedule } from "@/components/courses/WeeklySchedule";
 import { CourseDialog } from "@/components/courses/CourseDialog";
+import { UploadMaterialDialog } from "@/components/materials/UploadMaterialDialog";
+import { buttonVariants } from "@/components/ui/button";
+import { Calendar } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Materi & Jadwal Ruang",
+  title: "Materi & Arsip Ruang",
 };
 
 interface WorkspaceMaterialsPageProps {
@@ -25,14 +29,23 @@ export default async function WorkspaceMaterialsPage({
   const ctx = await getValidatedWorkspacePageContext(slug);
   const wsId = ctx.workspace.id;
   const labels = getWorkspaceTypeLabels(ctx.workspace.type);
+  const hasSchedule = workspaceHasModule(ctx.workspace.type, "schedule");
+  const isWorkspaceArchived = Boolean(ctx.workspace.archivedAt);
 
-  const [coursesRaw, archivedCoursesRaw, schedules, memberRows] = await Promise.all([
+  const [coursesRaw, archivedCoursesRaw, memberRows] = await Promise.all([
     prisma.course.findMany({
       where: visibleCoursesWhere(ctx, { workspaceId: wsId, includeArchived: false }),
       include: {
         owner: { select: { id: true, name: true } },
         pjs: { include: { user: { select: { id: true, name: true } } } },
-        _count: { select: { materials: { where: { deletedAt: null } }, tasks: { where: { deletedAt: null } } } },
+        topics: { select: { id: true, title: true }, orderBy: { order: "asc" } },
+        _count: {
+          select: {
+            materials: { where: { deletedAt: null } },
+            tasks: { where: { deletedAt: null } },
+            topics: true,
+          },
+        },
       },
       orderBy: [{ kind: "asc" }, { name: "asc" }],
     }),
@@ -41,18 +54,15 @@ export default async function WorkspaceMaterialsPage({
       include: {
         owner: { select: { id: true, name: true } },
         pjs: { include: { user: { select: { id: true, name: true } } } },
-        _count: { select: { materials: { where: { deletedAt: null } }, tasks: { where: { deletedAt: null } } } },
+        _count: {
+          select: {
+            materials: { where: { deletedAt: null } },
+            tasks: { where: { deletedAt: null } },
+            topics: true,
+          },
+        },
       },
-      orderBy: { name: "asc" },
-    }),
-    prisma.courseSchedule.findMany({
-      where: {
-        course: { workspaceId: wsId, kind: "REGULAR", archivedAt: null, deletedAt: null },
-      },
-      include: {
-        course: { select: { id: true, name: true, code: true, lecturer: true } },
-      },
-      orderBy: [{ dayOfWeek: "asc" }, { startMinute: "asc" }],
+      orderBy: [{ archivedAt: "desc" }, { name: "asc" }],
     }),
     prisma.workspaceMember.findMany({
       where: { workspaceId: wsId, profile: { isActive: true, deletedAt: null } },
@@ -61,11 +71,10 @@ export default async function WorkspaceMaterialsPage({
     }),
   ]);
 
-  const allCourses = [...coursesRaw, ...archivedCoursesRaw];
-  const regularCoursesForSchedule = coursesRaw
-    .filter((c) => c.kind === "REGULAR")
-    .map((c) => ({ id: c.id, name: c.name, code: c.code }));
   const members = memberRows.map((m) => ({ id: m.profile.id, name: m.profile.name }));
+  const uploadableCourses = coursesRaw
+    .filter((c) => canUploadMaterial(ctx, c))
+    .map((c) => ({ id: c.id, name: c.name, topics: c.topics }));
 
   return (
     <div className="space-y-6">
@@ -75,21 +84,38 @@ export default async function WorkspaceMaterialsPage({
             {labels.courseLabelPlural} — {ctx.workspace.name}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Kelola materi belajar, topik mingguan, dan jadwal rutin ruang ini.
+            {isWorkspaceArchived
+              ? "Arsip baca-saja: buka kembali seluruh mata kuliah dan materi dari ruang ini kapan saja."
+              : "Kelola materi belajar, topik, dan arsip mata kuliah ruang ini di satu tempat."}
           </p>
         </div>
-        {canCreateCourse(ctx) && <CourseDialog workspaceId={wsId} courseLabel={labels.courseLabel} />}
+        <div className="flex flex-wrap shrink-0 items-center gap-2">
+          {hasSchedule && (
+            <Link
+              href={`/w/${ctx.workspace.slug}/schedule`}
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "h-9 text-xs gap-1.5",
+              })}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              Lihat Jadwal
+            </Link>
+          )}
+          {!isWorkspaceArchived && canCreateCourse(ctx) && (
+            <CourseDialog workspaceId={wsId} courseLabel={labels.courseLabel} />
+          )}
+          {!isWorkspaceArchived && uploadableCourses.length > 0 && (
+            <UploadMaterialDialog workspaceId={wsId} courses={uploadableCourses} />
+          )}
+        </div>
       </div>
-
-      <WeeklySchedule
-        context={ctx}
-        schedules={schedules}
-        courses={regularCoursesForSchedule}
-      />
 
       <CourseCardGrid
         context={ctx}
-        courses={allCourses}
+        courses={coursesRaw}
+        archivedCourses={archivedCoursesRaw}
         members={members}
       />
     </div>

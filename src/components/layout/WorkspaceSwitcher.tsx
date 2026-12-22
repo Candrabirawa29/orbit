@@ -23,6 +23,7 @@ export interface ActiveWorkspaceHeaderMeta {
   slug: string;
   type: WorkspaceType;
   role: WorkspaceRole;
+  archivedAt?: string | null;
 }
 
 interface WorkspaceSwitcherProps {

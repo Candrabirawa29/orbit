@@ -11,6 +11,7 @@ import {
   updateWorkspaceSettingsAction,
 } from "@/actions/workspaces";
 import { WorkspaceJoinPolicy, WorkspaceRole, WorkspaceType } from "@prisma/client";
+import { getWorkspaceTypePreset } from "@/lib/workspace-modules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,6 +256,9 @@ export function WorkspaceSettingsClient({
                     </SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground leading-snug pt-0.5">
+                  {getWorkspaceTypePreset(type).summary}
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Kebijakan Bergabung</Label>
@@ -365,29 +369,36 @@ export function WorkspaceSettingsClient({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 pt-2 border-t">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-8 text-xs gap-1.5"
-                disabled={busyAction !== null}
-                onClick={handleArchiveToggle}
-              >
-                <Archive className="h-3.5 w-3.5" />
-                {workspace.archivedAt ? "Aktifkan Ruang" : "Arsipkan Ruang"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                className="h-8 text-xs gap-1.5"
-                disabled={busyAction !== null}
-                onClick={handleDeleteWorkspace}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Hapus Ruang
-              </Button>
+            <div className="space-y-2 pt-2 border-t">
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Mengarsipkan ruang akan memindahkannya ke <strong>Arsip Ruang (Baca-Saja)</strong>:
+                ruang tidak lagi mengganggu jadwal/tugas aktif maupun kuota kepemilikan, namun
+                seluruh mata kuliah dan materinya tetap dapat dibuka kapan saja.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs gap-1.5"
+                  disabled={busyAction !== null}
+                  onClick={handleArchiveToggle}
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  {workspace.archivedAt ? "Aktifkan Ruang" : "Arsipkan Ruang"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  className="h-8 text-xs gap-1.5"
+                  disabled={busyAction !== null}
+                  onClick={handleDeleteWorkspace}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus Ruang
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

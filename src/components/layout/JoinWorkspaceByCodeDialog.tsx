@@ -23,6 +23,7 @@ interface JoinWorkspaceByCodeDialogProps {
   triggerVariant?: "default" | "outline" | "ghost" | "secondary";
   triggerSize?: "default" | "sm" | "xs" | "icon";
   triggerClassName?: string;
+  triggerTitle?: string;
 }
 
 export function JoinWorkspaceByCodeDialog({
@@ -30,7 +31,9 @@ export function JoinWorkspaceByCodeDialog({
   triggerVariant = "outline",
   triggerSize = "sm",
   triggerClassName,
+  triggerTitle,
 }: JoinWorkspaceByCodeDialogProps) {
+  const isIconOnly = triggerSize === "icon" || !triggerLabel;
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [inputVal, setInputVal] = React.useState("");
@@ -84,10 +87,18 @@ export function JoinWorkspaceByCodeDialog({
             type="button"
             variant={triggerVariant}
             size={triggerSize}
+            title={triggerTitle}
+            aria-label={isIconOnly ? triggerTitle || "Gabung via Kode" : undefined}
             className={triggerClassName}
           >
-            <LogIn className="h-3.5 w-3.5" />
-            {triggerLabel}
+            {isIconOnly ? (
+              <KeyRound className="h-3.5 w-3.5" />
+            ) : (
+              <>
+                <LogIn className="h-3.5 w-3.5" />
+                {triggerLabel}
+              </>
+            )}
           </Button>
         }
       />

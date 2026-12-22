@@ -16,6 +16,7 @@ import { WeeklyActivityPoint } from "@/components/dashboard/TasksWeeklyAreaChart
 import { PublicWorkspacePreview } from "@/components/workspace/PublicWorkspacePreview";
 import { WorkspaceGoalCheckInCard } from "@/components/workspace/WorkspaceGoalCheckInCard";
 import { getWorkspaceWeeklyCheckInsAction } from "@/actions/workspace-checkins";
+import { workspaceHasModule } from "@/lib/workspace-modules";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,7 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
   const wsId = ctx.workspace.id;
   const userId = ctx.user.id;
 
+  const showGoalCheckIns = workspaceHasModule(ctx.workspace.type, "goalCheckIns");
   const isManager =
     ctx.role === WorkspaceRole.OWNER ||
     ctx.role === WorkspaceRole.ADMIN ||
@@ -216,7 +218,9 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
       })
     );
 
-    const weeklyCheckIns = await getWorkspaceWeeklyCheckInsAction(wsId);
+    const weeklyCheckIns = showGoalCheckIns
+      ? await getWorkspaceWeeklyCheckInsAction(wsId)
+      : null;
 
     return (
       <div className="space-y-6">
@@ -233,13 +237,13 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
           weeklyActivityData={weeklyActivityData}
           recentActivities={recentActivities}
         />
-        <div className="max-w-6xl mx-auto">
+        {weeklyCheckIns && (
           <WorkspaceGoalCheckInCard
             workspaceId={wsId}
             weekStartKey={weeklyCheckIns.weekStartKey}
             initialItems={weeklyCheckIns.items}
           />
-        </div>
+        )}
       </div>
     );
   }
@@ -309,7 +313,9 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
     else if (diffDays <= 27) week4 += 1;
   }
 
-  const weeklyCheckIns = await getWorkspaceWeeklyCheckInsAction(wsId);
+  const weeklyCheckIns = showGoalCheckIns
+    ? await getWorkspaceWeeklyCheckInsAction(wsId)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -325,13 +331,13 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
           { week: "M4", label: "21–27 Hari", count: week4 },
         ]}
       />
-      <div className="max-w-6xl mx-auto">
+      {weeklyCheckIns && (
         <WorkspaceGoalCheckInCard
           workspaceId={wsId}
           weekStartKey={weeklyCheckIns.weekStartKey}
           initialItems={weeklyCheckIns.items}
         />
-      </div>
+      )}
     </div>
   );
 }

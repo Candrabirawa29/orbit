@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { CurrentUserSession } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import {
-  BarChart2,
   BookA,
+  FolderKanban,
   LayoutDashboard,
   ListTodo,
   Timer,
@@ -18,27 +18,22 @@ interface MobileBottomNavProps {
   activeWorkspace?: ActiveWorkspaceHeaderMeta | null;
 }
 
-export function MobileBottomNav({ session, activeWorkspace }: MobileBottomNavProps) {
+export function MobileBottomNav({ session }: MobileBottomNavProps) {
   const pathname = usePathname();
   if (!session.user || !session.profile) return null;
 
-  const wsBase = activeWorkspace ? `/w/${activeWorkspace.slug}` : null;
-
-  const items = wsBase
-    ? [
-        { href: wsBase, label: "Ruang", icon: LayoutDashboard, exact: true },
-        { href: `${wsBase}/tasks`, label: "Tugas", icon: ListTodo },
-        { href: "/app/focus", label: "Fokus", icon: Timer },
-        { href: `${wsBase}/knowledge`, label: "Catatan", icon: BookA },
-        { href: "/app/analytics", label: "Analitik", icon: BarChart2 },
-      ]
-    : [
-        { href: "/app", label: "Beranda", icon: LayoutDashboard, exact: true },
-        { href: "/app/tasks", label: "Tugas", icon: ListTodo },
-        { href: "/app/focus", label: "Fokus", icon: Timer },
-        { href: "/app/knowledge", label: "Catatan", icon: BookA },
-        { href: "/app/analytics", label: "Analitik", icon: BarChart2 },
-      ];
+  const items = [
+    { href: "/app", label: "Beranda", icon: LayoutDashboard, exact: true },
+    { href: "/app/tasks", label: "Tugas", icon: ListTodo },
+    { href: "/app/focus", label: "Fokus", icon: Timer },
+    { href: "/app/knowledge", label: "Catatan", icon: BookA },
+    {
+      href: "/app/workspaces",
+      label: "Ruang",
+      icon: FolderKanban,
+      matchWorkspaceRoutes: true,
+    },
+  ];
 
   return (
     <nav
@@ -48,9 +43,13 @@ export function MobileBottomNav({ session, activeWorkspace }: MobileBottomNavPro
       <div className="grid grid-cols-5 h-14 px-1">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const isActive = item.matchWorkspaceRoutes
+            ? pathname === "/app/workspaces" ||
+              pathname.startsWith("/app/workspaces/") ||
+              pathname.startsWith("/w/")
+            : item.exact
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
