@@ -11,7 +11,13 @@ import {
   updateWorkspaceSettingsAction,
 } from "@/actions/workspaces";
 import { WorkspaceJoinPolicy, WorkspaceRole, WorkspaceType } from "@prisma/client";
-import { getWorkspaceTypePreset } from "@/lib/workspace-modules";
+import {
+  ALL_WORKSPACE_MODULES,
+  getWorkspaceTypePreset,
+  normalizeEnabledModules,
+  resolveWorkspaceModules,
+  type WorkspaceModuleKey,
+} from "@/lib/workspace-modules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +47,7 @@ interface WorkspaceSettingsClientProps {
     name: string;
     slug: string;
     type: WorkspaceType;
+    enabledModules?: unknown;
     description: string | null;
     isPublic: boolean;
     joinPolicy: WorkspaceJoinPolicy;
@@ -66,6 +73,12 @@ export function WorkspaceSettingsClient({
   const [name, setName] = React.useState(workspace.name);
   const [slug, setSlug] = React.useState(workspace.slug);
   const [type, setType] = React.useState<WorkspaceType>(workspace.type);
+  const [enabledModules, setEnabledModules] = React.useState<WorkspaceModuleKey[]>(() =>
+    resolveWorkspaceModules(workspace.type, workspace.enabledModules)
+  );
+  const [isCustomModules, setIsCustomModules] = React.useState<boolean>(
+    () => normalizeEnabledModules(workspace.enabledModules) !== null
+  );
   const [description, setDescription] = React.useState(workspace.description ?? "");
   const [isPublic, setIsPublic] = React.useState(workspace.isPublic);
   const [joinPolicy, setJoinPolicy] = React.useState<WorkspaceJoinPolicy>(workspace.joinPolicy);
@@ -84,6 +97,7 @@ export function WorkspaceSettingsClient({
         name: name.trim(),
         slug: slug.trim().toLowerCase(),
         type,
+        enabledModules: isCustomModules ? enabledModules : null,
         description: description.trim() || null,
         isPublic,
         joinPolicy,
@@ -234,7 +248,16 @@ export function WorkspaceSettingsClient({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Tipe Ruang</Label>
-                <Select value={type} onValueChange={(v) => v && setType(v as WorkspaceType)}>
+                <Select
+                  value={type}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    const nextType = v as WorkspaceType;
+                    setType(nextType);
+                    setEnabledModules([...getWorkspaceTypePreset(nextType).modules]);
+                    setIsCustomModules(false);
+                  }}
+                >
                   <SelectTrigger className="h-9 text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -296,6 +319,78 @@ export function WorkspaceSettingsClient({
                 maxLength={500}
                 className="text-xs resize-none"
               />
+            </div>
+
+            <div className="rounded-lg border p-3.5 space-y-3 bg-muted/15">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-foreground">
+                    Modul Aktif &amp; Navigasi Ruang
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {isCustomModules
+                      ? "Menggunakan konfigurasi modul kustom untuk ruang ini."
+                      : "Mengikuti preset otomatis tipe ruang."}
+                  </p>
+                </div>
+                {isCustomModules && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[11px] px-2"
+                    onClick={() => {
+                      setEnabledModules([...getWorkspaceTypePreset(type).modules]);
+                      setIsCustomModules(false);
+                    }}
+                  >
+                    Reset ke Preset
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ALL_WORKSPACE_MODULES.map((mod) => {
+                  const checked = enabledModules.includes(mod.key);
+                  return (
+                    <label
+                      key={mod.key}
+                      className={`flex items-start gap-2.5 rounded-lg border p-2.5 cursor-pointer transition-colors ${
+                        checked
+                          ? "border-foreground/30 bg-card"
+                          : "border-border/70 bg-transparent hover:bg-muted/30"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setIsCustomModules(true);
+                          setEnabledModules((prev) => {
+                            if (prev.includes(mod.key)) {
+                              if (prev.length <= 1) {
+                                toast.error("Minimal 1 modul ruang harus tetap aktif.");
+                                return prev;
+                              }
+                              return prev.filter((k) => k !== mod.key);
+                            }
+                            return [...prev, mod.key];
+                          });
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 accent-primary cursor-pointer"
+                      />
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="block text-[11.5px] font-medium text-foreground">
+                          {mod.label}
+                        </span>
+                        <span className="block text-[10.5px] text-muted-foreground leading-snug">
+                          {mod.description}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="rounded-md border p-3 flex items-center justify-between gap-3 bg-muted/20">

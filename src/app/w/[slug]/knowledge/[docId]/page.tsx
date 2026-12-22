@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { getValidatedWorkspacePageContext } from "@/lib/auth/workspace-page";
 import { getSharedStudyDocumentDetail } from "@/lib/knowledge/knowledge-queries";
 import { SharedDocumentViewClient } from "@/components/knowledge/SharedDocumentViewClient";
@@ -34,11 +35,20 @@ export default async function WorkspaceSharedDocDetailPage({
     notFound();
   }
 
+  const sharedRecallCardCount = await prisma.documentTermLink.count({
+    where: {
+      documentId: doc.id,
+      term: { archivedAt: null },
+    },
+  });
+
   return (
     <SharedDocumentViewClient
       doc={doc}
       mode="workspace"
       viewerUserId={ctx.user.id}
+      workspaceId={ctx.workspace.id}
+      sharedRecallCardCount={sharedRecallCardCount}
       backHref={`/w/${ctx.workspace.slug}/knowledge`}
       backLabel={`Kembali ke Knowledge ${ctx.workspace.name}`}
     />

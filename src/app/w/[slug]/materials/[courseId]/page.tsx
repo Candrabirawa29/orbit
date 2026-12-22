@@ -102,9 +102,22 @@ export default async function WorkspaceCourseDetailPage({
               {course.code}
             </Badge>
           )}
+          {course.termLabel && (
+            <Badge variant="secondary" className="text-[10px]">
+              {course.termLabel}
+            </Badge>
+          )}
           <Badge variant="secondary" className="text-[10px]">
             {course.kind === "EXTRA" ? "Topik Tambahan" : labels.courseLabel}
           </Badge>
+          {(course.archivedAt || ctx.workspace.archivedAt) && (
+            <Badge
+              variant="outline"
+              className="text-[10px] border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-300"
+            >
+              Arsip · Baca-Saja
+            </Badge>
+          )}
         </div>
         {course.description && (
           <p className="text-xs text-muted-foreground">{course.description}</p>

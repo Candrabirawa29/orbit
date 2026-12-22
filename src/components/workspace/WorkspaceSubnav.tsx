@@ -13,6 +13,7 @@ interface WorkspaceMobileTabsProps {
   type: WorkspaceType;
   role: WorkspaceRole;
   workspaceName: string;
+  enabledModules?: unknown;
   isArchived?: boolean;
 }
 
@@ -21,11 +22,12 @@ export function WorkspaceMobileTabs({
   type,
   role,
   workspaceName,
+  enabledModules,
   isArchived = false,
 }: WorkspaceMobileTabsProps) {
   const pathname = usePathname();
   const labels = getWorkspaceTypeLabels(type);
-  const items = getWorkspaceNavItems({ slug, type, role });
+  const items = getWorkspaceNavItems({ slug, type, role, enabledModules });
 
   return (
     <div className="md:hidden mb-4 space-y-2 border-b border-border/70 pb-3">

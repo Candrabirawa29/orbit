@@ -29,7 +29,11 @@ export default async function WorkspaceMaterialsPage({
   const ctx = await getValidatedWorkspacePageContext(slug);
   const wsId = ctx.workspace.id;
   const labels = getWorkspaceTypeLabels(ctx.workspace.type);
-  const hasSchedule = workspaceHasModule(ctx.workspace.type, "schedule");
+  const hasSchedule = workspaceHasModule(
+    ctx.workspace.type,
+    "schedule",
+    ctx.workspace.enabledModules
+  );
   const isWorkspaceArchived = Boolean(ctx.workspace.archivedAt);
 
   const [coursesRaw, archivedCoursesRaw, memberRows] = await Promise.all([

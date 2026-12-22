@@ -28,9 +28,11 @@ export interface WorkspaceSummary {
   name: string;
   slug: string;
   type: WorkspaceType;
+  enabledModules?: unknown;
   isPublic: boolean;
   role: WorkspaceRole;
   studyShareMode: StudyShareMode;
+  includeInSchedule?: boolean;
   archivedAt?: Date | null;
 }
 
@@ -49,6 +51,7 @@ export interface WorkspaceSnapshot {
   name: string;
   slug: string;
   type: WorkspaceType;
+  enabledModules?: unknown;
   isPublic: boolean;
   joinPolicy: WorkspaceJoinPolicy;
   archivedAt: Date | null;
@@ -61,6 +64,7 @@ export interface WorkspaceMembershipSnapshot {
   profileId: string;
   role: WorkspaceRole;
   studyShareMode: StudyShareMode;
+  includeInSchedule?: boolean;
 }
 
 /**
@@ -169,6 +173,7 @@ export function resolveWorkspaceAccess(params: {
       name: workspace.name,
       slug: workspace.slug,
       type: workspace.type,
+      enabledModules: workspace.enabledModules,
       isPublic: workspace.isPublic,
       joinPolicy: workspace.joinPolicy,
       archivedAt: workspace.archivedAt,

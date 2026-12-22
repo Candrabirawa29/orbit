@@ -308,6 +308,7 @@ model Workspace {
   name             String
   slug             String              @unique
   type             WorkspaceType       @default(STUDY_GROUP)
+  enabledModules   Json?
   description      String?
   isPublic         Boolean             @default(false) // Privacy by default
   joinPolicy       WorkspaceJoinPolicy @default(INVITE_ONLY)
@@ -349,6 +350,7 @@ model WorkspaceMember {
   profileId          String
   role               WorkspaceRole  @default(MEMBER)
   studyShareMode     StudyShareMode @default(HIDDEN) // Opt-in 2-level privacy
+  includeInSchedule  Boolean        @default(true)
   analyticsConsentAt DateTime?
   joinedAt           DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -414,6 +416,7 @@ model Course {
   code        String?
   description String?
   lecturer    String?
+  termLabel   String?
   kind        CourseKind  @default(REGULAR)
   scope       CourseScope @default(WORKSPACE)
   ownerId     String?

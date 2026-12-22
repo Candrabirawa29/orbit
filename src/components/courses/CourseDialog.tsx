@@ -24,6 +24,7 @@ interface CourseData {
   code?: string | null;
   description?: string | null;
   lecturer?: string | null;
+  termLabel?: string | null;
 }
 
 interface CourseDialogProps {
@@ -54,6 +55,7 @@ export function CourseDialog({
   const [name, setName] = React.useState("");
   const [code, setCode] = React.useState("");
   const [lecturer, setLecturer] = React.useState("");
+  const [termLabel, setTermLabel] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -63,11 +65,13 @@ export function CourseDialog({
         setName(course.name || "");
         setCode(course.code || "");
         setLecturer(course.lecturer || "");
+        setTermLabel(course.termLabel || "");
         setDescription(course.description || "");
       } else {
         setName("");
         setCode("");
         setLecturer("");
+        setTermLabel("");
         setDescription("");
       }
     }
@@ -87,6 +91,7 @@ export function CourseDialog({
           name: name.trim(),
           code: code.trim() || null,
           lecturer: lecturer.trim() || null,
+          termLabel: termLabel.trim() || null,
           description: description.trim() || null,
         });
         toast.success(`${courseLabel} berhasil diperbarui!`);
@@ -98,6 +103,7 @@ export function CourseDialog({
           name: name.trim(),
           code: code.trim() || null,
           lecturer: lecturer.trim() || null,
+          termLabel: termLabel.trim() || null,
           description: description.trim() || null,
         });
         toast.success(`${courseLabel} baru berhasil ditambahkan!`);
@@ -171,6 +177,17 @@ export function CourseDialog({
                   className="h-8 text-xs"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Periode / Semester (Opsional)</Label>
+              <Input
+                placeholder="Contoh: Semester 4 · 2026"
+                value={termLabel}
+                onChange={(e) => setTermLabel(e.target.value)}
+                maxLength={60}
+                className="h-8 text-xs"
+              />
             </div>
 
             <div className="space-y-1">

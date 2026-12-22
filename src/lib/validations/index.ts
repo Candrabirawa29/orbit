@@ -160,6 +160,7 @@ export const createCourseSchema = z.object({
   code: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
   lecturer: z.string().optional().nullable(),
+  termLabel: z.string().trim().max(60, "Label periode maksimal 60 karakter").optional().nullable(),
 });
 
 export const courseScheduleSchema = z.object({
@@ -228,4 +229,20 @@ export const createWorkspaceSchema = z.object({
 
 export const updateWorkspaceSchema = createWorkspaceSchema.partial().extend({
   joinPolicy: z.nativeEnum(WorkspaceJoinPolicy).optional(),
+  enabledModules: z
+    .array(
+      z.enum([
+        "schedule",
+        "materials",
+        "tasks",
+        "announcements",
+        "knowledge",
+        "routines",
+        "goalCheckIns",
+      ])
+    )
+    .min(1, "Minimal 1 modul ruang harus aktif.")
+    .max(7)
+    .nullable()
+    .optional(),
 });

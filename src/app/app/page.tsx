@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { getWorkspaceRoleMeta, getWorkspaceTypeLabels } from "@/lib/workspace-labels";
 import {
-  getWorkspaceTypePreset,
   splitActiveAndArchivedWorkspaces,
+  workspaceHasModule,
 } from "@/lib/workspace-modules";
 import { minutesToTimeString } from "@/lib/date";
 import { getWibDayOfWeek } from "@/lib/datetime";
@@ -107,7 +107,11 @@ export default async function PersonalHomePage() {
     splitActiveAndArchivedWorkspaces(session.workspaces);
   const activeWorkspaceIds = activeWorkspaces.map((w) => w.id);
   const scheduleWorkspaceIds = activeWorkspaces
-    .filter((w) => getWorkspaceTypePreset(w.type).showTodayScheduleOnPersonalHome)
+    .filter(
+      (w) =>
+        workspaceHasModule(w.type, "schedule", w.enabledModules) &&
+        w.includeInSchedule !== false
+    )
     .map((w) => w.id);
   const todayDow = getWibDayOfWeek();
   const now = new Date();

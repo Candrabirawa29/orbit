@@ -49,6 +49,7 @@ const WORKSPACE_NAV_ICONS: Record<
   tasks: CheckSquare,
   announcements: Megaphone,
   knowledge: BookA,
+  routines: Layers,
   settings: Settings,
 };
 
@@ -144,7 +145,12 @@ export function SidebarNav({
     const isSelected = activeWorkspace?.id === ws.id;
     const typeLabels = getWorkspaceTypeLabels(ws.type);
     const navItems = isSelected
-      ? getWorkspaceNavItems({ slug: ws.slug, type: ws.type, role: ws.role })
+      ? getWorkspaceNavItems({
+          slug: ws.slug,
+          type: ws.type,
+          role: ws.role,
+          enabledModules: ws.enabledModules,
+        })
       : [];
 
     return (

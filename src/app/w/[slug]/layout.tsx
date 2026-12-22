@@ -58,6 +58,7 @@ export default async function WorkspaceLayout({
           slug: ctx.workspace.slug,
           type: ctx.workspace.type,
           role: ctx.role,
+          enabledModules: ctx.workspace.enabledModules,
           archivedAt: ctx.workspace.archivedAt ? ctx.workspace.archivedAt.toISOString() : null,
         }}
       >
@@ -66,6 +67,7 @@ export default async function WorkspaceLayout({
           type={ctx.workspace.type}
           role={ctx.role}
           workspaceName={ctx.workspace.name}
+          enabledModules={ctx.workspace.enabledModules}
           isArchived={isArchived}
         />
         {isArchived && (

@@ -60,6 +60,7 @@ export const getCurrentSession = cache(async (): Promise<CurrentUserSession> => 
               name: true,
               slug: true,
               type: true,
+              enabledModules: true,
               isPublic: true,
               archivedAt: true,
             },
@@ -127,9 +128,11 @@ export const getCurrentSession = cache(async (): Promise<CurrentUserSession> => 
     name: m.workspace.name,
     slug: m.workspace.slug,
     type: m.workspace.type,
+    enabledModules: m.workspace.enabledModules,
     isPublic: m.workspace.isPublic,
     role: m.role,
     studyShareMode: m.studyShareMode,
+    includeInSchedule: m.includeInSchedule,
     archivedAt: m.workspace.archivedAt,
   }));
 
@@ -190,6 +193,7 @@ const loadWorkspaceAccessData = cache(async (normalizedTarget: string) => {
       name: true,
       slug: true,
       type: true,
+      enabledModules: true,
       isPublic: true,
       joinPolicy: true,
       archivedAt: true,
@@ -220,6 +224,7 @@ const loadWorkspaceAccessData = cache(async (normalizedTarget: string) => {
         profileId: true,
         role: true,
         studyShareMode: true,
+        includeInSchedule: true,
       },
     }),
     prisma.coursePJ.findMany({

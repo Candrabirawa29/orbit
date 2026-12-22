@@ -7,6 +7,8 @@ import {
   getWorkspaceManageTabs,
   getWorkspaceNavItems,
   getWorkspaceTypePreset,
+  normalizeEnabledModules,
+  resolveWorkspaceModules,
   splitActiveAndArchivedWorkspaces,
   workspaceHasModule,
 } from "../src/lib/workspace-modules";
@@ -133,7 +135,64 @@ describe("Workspace Modules, Read-Only Archive & Unified Navigation", () => {
 
     const courseGrid = readRepoFile("src/components/courses/CourseCardGrid.tsx");
     assert.ok(courseGrid.includes("archivedRegularCourses"));
+    assert.ok(courseGrid.includes("archivedRegularByTerm"));
     assert.ok(courseGrid.includes("Arsipkan {labels.courseLabel}"));
     assert.ok(courseGrid.includes("isWorkspaceArchived"));
+  });
+
+  test("6. Custom enabledModules menimpa preset default dan mendukung modul routines", () => {
+    assert.strictEqual(workspaceHasModule(WorkspaceType.DORM, "routines"), true);
+    assert.strictEqual(workspaceHasModule(WorkspaceType.COMMUNITY, "routines"), true);
+    assert.strictEqual(workspaceHasModule(WorkspaceType.CLASS, "routines"), false);
+
+    assert.deepStrictEqual(normalizeEnabledModules(["invalid", "tasks", "tasks", "routines"]), [
+      "tasks",
+      "routines",
+    ]);
+    assert.strictEqual(normalizeEnabledModules([]), null);
+    assert.deepStrictEqual(
+      resolveWorkspaceModules(WorkspaceType.CLASS, ["materials", "routines"]),
+      ["materials", "routines"]
+    );
+
+    const customClassNav = getWorkspaceNavItems({
+      slug: "if-2b",
+      type: WorkspaceType.CLASS,
+      role: WorkspaceRole.MEMBER,
+      enabledModules: ["materials", "routines"],
+    });
+    assert.deepStrictEqual(
+      customClassNav.map((i) => i.key),
+      ["home", "materials", "routines"]
+    );
+
+    const customCommunityNav = getWorkspaceNavItems({
+      slug: "klub-baca",
+      type: WorkspaceType.COMMUNITY,
+      role: WorkspaceRole.ADMIN,
+      enabledModules: ["announcements", "knowledge"],
+    });
+    assert.deepStrictEqual(
+      customCommunityNav.map((i) => i.key),
+      ["home", "announcements", "knowledge", "settings"]
+    );
+  });
+
+  test("7. CourseDetailTabs mengunci read-only saat arsip & menyediakan Buat Catatan; SharedDocument & Actions lengkap", () => {
+    const detailTabs = readRepoFile("src/components/courses/CourseDetailTabs.tsx");
+    assert.ok(detailTabs.includes("isWorkspaceArchived"));
+    assert.ok(detailTabs.includes("createPersonalNoteFromMaterialAction"));
+    assert.ok(detailTabs.includes("Buat Catatan"));
+
+    const sharedDoc = readRepoFile("src/components/knowledge/SharedDocumentViewClient.tsx");
+    assert.ok(sharedDoc.includes("importSharedDocumentRecallCardsAction"));
+    assert.ok(sharedDoc.includes("Kartu Recall"));
+
+    const wsActions = readRepoFile("src/actions/workspaces.ts");
+    assert.ok(wsActions.includes("toggleWorkspaceScheduleSyncAction"));
+
+    const knowledgeActions = readRepoFile("src/actions/knowledge.ts");
+    assert.ok(knowledgeActions.includes("createPersonalNoteFromMaterialAction"));
+    assert.ok(knowledgeActions.includes("importSharedDocumentRecallCardsAction"));
   });
 });

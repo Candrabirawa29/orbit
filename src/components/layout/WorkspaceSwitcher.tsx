@@ -23,6 +23,7 @@ export interface ActiveWorkspaceHeaderMeta {
   slug: string;
   type: WorkspaceType;
   role: WorkspaceRole;
+  enabledModules?: unknown;
   archivedAt?: string | null;
 }
 

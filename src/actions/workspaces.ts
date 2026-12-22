@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import {
   ActivityAction,
   ActivityScope,
+  Prisma,
   StudyShareMode,
   WorkspaceJoinPolicy,
   WorkspaceRole,
   WorkspaceType,
 } from "@prisma/client";
+import type { WorkspaceModuleKey } from "@/lib/workspace-modules";
 import { prisma } from "@/lib/prisma";
 import {
   assertCanMutate,
@@ -144,6 +146,7 @@ export async function updateWorkspaceSettingsAction(
     name?: string;
     slug?: string;
     type?: WorkspaceType;
+    enabledModules?: WorkspaceModuleKey[] | null;
     description?: string | null;
     isPublic?: boolean;
     joinPolicy?: WorkspaceJoinPolicy;
@@ -188,6 +191,12 @@ export async function updateWorkspaceSettingsAction(
       ...(parsed.name !== undefined ? { name: parsed.name } : {}),
       ...(parsed.slug !== undefined ? { slug: parsed.slug } : {}),
       ...(parsed.type !== undefined ? { type: parsed.type } : {}),
+      ...(parsed.enabledModules !== undefined
+        ? {
+            enabledModules:
+              parsed.enabledModules === null ? Prisma.JsonNull : parsed.enabledModules,
+          }
+        : {}),
       ...(parsed.description !== undefined
         ? { description: parsed.description?.trim() || null }
         : {}),
@@ -259,6 +268,31 @@ export async function toggleStudyShareModeAction(
 
   revalidateWorkspacePaths(ctx.workspace.slug);
   return { success: true, studyShareMode: mode };
+}
+
+export async function toggleWorkspaceScheduleSyncAction(
+  workspaceId: string,
+  includeInSchedule: boolean
+) {
+  const ctx = await requireWorkspaceContext(workspaceId);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
+
+  const nextValue = Boolean(includeInSchedule);
+
+  await prisma.workspaceMember.update({
+    where: {
+      workspaceId_profileId: {
+        workspaceId: ctx.workspace.id,
+        profileId: ctx.user.id,
+      },
+    },
+    data: {
+      includeInSchedule: nextValue,
+    },
+  });
+
+  revalidateWorkspacePaths(ctx.workspace.slug);
+  return { success: true, includeInSchedule: nextValue };
 }
 
 export async function transferWorkspaceOwnershipAction(

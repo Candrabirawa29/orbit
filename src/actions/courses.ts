@@ -274,6 +274,7 @@ export async function createCourseAction(
     code?: string | null;
     description?: string | null;
     lecturer?: string | null;
+    termLabel?: string | null;
   }
 ) {
   const ctx = await requireWorkspaceContext(workspaceId, [
@@ -298,6 +299,7 @@ export async function createCourseAction(
       code: parsed.code || null,
       description: parsed.description || null,
       lecturer: parsed.lecturer || null,
+      termLabel: parsed.termLabel || null,
       kind: CourseKind.REGULAR,
       scope: CourseScope.WORKSPACE,
       ownerId: null,
@@ -339,6 +341,7 @@ export async function updateCourseAction(
     code?: string | null;
     description?: string | null;
     lecturer?: string | null;
+    termLabel?: string | null;
   }
 ) {
   const access = await resolveCourseMutationAccess(courseId, workspaceId);
@@ -364,6 +367,7 @@ export async function updateCourseAction(
       code: parsed.code || null,
       description: parsed.description || null,
       lecturer: parsed.lecturer || null,
+      ...(data.termLabel !== undefined ? { termLabel: parsed.termLabel || null } : {}),
     },
   });
 

@@ -67,6 +67,7 @@ export interface CourseWithDetails {
   code: string | null;
   description: string | null;
   lecturer: string | null;
+  termLabel?: string | null;
   kind?: "REGULAR" | "EXTRA";
   scope?: "WORKSPACE" | "PRIVATE";
   ownerId?: string | null;
@@ -129,6 +130,16 @@ export function CourseCardGrid({
 
   const regularCourses = activeList.filter((c) => c.kind !== "EXTRA");
   const archivedRegularCourses = archivedList.filter((c) => c.kind !== "EXTRA");
+  const archivedRegularByTerm = React.useMemo(() => {
+    const groups = new Map<string, CourseWithDetails[]>();
+    for (const course of archivedRegularCourses) {
+      const label = course.termLabel?.trim() || "Arsip Lainnya";
+      const existing = groups.get(label);
+      if (existing) existing.push(course);
+      else groups.set(label, [course]);
+    }
+    return Array.from(groups.entries());
+  }, [archivedRegularCourses]);
   const myActiveExtraCourses = activeList.filter(
     (c) => c.kind === "EXTRA" && (!c.ownerId || c.ownerId === context.user.id)
   );
@@ -300,6 +311,11 @@ export function CourseCardGrid({
                               {course.code}
                             </Badge>
                           )}
+                          {course.termLabel && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              {course.termLabel}
+                            </Badge>
+                          )}
                         </div>
 
                         {canManage && (
@@ -438,83 +454,95 @@ export function CourseCardGrid({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {archivedRegularCourses.map((course) => (
-              <Card
-                key={course.id}
-                className="flex flex-col justify-between border bg-card/85 hover:border-foreground/30 transition-colors"
-              >
-                <CardHeader className="p-4 pb-2 space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                        <Archive className="h-4 w-4" />
-                      </div>
-                      {course.code && (
-                        <Badge variant="outline" className="text-[10px] font-mono">
-                          {course.code}
-                        </Badge>
-                      )}
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"
-                      >
-                        Arsip
-                      </Badge>
-                    </div>
+          <div className="space-y-6">
+            {archivedRegularByTerm.map(([termName, termCourses]) => (
+              <div key={termName} className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-1.5">
+                  <h3 className="text-xs font-semibold text-foreground">{termName}</h3>
+                  <Badge variant="outline" className="text-[10px] font-mono tabular-nums">
+                    {termCourses.length}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {termCourses.map((course) => (
+                    <Card
+                      key={course.id}
+                      className="flex flex-col justify-between border bg-card/85 hover:border-foreground/30 transition-colors"
+                    >
+                      <CardHeader className="p-4 pb-2 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                              <Archive className="h-4 w-4" />
+                            </div>
+                            {course.code && (
+                              <Badge variant="outline" className="text-[10px] font-mono">
+                                {course.code}
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"
+                            >
+                              Arsip
+                            </Badge>
+                          </div>
 
-                    {isAdmin && !isWorkspaceArchived && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleUnarchiveCourse(course.id, course.name)}
-                        className="h-7 text-xs gap-1 cursor-pointer shrink-0"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        Pulihkan
-                      </Button>
-                    )}
-                  </div>
+                          {isAdmin && !isWorkspaceArchived && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleUnarchiveCourse(course.id, course.name)}
+                              className="h-7 text-xs gap-1 cursor-pointer shrink-0"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Pulihkan
+                            </Button>
+                          )}
+                        </div>
 
-                  <CardTitle className="text-sm font-bold leading-snug line-clamp-1">
-                    {course.name}
-                  </CardTitle>
+                        <CardTitle className="text-sm font-bold leading-snug line-clamp-1">
+                          {course.name}
+                        </CardTitle>
 
-                  {course.lecturer && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <User className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{course.lecturer}</span>
-                    </div>
-                  )}
+                        {course.lecturer && (
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <User className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{course.lecturer}</span>
+                          </div>
+                        )}
 
-                  {course.archivedAt && (
-                    <p className="text-[10px] text-muted-foreground">
-                      Diarsipkan {formatDateIndo(course.archivedAt)}
-                    </p>
-                  )}
-                </CardHeader>
+                        {course.archivedAt && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Diarsipkan {formatDateIndo(course.archivedAt)}
+                          </p>
+                        )}
+                      </CardHeader>
 
-                <CardFooter className="p-4 pt-2 border-t flex items-center justify-between bg-muted/10 text-xs mt-2">
-                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <FileText className="h-3.5 w-3.5" />
-                      {course._count.materials} Materi
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <CheckSquare className="h-3.5 w-3.5" />
-                      {course._count.tasks} Tugas
-                    </span>
-                  </div>
+                      <CardFooter className="p-4 pt-2 border-t flex items-center justify-between bg-muted/10 text-xs mt-2">
+                        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <FileText className="h-3.5 w-3.5" />
+                            {course._count.materials} Materi
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <CheckSquare className="h-3.5 w-3.5" />
+                            {course._count.tasks} Tugas
+                          </span>
+                        </div>
 
-                  <Link
-                    href={`/w/${context.workspace.slug}/materials/${course.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
-                  >
-                    Buka Materi
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </CardFooter>
-              </Card>
+                        <Link
+                          href={`/w/${context.workspace.slug}/materials/${course.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
+                        >
+                          Buka Materi
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}

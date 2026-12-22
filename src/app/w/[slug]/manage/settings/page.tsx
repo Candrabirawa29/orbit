@@ -32,6 +32,7 @@ export default async function WorkspaceManageSettingsPage({
         name: true,
         slug: true,
         type: true,
+        enabledModules: true,
         description: true,
         isPublic: true,
         joinPolicy: true,

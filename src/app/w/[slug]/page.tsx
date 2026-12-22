@@ -69,7 +69,11 @@ export default async function WorkspaceHomePage({ params }: WorkspaceHomePagePro
   const wsId = ctx.workspace.id;
   const userId = ctx.user.id;
 
-  const showGoalCheckIns = workspaceHasModule(ctx.workspace.type, "goalCheckIns");
+  const showGoalCheckIns = workspaceHasModule(
+    ctx.workspace.type,
+    "goalCheckIns",
+    ctx.workspace.enabledModules
+  );
   const isManager =
     ctx.role === WorkspaceRole.OWNER ||
     ctx.role === WorkspaceRole.ADMIN ||

@@ -6,6 +6,7 @@ import { getValidatedWorkspacePageContext } from "@/lib/auth/workspace-page";
 import { getWorkspaceTypeLabels } from "@/lib/workspace-labels";
 import { getWorkspaceTypePreset, workspaceHasModule } from "@/lib/workspace-modules";
 import { WeeklySchedule } from "@/components/courses/WeeklySchedule";
+import { WorkspaceScheduleSyncToggle } from "@/components/workspace/WorkspaceScheduleSyncToggle";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Calendar } from "lucide-react";
@@ -28,7 +29,11 @@ export default async function WorkspaceSchedulePage({
   const wsId = ctx.workspace.id;
   const preset = getWorkspaceTypePreset(ctx.workspace.type);
   const labels = getWorkspaceTypeLabels(ctx.workspace.type);
-  const hasSchedule = workspaceHasModule(ctx.workspace.type, "schedule");
+  const hasSchedule = workspaceHasModule(
+    ctx.workspace.type,
+    "schedule",
+    ctx.workspace.enabledModules
+  );
 
   if (!hasSchedule) {
     const canEditSettings =
@@ -118,16 +123,24 @@ export default async function WorkspaceSchedulePage({
             Jadwal rutin mingguan ruang ini otomatis tersinkron ke bagian Jadwal Hari Ini di Beranda Pribadi anggota.
           </p>
         </div>
-        <Link
-          href={`/w/${ctx.workspace.slug}/materials`}
-          className={buttonVariants({
-            variant: "outline",
-            size: "sm",
-            className: "h-9 text-xs shrink-0",
-          })}
-        >
-          Lihat {labels.courseLabelPlural}
-        </Link>
+        <div className="flex flex-wrap shrink-0 items-center gap-2">
+          {!ctx.workspace.archivedAt && (
+            <WorkspaceScheduleSyncToggle
+              workspaceId={ctx.workspace.id}
+              initialEnabled={ctx.membership.includeInSchedule !== false}
+            />
+          )}
+          <Link
+            href={`/w/${ctx.workspace.slug}/materials`}
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "h-9 text-xs shrink-0",
+            })}
+          >
+            Lihat {labels.courseLabelPlural}
+          </Link>
+        </div>
       </div>
 
       <WeeklySchedule context={ctx} schedules={schedules} courses={regularCourses} />

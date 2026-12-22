@@ -19,6 +19,7 @@ import {
   reorderTopicsAction,
 } from "@/actions/courses";
 import { deleteMaterialAction } from "@/actions/materials";
+import { createPersonalNoteFromMaterialAction } from "@/actions/knowledge";
 import { TopicDialog } from "./TopicDialog";
 import { UploadMaterialDialog } from "@/components/materials/UploadMaterialDialog";
 import { EditMaterialDialog } from "@/components/materials/EditMaterialDialog";
@@ -45,6 +46,8 @@ import {
   RotateCcw,
   Lock,
   Users,
+  NotebookPen,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDateIndo } from "@/lib/date";
@@ -86,6 +89,7 @@ interface CourseDetailTabsProps {
     code: string | null;
     description: string | null;
     lecturer: string | null;
+    termLabel?: string | null;
     kind?: "REGULAR" | "EXTRA";
     scope?: "WORKSPACE" | "PRIVATE";
     ownerId?: string | null;
@@ -128,11 +132,32 @@ export function CourseDetailTabs({
 
   const isExtra = course.kind === "EXTRA";
   const isOwner = context.user.id === course.ownerId;
+  const isWorkspaceArchived = Boolean(context.workspace.archivedAt);
   const isArchived = Boolean(course.archivedAt);
+  const isReadOnly = isWorkspaceArchived || isArchived;
   const isWorkspaceShared = course.scope === "WORKSPACE";
-  const canUploadMat = canUploadMaterial(context, course);
-  const canManageTopics = canManageTopic(context, course);
-  const canArchive = isExtra && canArchiveCourse(context, course);
+  const canUploadMat = !isReadOnly && canUploadMaterial(context, course);
+  const canManageTopics = !isReadOnly && canManageTopic(context, course);
+  const canArchive = !isWorkspaceArchived && canArchiveCourse(context, course);
+  const canAddCourseTask = !isReadOnly && canCreateTask(context);
+  const [creatingNoteId, setCreatingNoteId] = React.useState<string | null>(null);
+
+  const handleCreateNoteFromMaterial = async (materialId: string) => {
+    setCreatingNoteId(materialId);
+    try {
+      const res = await createPersonalNoteFromMaterialAction(context.workspace.id, materialId);
+      if (!res.success || !res.documentId) {
+        toast.error(res.error || "Gagal membuat catatan dari materi.");
+        return;
+      }
+      toast.success("Catatan pribadi dibuat di Ruang Pengetahuan.");
+      router.push(`/app/knowledge/${res.documentId}`);
+    } catch {
+      toast.error("Terjadi kesalahan saat membuat catatan pribadi.");
+    } finally {
+      setCreatingNoteId(null);
+    }
+  };
 
   const handleArchiveCourse = async () => {
     if (
@@ -267,7 +292,7 @@ export function CourseDetailTabs({
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {isExtra && isOwner && (
+            {isExtra && isOwner && !isWorkspaceArchived && (
               <Button
                 size="sm"
                 variant="outline"
@@ -289,16 +314,16 @@ export function CourseDetailTabs({
               </Button>
             )}
 
-            {isExtra && isArchived && canArchive && (
+            {isArchived && canArchive && (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={handleUnarchiveCourse}
                 className="h-8 text-xs gap-1.5 text-primary border-primary/30 hover:bg-primary/5 font-medium cursor-pointer"
-                title="Pulihkan topik ini ke daftar aktif"
+                title="Pulihkan ke daftar aktif"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Pulihkan Topik
+                {isExtra ? "Pulihkan Topik" : "Pulihkan"}
               </Button>
             )}
 
@@ -308,10 +333,10 @@ export function CourseDetailTabs({
                 variant="outline"
                 onClick={handleArchiveCourse}
                 className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-amber-600 border-dashed cursor-pointer"
-                title="Arsipkan topik belajar ini"
+                title="Arsipkan (baca-saja)"
               >
                 <Archive className="h-3.5 w-3.5" />
-                Arsipkan Topik
+                {isExtra ? "Arsipkan Topik" : "Arsipkan"}
               </Button>
             )}
 
@@ -459,7 +484,9 @@ export function CourseDetailTabs({
                             <MaterialCard
                               key={m.id}
                               material={m}
-                              canManage={canManageMaterial({ ...m, course }, context)}
+                              canManage={!isReadOnly && canManageMaterial({ ...m, course }, context)}
+                              isCreatingNote={creatingNoteId === m.id}
+                              onCreateNote={handleCreateNoteFromMaterial}
                               onEdit={(mat) => setEditingMaterial(mat)}
                               onDelete={handleDeleteMaterial}
                               formatFileSize={formatFileSize}
@@ -504,7 +531,9 @@ export function CourseDetailTabs({
                             <MaterialCard
                               key={m.id}
                               material={m}
-                              canManage={canManageMaterial({ ...m, course }, context)}
+                              canManage={!isReadOnly && canManageMaterial({ ...m, course }, context)}
+                              isCreatingNote={creatingNoteId === m.id}
+                              onCreateNote={handleCreateNoteFromMaterial}
                               onEdit={(mat) => setEditingMaterial(mat)}
                               onDelete={handleDeleteMaterial}
                               formatFileSize={formatFileSize}
@@ -525,7 +554,7 @@ export function CourseDetailTabs({
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Daftar Tugas Mata Kuliah {course.name}
               </h3>
-              {canCreateTask(context) && (
+              {canAddCourseTask && (
                 <Button
                   size="sm"
                   onClick={() => setCreateTaskOpen(true)}
@@ -581,7 +610,7 @@ export function CourseDetailTabs({
         }}
       />
 
-      {canCreateTask(context) && (
+      {canAddCourseTask && (
         <TaskFormDialog
           workspaceId={context.workspace.id}
           mode="create"
@@ -598,12 +627,16 @@ export function CourseDetailTabs({
 function MaterialCard({
   material,
   canManage,
+  isCreatingNote,
+  onCreateNote,
   onEdit,
   onDelete,
   formatFileSize,
 }: {
   material: MaterialItem;
   canManage: boolean;
+  isCreatingNote: boolean;
+  onCreateNote: (id: string) => void;
   onEdit: (material: MaterialItem) => void;
   onDelete: (id: string, title: string) => void;
   formatFileSize: (bytes?: number | null) => string | null;
@@ -652,7 +685,24 @@ function MaterialCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+      <div className="flex flex-wrap items-center gap-2 self-end sm:self-center shrink-0">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isCreatingNote}
+          onClick={() => onCreateNote(material.id)}
+          className="h-7 px-2.5 text-[11px] gap-1.5"
+          title="Buat catatan pribadi dari materi ini di Ruang Pengetahuan Anda"
+        >
+          {isCreatingNote ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <NotebookPen className="h-3 w-3" />
+          )}
+          <span>Buat Catatan</span>
+        </Button>
+
         <a
           href={targetUrl}
           target="_blank"

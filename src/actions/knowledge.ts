@@ -1032,3 +1032,215 @@ export async function extractRecallCardsFromNoteAction(
     };
   }
 }
+
+export async function createPersonalNoteFromMaterialAction(
+  workspaceId: string,
+  materialId: string
+): Promise<{ success: boolean; documentId?: string; error?: string }> {
+  const ctx = await requireWorkspaceContext(workspaceId);
+  try {
+    // Tetap diizinkan meski ruang/matkul sudah diarsipkan agar materi lama bisa didalami secara pribadi
+    assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Aksi ditolak." };
+  }
+
+  const material = await prisma.material.findFirst({
+    where: {
+      id: materialId,
+      workspaceId: ctx.workspace.id,
+      deletedAt: null,
+    },
+    include: {
+      course: { select: { name: true, code: true, termLabel: true } },
+      topic: { select: { title: true } },
+    },
+  });
+
+  if (!material) {
+    return { success: false, error: "Materi tidak ditemukan di ruang ini." };
+  }
+
+  const metaBullets: string[] = [
+    `Ruang asal: ${ctx.workspace.name}`,
+    `Mata kuliah / topik: ${material.course?.name ?? "Umum"}${
+      material.course?.code ? ` (${material.course.code})` : ""
+    }${material.course?.termLabel ? ` · ${material.course.termLabel}` : ""}`,
+  ];
+  if (material.topic?.title) {
+    metaBullets.push(`Sub-topik: ${material.topic.title}`);
+  }
+  if (material.externalUrl && material.externalUrl.startsWith("https://")) {
+    metaBullets.push(`Tautan referensi: ${material.externalUrl}`);
+  } else if (material.fileName) {
+    metaBullets.push(`Berkas referensi: ${material.fileName}`);
+  }
+
+  const contentNodes: Array<Record<string, unknown>> = [
+    {
+      type: "heading",
+      attrs: { level: 2 },
+      content: [{ type: "text", text: material.title }],
+    },
+    {
+      type: "bulletList",
+      content: metaBullets.map((text) => ({
+        type: "listItem",
+        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+      })),
+    },
+  ];
+
+  if (material.description?.trim()) {
+    contentNodes.push({
+      type: "paragraph",
+      content: [{ type: "text", text: material.description.trim() }],
+    });
+  }
+
+  contentNodes.push(
+    {
+      type: "heading",
+      attrs: { level: 2 },
+      content: [{ type: "text", text: "Ringkasan & Catatan Pribadi" }],
+    },
+    {
+      type: "paragraph",
+      content: [
+        {
+          type: "text",
+          text: "Tuliskan inti materi, rumus penting, atau pertanyaan untuk Active Recall di sini...",
+        },
+      ],
+    }
+  );
+
+  const contentJson = {
+    type: "doc",
+    content: contentNodes,
+  };
+  const metrics = computeDocumentMetrics(contentJson);
+
+  const created = await prisma.studyDocument.create({
+    data: {
+      ownerId: ctx.user.id,
+      workspaceId: null,
+      courseId: null,
+      title: `Catatan: ${material.title}`.slice(0, 180),
+      type: DocumentType.LECTURE_NOTE,
+      visibility: ContentScope.PRIVATE,
+      publishStatus: ModerationStatus.NONE,
+      content: contentJson as Prisma.InputJsonValue,
+      plainText: metrics.plainText,
+      excerpt: metrics.excerpt,
+      wordCount: metrics.wordCount,
+    },
+    select: { id: true },
+  });
+
+  revalidateKnowledgePaths(created.id);
+  return { success: true, documentId: created.id };
+}
+
+export async function importSharedDocumentRecallCardsAction(
+  workspaceId: string,
+  documentId: string
+): Promise<{
+  success: boolean;
+  importedCount?: number;
+  skippedCount?: number;
+  error?: string;
+}> {
+  const ctx = await requireWorkspaceContext(workspaceId);
+  try {
+    assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Aksi ditolak." };
+  }
+
+  const doc = await prisma.studyDocument.findFirst({
+    where: {
+      id: documentId,
+      workspaceId: ctx.workspace.id,
+      visibility: { in: [ContentScope.WORKSPACE, ContentScope.PUBLIC] },
+      deletedAt: null,
+    },
+    select: { id: true, title: true },
+  });
+
+  if (!doc) {
+    return { success: false, error: "Catatan ruang tidak ditemukan atau tidak dibagikan." };
+  }
+
+  const links = await prisma.documentTermLink.findMany({
+    where: {
+      documentId: doc.id,
+      term: { archivedAt: null },
+    },
+    include: {
+      term: {
+        select: {
+          term: true,
+          termKey: true,
+          shortDefinition: true,
+          body: true,
+          tags: true,
+        },
+      },
+    },
+  });
+
+  if (links.length === 0) {
+    return { success: true, importedCount: 0, skippedCount: 0 };
+  }
+
+  const uniqueByKey = new Map<string, (typeof links)[number]["term"]>();
+  for (const link of links) {
+    if (!uniqueByKey.has(link.term.termKey)) {
+      uniqueByKey.set(link.term.termKey, link.term);
+    }
+  }
+
+  const candidateKeys = Array.from(uniqueByKey.keys());
+  const existing = await prisma.glossaryTerm.findMany({
+    where: {
+      userId: ctx.user.id,
+      termKey: { in: candidateKeys },
+    },
+    select: { termKey: true },
+  });
+  const existingKeySet = new Set(existing.map((e) => e.termKey));
+
+  const toCreate = Array.from(uniqueByKey.values()).filter(
+    (item) => !existingKeySet.has(item.termKey)
+  );
+  const skippedCount = uniqueByKey.size - toCreate.length;
+
+  if (toCreate.length > 0) {
+    await prisma.glossaryTerm.createMany({
+      data: toCreate.map((item) => ({
+        userId: ctx.user.id,
+        workspaceId: null,
+        courseId: null,
+        term: item.term,
+        termKey: item.termKey,
+        shortDefinition: item.shortDefinition,
+        body: item.body,
+        tags: item.tags,
+        source: `Diimpor dari ${doc.title}`.slice(0, 200),
+        verified: false,
+        box: 1,
+        nextReviewAt: null,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  revalidatePath("/app/knowledge");
+  revalidatePath("/app/glossary");
+  return {
+    success: true,
+    importedCount: toCreate.length,
+    skippedCount,
+  };
+}

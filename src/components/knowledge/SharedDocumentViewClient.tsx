@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
+  Brain,
   Check,
   Clock,
   Copy,
@@ -22,7 +23,10 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { forkStudyDocumentAction } from "@/actions/knowledge";
+import {
+  forkStudyDocumentAction,
+  importSharedDocumentRecallCardsAction,
+} from "@/actions/knowledge";
 import { Button } from "@/components/ui/button";
 import { DOCUMENT_TYPE_MAP } from "@/lib/knowledge/knowledge-logic";
 import type { StudyDocumentDetailDto } from "@/lib/knowledge/knowledge-queries";
@@ -32,6 +36,8 @@ interface SharedDocumentViewClientProps {
   doc: StudyDocumentDetailDto;
   mode: "public" | "workspace";
   viewerUserId: string | null;
+  workspaceId?: string;
+  sharedRecallCardCount?: number;
   backHref: string;
   backLabel: string;
 }
@@ -40,11 +46,14 @@ export function SharedDocumentViewClient({
   doc,
   mode,
   viewerUserId,
+  workspaceId,
+  sharedRecallCardCount = 0,
   backHref,
   backLabel,
 }: SharedDocumentViewClientProps) {
   const router = useRouter();
   const [forking, setForking] = useState(false);
+  const [importingCards, setImportingCards] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const typeInfo = DOCUMENT_TYPE_MAP[doc.type];
@@ -89,6 +98,33 @@ export function SharedDocumentViewClient({
       toast.error("Terjadi kesalahan saat menyalin dokumen.");
     } finally {
       setForking(false);
+    }
+  };
+
+  const handleImportCards = async () => {
+    if (!workspaceId) return;
+    setImportingCards(true);
+    try {
+      const res = await importSharedDocumentRecallCardsAction(workspaceId, doc.id);
+      if (!res.success) {
+        toast.error(res.error || "Gagal mengimpor kartu recall.");
+        return;
+      }
+      const imported = res.importedCount ?? 0;
+      const skipped = res.skippedCount ?? 0;
+      if (imported > 0) {
+        toast.success(
+          skipped > 0
+            ? `${imported} kartu recall diimpor ke FSRS pribadimu (${skipped} sudah ada).`
+            : `${imported} kartu recall diimpor ke FSRS pribadimu.`
+        );
+      } else {
+        toast.info("Semua kartu recall dari catatan ini sudah ada di koleksimu.");
+      }
+    } catch {
+      toast.error("Terjadi kesalahan saat mengimpor kartu recall.");
+    } finally {
+      setImportingCards(false);
     }
   };
 
@@ -140,6 +176,27 @@ export function SharedDocumentViewClient({
               <Edit3 className="h-3.5 w-3.5" />
               <span>Edit Catatan Saya</span>
             </Link>
+          )}
+
+          {mode === "workspace" && workspaceId && !isOwner && sharedRecallCardCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleImportCards}
+              disabled={importingCards}
+              className="gap-1.5"
+            >
+              {importingCards ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Brain className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {importingCards
+                  ? "Mengimpor..."
+                  : `Impor ${sharedRecallCardCount} Kartu Recall`}
+              </span>
+            </Button>
           )}
 
           {canFork ? (
