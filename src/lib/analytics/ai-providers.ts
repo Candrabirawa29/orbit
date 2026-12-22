@@ -437,7 +437,7 @@ async function runOpenAiCompatibleProvider(
 
   const model =
     provider === "tokengateway"
-      ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash"
+      ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash-1017"
       : provider === "groq"
         ? env.GROQ_MODEL || "openai/gpt-oss-120b"
         : env.OPENROUTER_MODEL || "openrouter/free";
@@ -671,7 +671,7 @@ export async function generateSimpleTextWithAiFallback(
             : "https://openrouter.ai/api/v1/chat/completions";
       const model =
         provider === "tokengateway"
-          ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash"
+          ? env.TOKENGATEWAY_MODEL?.trim() || "deepseek-v4.1-flash-1017"
           : provider === "groq"
             ? env.GROQ_MODEL || "openai/gpt-oss-120b"
             : env.OPENROUTER_MODEL || "openrouter/free";
