@@ -9,7 +9,8 @@ import {
   canManageTopic,
   canArchiveCourse,
 } from "@/lib/auth/rbac";
-import { CourseScope } from "@prisma/client";
+import { CourseScope, ReportTargetType } from "@prisma/client";
+import { ReportContentButton } from "@/components/reports/ReportContentButton";
 import { useRouter } from "next/navigation";
 import {
   archiveCourseAction,
@@ -497,6 +498,7 @@ export function CourseDetailTabs({
                           topicMaterials.map((m) => (
                             <MaterialCard
                               key={m.id}
+                              workspaceId={context.workspace.id}
                               material={m}
                               canManage={!isReadOnly && canManageMaterial({ ...m, course }, context)}
                               isCreatingNote={creatingNoteId === m.id}
@@ -544,6 +546,7 @@ export function CourseDetailTabs({
                           generalMaterials.map((m) => (
                             <MaterialCard
                               key={m.id}
+                              workspaceId={context.workspace.id}
                               material={m}
                               canManage={!isReadOnly && canManageMaterial({ ...m, course }, context)}
                               isCreatingNote={creatingNoteId === m.id}
@@ -639,6 +642,7 @@ export function CourseDetailTabs({
 }
 
 function MaterialCard({
+  workspaceId,
   material,
   canManage,
   isCreatingNote,
@@ -647,6 +651,7 @@ function MaterialCard({
   onDelete,
   formatFileSize,
 }: {
+  workspaceId: string;
   material: MaterialItem;
   canManage: boolean;
   isCreatingNote: boolean;
@@ -748,6 +753,13 @@ function MaterialCard({
             </>
           )}
         </a>
+
+        <ReportContentButton
+          workspaceId={workspaceId}
+          targetType={ReportTargetType.MATERIAL}
+          targetId={material.id}
+          targetTitle={material.title}
+        />
 
         {canManage && (
           <>
