@@ -16,7 +16,6 @@ import {
   BarChart2,
   BookA,
   BookOpen,
-  Calendar,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -44,7 +43,6 @@ const WORKSPACE_NAV_ICONS: Record<
   React.ComponentType<{ className?: string }>
 > = {
   home: LayoutDashboard,
-  schedule: Calendar,
   materials: BookOpen,
   tasks: CheckSquare,
   announcements: Megaphone,

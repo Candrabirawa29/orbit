@@ -12,7 +12,6 @@ export type WorkspaceModuleKey =
 
 export type WorkspaceNavItemKey =
   | "home"
-  | "schedule"
   | "materials"
   | "tasks"
   | "announcements"
@@ -88,7 +87,7 @@ export const WORKSPACE_TYPE_PRESETS: Record<WorkspaceType, WorkspaceTypePreset> 
   [WorkspaceType.CLASS]: {
     type: WorkspaceType.CLASS,
     modules: ["schedule", "materials", "tasks", "announcements", "knowledge"],
-    navOrder: ["home", "schedule", "materials", "tasks", "announcements", "knowledge"],
+    navOrder: ["home", "materials", "tasks", "announcements", "knowledge"],
     scheduleLabel: "Jadwal Kelas",
     summary:
       "Jadwal mingguan terhubung ke Beranda, Mata Kuliah + Arsip Semester, PJ Matkul, Tugas & Pengumuman.",
@@ -106,7 +105,7 @@ export const WORKSPACE_TYPE_PRESETS: Record<WorkspaceType, WorkspaceTypePreset> 
   [WorkspaceType.DORM]: {
     type: WorkspaceType.DORM,
     modules: ["schedule", "materials", "routines", "announcements", "knowledge", "tasks", "goalCheckIns"],
-    navOrder: ["home", "schedule", "materials", "routines", "announcements", "knowledge", "tasks"],
+    navOrder: ["home", "materials", "routines", "announcements", "knowledge", "tasks"],
     scheduleLabel: "Jadwal Kajian",
     summary:
       "Jadwal kajian rutin, Modul & Pustaka, Template Rutinitas bersama, Pengumuman, Target mingguan & Tugas.",
@@ -183,11 +182,6 @@ export function getWorkspaceNavItems(params: {
 
   const itemMap: Record<Exclude<WorkspaceNavItemKey, "settings">, WorkspaceNavItem> = {
     home: { key: "home", href: base, label: "Beranda", exact: true },
-    schedule: {
-      key: "schedule",
-      href: `${base}/schedule`,
-      label: preset.scheduleLabel ?? "Jadwal",
-    },
     materials: {
       key: "materials",
       href: `${base}/materials`,
@@ -207,7 +201,6 @@ export function getWorkspaceNavItems(params: {
   const added = new Set<string>();
   const candidateOrder: Array<Exclude<WorkspaceNavItemKey, "settings">> = [
     ...preset.navOrder,
-    "schedule",
     "materials",
     "tasks",
     "routines",

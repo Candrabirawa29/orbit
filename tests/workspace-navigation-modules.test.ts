@@ -50,7 +50,7 @@ describe("Workspace Modules, Read-Only Archive & Unified Navigation", () => {
     });
     assert.deepStrictEqual(
       ownerClassNav.map((i) => i.key),
-      ["home", "schedule", "materials", "tasks", "announcements", "knowledge", "settings"]
+      ["home", "materials", "tasks", "announcements", "knowledge", "settings"]
     );
     assert.ok(!ownerClassNav.some((i) => i.href.includes("/manage/tasks")));
     assert.ok(!ownerClassNav.some((i) => i.href.includes("/manage/materials")));
@@ -69,7 +69,7 @@ describe("Workspace Modules, Read-Only Archive & Unified Navigation", () => {
       memberGroupNav.map((i) => i.key),
       ["home", "tasks", "materials", "knowledge", "announcements"]
     );
-    assert.ok(!memberGroupNav.some((i) => i.key === "schedule"));
+    assert.ok(!memberGroupNav.some((i) => i.href.endsWith("/schedule")));
     assert.ok(!memberGroupNav.some((i) => i.key === "settings"));
 
     const pjNav = getWorkspaceNavItems({

@@ -4,7 +4,6 @@ import * as React from "react";
 import { WorkspaceContext } from "@/lib/auth/session";
 import {
   canArchiveCourse,
-  canCreateCourse,
   canManageCourse,
   canManageWorkspaceSettings,
 } from "@/lib/auth/rbac";
@@ -104,7 +103,6 @@ export function CourseCardGrid({
   members,
   context,
 }: CourseCardGridProps) {
-  const [createCourseOpen, setCreateCourseOpen] = React.useState(false);
   const [selectedCourseForEdit, setSelectedCourseForEdit] = React.useState<CourseWithDetails | null>(null);
   const [editCourseOpen, setEditCourseOpen] = React.useState(false);
   const [selectedCourseForPJ, setSelectedCourseForPJ] = React.useState<CourseWithDetails | null>(null);
@@ -122,7 +120,6 @@ export function CourseCardGrid({
   const labels = getWorkspaceTypeLabels(context.workspace.type);
   const isWorkspaceArchived = Boolean(context.workspace.archivedAt);
   const isAdmin = canManageWorkspaceSettings(context);
-  const allowCreateCourse = !isWorkspaceArchived && canCreateCourse(context);
 
   const activeList = courses.filter((c) => !c.archivedAt);
   const archivedList =
@@ -236,7 +233,7 @@ export function CourseCardGrid({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-base text-foreground">
-              Daftar {labels.courseLabel} — {context.workspace.name}
+              Daftar {labels.courseLabel}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               Pilih {labels.courseLabel.toLowerCase()} untuk membuka materi per bab, berkas unduhan, dan penugasan spesifik.
@@ -270,17 +267,6 @@ export function CourseCardGrid({
                   Arsip ({archivedRegularCourses.length})
                 </button>
               </div>
-            )}
-
-            {allowCreateCourse && (
-              <Button
-                size="sm"
-                onClick={() => setCreateCourseOpen(true)}
-                className="h-8 text-xs gap-1.5 font-medium cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Tambah {labels.courseLabel}
-              </Button>
             )}
           </div>
         </div>
@@ -552,12 +538,7 @@ export function CourseCardGrid({
       <div className="space-y-4 pt-6 border-t">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-base text-foreground">Belajar Tambahan (Mandiri)</h2>
-              <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20">
-                Mandiri
-              </Badge>
-            </div>
+            <h2 className="font-semibold text-base text-foreground">Belajar Tambahan (Mandiri)</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               Ruang belajar mandiri di {context.workspace.name}. Catat topik riset, persiapan sertifikasi, atau bagikan silabus belajar ke sesama anggota ruang.
             </p>
@@ -976,16 +957,6 @@ export function CourseCardGrid({
       </div>
 
       {/* Dialogs */}
-      {isAdmin && !isWorkspaceArchived && (
-        <CourseDialog
-          workspaceId={context.workspace.id}
-          courseLabel={labels.courseLabel}
-          mode="create"
-          open={createCourseOpen}
-          onOpenChange={setCreateCourseOpen}
-        />
-      )}
-
       {selectedCourseForEdit && (
         <CourseDialog
           workspaceId={context.workspace.id}
