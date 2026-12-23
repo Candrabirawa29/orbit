@@ -32,6 +32,7 @@ import {
   calculateWeeklyConsistencyScore,
   calculateStudyTrend,
   calculateMedianWeeklyMinutes,
+  buildRollingWeeklyBuckets,
 } from "@/lib/analytics/study-metrics";
 import { getOrCreateStudyPreference } from "@/actions/focus";
 import { getAiQuotaStatus, getAiChatHistory, listAiChatThreads } from "@/lib/analytics/ai-coach";
@@ -350,37 +351,19 @@ export async function getStudyAnalyticsDashboard(
     lastWeekScore,
   });
 
-  // 8. Tren Belajar 4 Minggu dengan Batang Mingguan
-  let week1Minutes = 0;
-  for (let i = 0; i < 7; i++) {
-    const k = offsetDateKey(lastWeekMondayKey, i);
-    week1Minutes += annualMap.get(k)?.minutes || 0;
-  }
-  let week2Minutes = 0;
-  const week2Monday = offsetDateKey(thisWeekMondayKey, -14);
-  for (let i = 0; i < 7; i++) {
-    const k = offsetDateKey(week2Monday, i);
-    week2Minutes += annualMap.get(k)?.minutes || 0;
-  }
-  let week3Minutes = 0;
-  const week3Monday = offsetDateKey(thisWeekMondayKey, -21);
-  for (let i = 0; i < 7; i++) {
-    const k = offsetDateKey(week3Monday, i);
-    week3Minutes += annualMap.get(k)?.minutes || 0;
-  }
-
-  const weeklyBars = [
-    { weekLabel: "M-3", minutes: week3Minutes },
-    { weekLabel: "M-2", minutes: week2Minutes },
-    { weekLabel: "M-1", minutes: week1Minutes },
-    { weekLabel: "Minggu ini", minutes: thisWeekMinutes },
-  ];
+  // 8. Tren Belajar 4 periode 7-hari bergulir (adil di hari apa pun, tidak terpotong Senin)
+  const rollingTrend = buildRollingWeeklyBuckets(
+    streakMinutesMap,
+    todayKey,
+    firstSessionDate ? wibDayKey(firstSessionDate) : null,
+    (k) => formatWib(k, "date-short")
+  );
 
   const trend = calculateStudyTrend(
-    thisWeekMinutes,
-    [week1Minutes, week2Minutes, week3Minutes],
-    weeklyRecords.availableWeeksCount,
-    weeklyBars
+    rollingTrend.currentWindowMinutes,
+    rollingTrend.pastWindowsMinutes,
+    rollingTrend.availableWeeksCount,
+    rollingTrend.weeklyBars
   );
 
   // 9. Saran Target Mingguan dari Median Riwayat User Sendiri (>= 3 minggu)

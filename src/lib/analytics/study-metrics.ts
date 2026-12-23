@@ -295,10 +295,99 @@ export function calculateWeeklyConsistencyScore(input: ConsistencyScoreInput): C
 
 /**
  * Trend Analysis:
- * Compares this week against average of past 4 weeks with +-15% neutral band.
+ * Compares rolling 7-day window against average of past 3 rolling 7-day windows
+ * with +-15% neutral band so comparisons stay fair on any day of the week.
  * If data < 3 weeks: returns "INSUFFICIENT_DATA" with "baru N dari 3 minggu".
  */
 export type TrendDirection = "UP" | "STABLE" | "DOWN" | "INSUFFICIENT_DATA";
+
+export interface WeeklyTrendBar {
+  weekLabel: string;
+  minutes: number;
+  rangeLabel?: string;
+}
+
+export interface RollingWeeklyBucketsResult {
+  currentWindowMinutes: number;
+  pastWindowsMinutes: number[];
+  availableWeeksCount: number;
+  weeklyBars: WeeklyTrendBar[];
+}
+
+export function buildRollingWeeklyBuckets(
+  dailyMinutesMap: Map<string, number>,
+  todayKey: string,
+  firstSessionDateKey?: string | null,
+  formatDateShort?: (dateKey: string) => string
+): RollingWeeklyBucketsResult {
+  const windowDefs = [
+    { weekLabel: "M-3", startOffset: -27, endOffset: -21 },
+    { weekLabel: "M-2", startOffset: -20, endOffset: -14 },
+    { weekLabel: "M-1", startOffset: -13, endOffset: -7 },
+    { weekLabel: "7 hr ini", startOffset: -6, endOffset: 0 },
+  ];
+
+  const windows = windowDefs.map((def) => {
+    const startDateKey = offsetDateKey(todayKey, def.startOffset);
+    const endDateKey = offsetDateKey(todayKey, def.endOffset);
+    let minutes = 0;
+    for (let i = def.startOffset; i <= def.endOffset; i++) {
+      minutes += dailyMinutesMap.get(offsetDateKey(todayKey, i)) || 0;
+    }
+    const rangeLabel = formatDateShort
+      ? `${formatDateShort(startDateKey)}–${formatDateShort(endDateKey)}`
+      : `${startDateKey}..${endDateKey}`;
+    return {
+      weekLabel: def.weekLabel,
+      startDateKey,
+      endDateKey,
+      minutes,
+      rangeLabel,
+    };
+  });
+
+  const weeklyBars: WeeklyTrendBar[] = windows.map((w) => ({
+    weekLabel: w.weekLabel,
+    minutes: w.minutes,
+    rangeLabel: w.rangeLabel,
+  }));
+
+  const currentWindowMinutes = windows[windows.length - 1].minutes;
+  let availableWeeksCount = 0;
+  let pastWindowsMinutes: number[] = [];
+
+  if (firstSessionDateKey === null) {
+    availableWeeksCount = 0;
+    pastWindowsMinutes = [];
+  } else if (typeof firstSessionDateKey === "string") {
+    const activeWindows = windows.filter((w) => w.endDateKey >= firstSessionDateKey);
+    availableWeeksCount = activeWindows.length;
+    pastWindowsMinutes = windows
+      .slice(0, 3)
+      .reverse()
+      .filter((w) => w.endDateKey >= firstSessionDateKey)
+      .map((w) => w.minutes);
+  } else {
+    const earliestIdx = windows.findIndex((w) => w.minutes > 0);
+    if (earliestIdx === -1) {
+      availableWeeksCount = 0;
+      pastWindowsMinutes = [];
+    } else {
+      availableWeeksCount = 4 - earliestIdx;
+      pastWindowsMinutes = [];
+      for (let i = 2; i >= earliestIdx; i--) {
+        pastWindowsMinutes.push(windows[i].minutes);
+      }
+    }
+  }
+
+  return {
+    currentWindowMinutes,
+    pastWindowsMinutes,
+    availableWeeksCount,
+    weeklyBars,
+  };
+}
 
 export interface TrendAnalysisResult {
   direction: TrendDirection;
@@ -307,14 +396,14 @@ export interface TrendAnalysisResult {
   pastAverageMinutes: number;
   label: string;
   availableWeeksCount: number;
-  weeklyBars?: { weekLabel: string; minutes: number }[];
+  weeklyBars?: WeeklyTrendBar[];
 }
 
 export function calculateStudyTrend(
   thisWeekMinutes: number,
   pastWeeksMinutes: number[],
   availableWeeksCount: number,
-  weeklyBars?: { weekLabel: string; minutes: number }[]
+  weeklyBars?: WeeklyTrendBar[]
 ): TrendAnalysisResult {
   if (availableWeeksCount < 3 || pastWeeksMinutes.length === 0) {
     return {
@@ -351,10 +440,10 @@ export function calculateStudyTrend(
 
   if (percentChange > 15) {
     direction = "UP";
-    label = `Meningkat +${percentChange}% dibanding rata-rata 4 minggu terakhir`;
+    label = `Meningkat +${percentChange}% dibanding rata-rata 3 periode 7 hari sebelumnya`;
   } else if (percentChange < -15) {
     direction = "DOWN";
-    label = `Menurun ${percentChange}% dibanding rata-rata 4 minggu terakhir`;
+    label = `Menurun ${percentChange}% dibanding rata-rata 3 periode 7 hari sebelumnya`;
   }
 
   return {

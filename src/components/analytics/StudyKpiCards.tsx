@@ -74,12 +74,12 @@ export function StudyKpiCards({
       ? `sisa ${formatMinutesToHours(remainingMinutes)}`
       : "target tercapai";
 
-  // Visual bars untuk Tren 4 Minggu
+  // Visual bars untuk Tren 4 periode 7 hari bergulir
   const weeklyBars = trend.weeklyBars || [
     { weekLabel: "M-3", minutes: 0 },
     { weekLabel: "M-2", minutes: 0 },
     { weekLabel: "M-1", minutes: 0 },
-    { weekLabel: "Minggu ini", minutes: thisWeekMinutes },
+    { weekLabel: "7 hr ini", minutes: thisWeekMinutes },
   ];
   const maxWeeklyMinutes = Math.max(1, ...weeklyBars.map((b) => b.minutes));
 
@@ -251,7 +251,7 @@ export function StudyKpiCards({
       </Card>
 
       {/* =========================================================================
-          KARTU 3: Tren Belajar (4 Minggu) dengan Pinterest-style mini bars
+          KARTU 3: Tren Belajar (4 periode 7 hari bergulir) dengan Pinterest-style mini bars
          ========================================================================= */}
       <Card className="border border-border/80 bg-card/95 shadow-sm rounded-2xl p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-xs">
         <div>
@@ -260,9 +260,10 @@ export function StudyKpiCards({
             <div className="flex items-center gap-1.5">
               <Badge
                 variant="outline"
+                title="Perbandingan rolling 7 hari terakhir vs rata-rata 3 periode 7 hari sebelumnya agar adil di hari apa pun"
                 className="text-[10px] px-2 py-0.5 font-medium border-indigo-500/30 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10"
               >
-                4 minggu
+                4×7 hari
               </Badge>
               <div className="p-1 rounded-lg bg-indigo-500/10 text-indigo-500">
                 <TrendingUp className="h-3.5 w-3.5" />
@@ -307,7 +308,7 @@ export function StudyKpiCards({
                   </span>
                 </div>
                 <div className="text-[10px] text-muted-foreground truncate mt-1" title={trend.label}>
-                  Rata-rata: {formatMinutesToHours(trend.pastAverageMinutes)}/mgg
+                  Rata-rata: {formatMinutesToHours(trend.pastAverageMinutes)}/7 hr
                 </div>
               </div>
             )}
@@ -324,7 +325,11 @@ export function StudyKpiCards({
                 <div key={idx} className="flex-1 flex flex-col items-center gap-1">
                   <div
                     className="w-full bg-muted/40 rounded-t-md flex items-end justify-center overflow-hidden h-7"
-                    title={`${bar.weekLabel}: ${formatMinutesToHours(bar.minutes)}`}
+                    title={
+                      bar.rangeLabel
+                        ? `${bar.weekLabel} (${bar.rangeLabel}): ${formatMinutesToHours(bar.minutes)}`
+                        : `${bar.weekLabel}: ${formatMinutesToHours(bar.minutes)}`
+                    }
                   >
                     <div
                       style={{ height: `${Math.max(bar.minutes > 0 ? 18 : 0, heightPct)}%` }}
@@ -335,7 +340,7 @@ export function StudyKpiCards({
                       }`}
                     />
                   </div>
-                  <span className={`text-[9px] font-mono leading-none ${isCurrentWeek ? "font-semibold text-cyan-600 dark:text-cyan-400" : "text-muted-foreground"}`}>
+                  <span className={`text-[9px] font-mono leading-none whitespace-nowrap ${isCurrentWeek ? "font-semibold text-cyan-600 dark:text-cyan-400" : "text-muted-foreground"}`}>
                     {bar.weekLabel}
                   </span>
                 </div>

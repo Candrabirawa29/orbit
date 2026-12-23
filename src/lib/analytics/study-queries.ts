@@ -310,9 +310,10 @@ export async function getFirstSessionDate(userId: string): Promise<Date | null> 
 }
 
 /**
- * Mengambil total menit per minggu (Senin - Minggu) untuk minggu-minggu terakhir
- * untuk menghitung tren dan rata-rata 4 minggu sebelumnya.
- * Batas minggu dimulai hari Senin (date_trunc week).
+ * Mengambil total menit per periode 7 hari bergulir (rolling 7-day windows)
+ * yang berakhir hari ini (WIB), agar perbandingan tren tetap adil di hari apa pun
+ * (tidak membandingkan Senin yang baru 1 hari dengan minggu penuh sebelumnya).
+ * bucket_index 0 = [hari ini - 6 .. hari ini], bucket_index 1 = [hari ini - 13 .. hari ini - 7], dst.
  */
 export async function getWeeklyTrendRecords(
   userId: string
@@ -322,18 +323,26 @@ export async function getWeeklyTrendRecords(
   availableWeeksCount: number;
   weeklyRows: { weekStart: string; totalMinutes: number }[];
 }> {
-  // Query 8 minggu terakhir dari trunc week berdasarkan nilai lokal WIB
-  const rows = await prisma.$queryRaw<{ week_start: string; total_minutes: number }[]>(Prisma.sql`
+  const rows = await prisma.$queryRaw<
+    { bucket_index: number; bucket_start: string; total_minutes: number }[]
+  >(Prisma.sql`
+    WITH bucketed AS (
+      SELECT
+        FLOOR(((NOW() AT TIME ZONE 'Asia/Jakarta')::date - (${wibLocal('"startedAt"')})::date) / 7.0)::integer AS bucket_index,
+        "accumulatedSec"
+      FROM "focus_sessions"
+      WHERE "userId" = ${userId}
+        AND ("status" = 'COMPLETED' OR ("status" = 'STOPPED_EARLY' AND "accumulatedSec" > 0))
+        AND ((NOW() AT TIME ZONE 'Asia/Jakarta')::date - (${wibLocal('"startedAt"')})::date) >= 0
+        AND ((NOW() AT TIME ZONE 'Asia/Jakarta')::date - (${wibLocal('"startedAt"')})::date) < 56
+    )
     SELECT
-      to_char(date_trunc('week', ${wibLocal('"startedAt"')}), 'YYYY-MM-DD') AS week_start,
+      bucket_index,
+      to_char(((NOW() AT TIME ZONE 'Asia/Jakarta')::date - ((bucket_index * 7) + 6)), 'YYYY-MM-DD') AS bucket_start,
       ROUND(COALESCE(SUM("accumulatedSec"), 0) / 60.0)::integer AS total_minutes
-    FROM "focus_sessions"
-    WHERE "userId" = ${userId}
-      AND ("status" = 'COMPLETED' OR ("status" = 'STOPPED_EARLY' AND "accumulatedSec" > 0))
-      AND ${wibLocal('"startedAt"')} >= (${wibLocal('NOW()')} - INTERVAL '8 weeks')
-    GROUP BY week_start
-    ORDER BY week_start DESC
-    LIMIT 6;
+    FROM bucketed
+    GROUP BY bucket_index
+    ORDER BY bucket_index ASC;
   `);
 
   if (rows.length === 0) {
@@ -345,18 +354,38 @@ export async function getWeeklyTrendRecords(
     };
   }
 
-  const weeklyRows = rows.map((r) => ({
-    weekStart: r.week_start,
-    totalMinutes: Number(r.total_minutes) || 0,
-  }));
+  const bucketMap = new Map<number, { weekStart: string; totalMinutes: number }>();
+  let maxBucket = 0;
+  for (const r of rows) {
+    const idx = Number(r.bucket_index);
+    if (!Number.isFinite(idx) || idx < 0 || idx >= 8) continue;
+    if (idx > maxBucket) maxBucket = idx;
+    bucketMap.set(idx, {
+      weekStart: r.bucket_start,
+      totalMinutes: Number(r.total_minutes) || 0,
+    });
+  }
 
-  const thisWeekMinutes = Number(rows[0].total_minutes) || 0;
-  const pastWeeks = rows.slice(1, 5).map((r) => Number(r.total_minutes) || 0);
+  const thisWeekMinutes = bucketMap.get(0)?.totalMinutes ?? 0;
+  const pastWeeksMinutes: number[] = [];
+  const pastLimit = Math.min(3, maxBucket);
+  for (let i = 1; i <= pastLimit; i++) {
+    pastWeeksMinutes.push(bucketMap.get(i)?.totalMinutes ?? 0);
+  }
+
+  const weeklyRows: { weekStart: string; totalMinutes: number }[] = [];
+  const rowsLimit = Math.min(5, maxBucket);
+  for (let i = 0; i <= rowsLimit; i++) {
+    const entry = bucketMap.get(i);
+    if (entry) {
+      weeklyRows.push(entry);
+    }
+  }
 
   return {
     thisWeekMinutes,
-    pastWeeksMinutes: pastWeeks,
-    availableWeeksCount: rows.length,
+    pastWeeksMinutes,
+    availableWeeksCount: maxBucket + 1,
     weeklyRows,
   };
 }

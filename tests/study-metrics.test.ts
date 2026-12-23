@@ -5,6 +5,8 @@ import {
   calculateWeeklyConsistencyScore,
   calculateStudyTrend,
   calculateMedianWeeklyMinutes,
+  buildRollingWeeklyBuckets,
+  offsetDateKey,
 } from "../src/lib/analytics/study-metrics";
 
 describe("Tolerant Streak Algorithm", () => {
@@ -257,5 +259,74 @@ describe("Median Weekly Target Recommendation", () => {
   test("Poin 7: Menghitung median untuk data genap (>= 4 minggu)", () => {
     // [100, 400, 200, 300] -> terurut: [100, 200, 300, 400] -> median (200 + 300) / 2 = 250
     assert.strictEqual(calculateMedianWeeklyMinutes([100, 400, 200, 300]), 250);
+  });
+});
+
+describe("Rolling 7-Day Study Trend Buckets", () => {
+  test("Hari Senin tetap adil: 0 menit hari ini dibandingkan 6 hari sebelumnya vs 3 blok 7 hari penuh", () => {
+    const today = "2026-12-28"; // Senin
+    const dailyMap = new Map<string, number>();
+    for (let i = 1; i <= 27; i++) {
+      dailyMap.set(offsetDateKey(today, -i), 60);
+    }
+    dailyMap.set(today, 0);
+
+    const rolling = buildRollingWeeklyBuckets(dailyMap, today, "2026-11-01");
+    assert.strictEqual(rolling.currentWindowMinutes, 360);
+    assert.deepStrictEqual(rolling.pastWindowsMinutes, [420, 420, 420]);
+    assert.strictEqual(rolling.availableWeeksCount, 4);
+    assert.strictEqual(rolling.weeklyBars[3].weekLabel, "7 hr ini");
+    assert.strictEqual(rolling.weeklyBars[3].rangeLabel, "2026-12-22..2026-12-28");
+
+    const trend = calculateStudyTrend(
+      rolling.currentWindowMinutes,
+      rolling.pastWindowsMinutes,
+      rolling.availableWeeksCount,
+      rolling.weeklyBars
+    );
+    assert.strictEqual(trend.percentChange, -14);
+    assert.strictEqual(trend.direction, "STABLE");
+  });
+
+  test("Mengecualikan periode sebelum sesi pertama pengguna", () => {
+    const today = "2026-12-23";
+    const dailyMap = new Map<string, number>();
+    // M-3 ends on 2026-12-02, so firstSessionDateKey 2026-12-08 excludes M-3
+    dailyMap.set("2026-12-08", 120);
+    dailyMap.set("2026-12-15", 180);
+    dailyMap.set("2026-12-22", 240);
+
+    const rolling = buildRollingWeeklyBuckets(dailyMap, today, "2026-12-08");
+    assert.strictEqual(rolling.availableWeeksCount, 3);
+    assert.deepStrictEqual(rolling.pastWindowsMinutes, [180, 120]);
+    assert.strictEqual(rolling.currentWindowMinutes, 240);
+  });
+
+  test("Tetap menghitung minggu istirahat (0 menit) setelah pengguna mulai aktif", () => {
+    const today = "2026-12-23";
+    const dailyMap = new Map<string, number>();
+    dailyMap.set("2026-11-28", 150); // M-3
+    // M-2 (2026-12-03..2026-12-09) = 0 menit (istirahat)
+    dailyMap.set("2026-12-12", 210); // M-1
+    dailyMap.set("2026-12-20", 180); // 7 hr ini
+
+    const rolling = buildRollingWeeklyBuckets(dailyMap, today, "2026-11-01");
+    assert.strictEqual(rolling.availableWeeksCount, 4);
+    assert.deepStrictEqual(rolling.pastWindowsMinutes, [210, 0, 150]);
+    assert.strictEqual(rolling.currentWindowMinutes, 180);
+  });
+
+  test("Mengembalikan INSUFFICIENT_DATA jika belum ada sesi sama sekali", () => {
+    const rolling = buildRollingWeeklyBuckets(new Map(), "2026-12-23", null);
+    assert.strictEqual(rolling.availableWeeksCount, 0);
+    assert.deepStrictEqual(rolling.pastWindowsMinutes, []);
+
+    const trend = calculateStudyTrend(
+      rolling.currentWindowMinutes,
+      rolling.pastWindowsMinutes,
+      rolling.availableWeeksCount,
+      rolling.weeklyBars
+    );
+    assert.strictEqual(trend.direction, "INSUFFICIENT_DATA");
   });
 });
