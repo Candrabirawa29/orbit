@@ -9,7 +9,7 @@ import {
 import { getDailyStudyAggregation } from "@/lib/analytics/study-queries";
 import { getRecentlyAccessedDocuments } from "@/lib/knowledge/knowledge-queries";
 import { DOCUMENT_TYPE_MAP } from "@/lib/knowledge/knowledge-logic";
-import { minutesToTimeString } from "@/lib/date";
+import { DAYS_OF_WEEK_INDO, minutesToTimeString } from "@/lib/date";
 import {
   formatWib,
   getWibDayOfWeek,
@@ -92,7 +92,7 @@ export default async function PersonalHomePage() {
     upcomingTasks,
     dueRecallCount,
     totalRecallCount,
-    todaySchedules,
+    allSchedules,
     weeklyFocusRows,
     studyPreference,
     activeRoutine,
@@ -124,7 +124,6 @@ export default async function PersonalHomePage() {
     scheduleWorkspaceIds.length > 0
       ? prisma.courseSchedule.findMany({
           where: {
-            dayOfWeek: todayDow,
             course: {
               workspaceId: { in: scheduleWorkspaceIds },
               kind: "REGULAR",
@@ -134,6 +133,7 @@ export default async function PersonalHomePage() {
           },
           select: {
             id: true,
+            dayOfWeek: true,
             startMinute: true,
             endMinute: true,
             room: true,
@@ -146,7 +146,7 @@ export default async function PersonalHomePage() {
               },
             },
           },
-          orderBy: { startMinute: "asc" },
+          orderBy: [{ dayOfWeek: "asc" }, { startMinute: "asc" }],
         })
       : Promise.resolve([]),
     getDailyStudyAggregation(userId, weekStartKey, todayKey),
@@ -178,6 +178,41 @@ export default async function PersonalHomePage() {
     }),
     getRecentlyAccessedDocuments(userId, 4),
   ]);
+
+  const todaySchedules = allSchedules.filter((s) => s.dayOfWeek === todayDow);
+  let nextScheduleDay: {
+    dayOfWeek: number;
+    dayLabel: string;
+    isTomorrow: boolean;
+    items: typeof allSchedules;
+  } | null = null;
+
+  if (todaySchedules.length === 0 && allSchedules.length > 0) {
+    for (let offset = 1; offset <= 6; offset += 1) {
+      const candidateDow = ((todayDow - 1 + offset) % 7) + 1;
+      const items = allSchedules.filter((s) => s.dayOfWeek === candidateDow);
+      if (items.length > 0) {
+        nextScheduleDay = {
+          dayOfWeek: candidateDow,
+          dayLabel: DAYS_OF_WEEK_INDO[candidateDow] ?? "",
+          isTomorrow: offset === 1,
+          items,
+        };
+        break;
+      }
+    }
+  }
+
+  const displayedSchedules =
+    todaySchedules.length > 0 ? todaySchedules : (nextScheduleDay?.items ?? []);
+  const scheduleCardTitle =
+    todaySchedules.length > 0
+      ? "Jadwal Hari Ini"
+      : nextScheduleDay
+        ? nextScheduleDay.isTomorrow
+          ? "Jadwal Berikutnya · Besok"
+          : `Jadwal Berikutnya · ${nextScheduleDay.dayLabel}`
+        : "Jadwal Hari Ini";
 
   const todayMinutes =
     weeklyFocusRows.find((row) => row.day_key === todayKey)?.total_minutes ?? 0;
@@ -233,154 +268,88 @@ export default async function PersonalHomePage() {
         </div>
       </div>
 
-      {/* Primary Today Command Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Agenda & Tasks */}
-        <div className="lg:col-span-7 space-y-5 min-w-0">
-          {todaySchedules.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  Jadwal Hari Ini
-                </h2>
-                <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
-                  {todaySchedules.length} sesi
+      {/* Row 1: Jadwal (Hari Ini / Berikutnya) + Fokus Hari Ini (sama tinggi) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-7 min-w-0">
+          <Card className="h-full border-border/80 shadow-xs flex flex-col overflow-hidden">
+            <CardHeader className="p-4 pb-2.5 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-foreground flex items-center gap-2 min-w-0">
+                <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span className="truncate">{scheduleCardTitle}</span>
+              </CardTitle>
+              {displayedSchedules.length > 0 ? (
+                <span className="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0">
+                  {displayedSchedules.length} sesi
                 </span>
-              </div>
-              <Card className="border-border/80 shadow-xs overflow-hidden">
-                <CardContent className="p-0 divide-y divide-border/60 text-xs">
-                  {todaySchedules.map((item) => {
-                    const wsSlug = item.course.workspace?.slug;
-                    const href = wsSlug
-                      ? `/w/${wsSlug}/materials/${item.course.id}`
-                      : "/app/workspaces";
-                    return (
-                      <Link
-                        key={item.id}
-                        href={href}
-                        className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/40 transition-colors"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="font-semibold text-foreground truncate">
-                            {item.course.name}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
-                            {item.course.workspace && <span>{item.course.workspace.name}</span>}
-                            {item.room && (
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin className="h-3 w-3" />
-                                {item.room}
-                              </span>
-                            )}
-                            {item.course.lecturer && (
-                              <span className="truncate">{item.course.lecturer}</span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="shrink-0 inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-medium text-foreground bg-muted px-2 py-1 rounded-md">
-                          <Clock className="h-3 w-3 text-muted-foreground" />
-                          {minutesToTimeString(item.startMinute)}–{minutesToTimeString(item.endMinute)}
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            </section>
-          )}
-
-          <section className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
-                <CheckSquare className="h-4 w-4 text-muted-foreground" />
-                Tugas Terdekat
-              </h2>
-              <Link
-                href="/app/tasks"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Lihat semua →
-              </Link>
-            </div>
-
-            {upcomingTasks.length === 0 ? (
-              <Card className="border-dashed bg-card/60">
-                <CardContent className="py-8 text-center space-y-2 text-xs text-muted-foreground">
-                  <p>Tidak ada tugas yang tertunda saat ini.</p>
-                  <Link
-                    href="/app/tasks"
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                      className: "h-8 text-xs",
-                    })}
-                  >
-                    Kelola Tugas Saya
-                  </Link>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="border-border/80 shadow-xs overflow-hidden">
-                <CardContent className="p-0 divide-y divide-border/60 text-xs">
-                  {upcomingTasks.map((t) => {
-                    const isOverdue = Boolean(t.deadline && t.deadline.getTime() < now.getTime());
-                    return (
-                      <Link
-                        key={t.id}
-                        href={t.workspace ? `/w/${t.workspace.slug}/tasks` : "/app/tasks"}
-                        className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/40 transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">{t.title}</p>
-                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                            {t.workspace ? t.workspace.name : "Pribadi"}
-                            {t.course?.name ? ` · ${t.course.name}` : ""}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right space-y-1">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-semibold ${PRIORITY_BADGE_CLASS[t.priority] || ""}`}
-                          >
-                            {t.priority}
-                          </Badge>
-                          {t.deadline && (
-                            <p
-                              className={`text-[10px] font-mono tabular-nums ${
-                                isOverdue ? "text-rose-600 dark:text-rose-400 font-semibold" : "text-muted-foreground"
-                              }`}
-                            >
-                              {isOverdue ? "Terlewat · " : ""}
-                              {formatWib(t.deadline, "date-short")}
-                            </p>
+              ) : (
+                <Link
+                  href="/app/workspaces"
+                  className="text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                >
+                  Ruang →
+                </Link>
+              )}
+            </CardHeader>
+            <CardContent className="p-0 flex-1 flex flex-col divide-y divide-border/60 text-xs">
+              {displayedSchedules.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-muted-foreground">
+                  <p>Tidak ada jadwal kelas atau kajian aktif yang disinkronkan.</p>
+                </div>
+              ) : (
+                displayedSchedules.map((item) => {
+                  const wsSlug = item.course.workspace?.slug;
+                  const href = wsSlug
+                    ? `/w/${wsSlug}/materials/${item.course.id}`
+                    : "/app/workspaces";
+                  return (
+                    <Link
+                      key={item.id}
+                      href={href}
+                      className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/40 transition-colors"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-semibold text-foreground truncate">
+                          {item.course.name}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                          {item.course.workspace && <span>{item.course.workspace.name}</span>}
+                          {item.room && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3" />
+                              {item.room}
+                            </span>
+                          )}
+                          {item.course.lecturer && (
+                            <span className="truncate">{item.course.lecturer}</span>
                           )}
                         </div>
-                      </Link>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            )}
-          </section>
+                      </div>
+                      <div className="shrink-0 inline-flex items-center gap-1 font-mono tabular-nums text-[11px] font-medium text-foreground bg-muted px-2 py-1 rounded-md">
+                        <Clock className="h-3 w-3 text-muted-foreground" />
+                        {minutesToTimeString(item.startMinute)}–{minutesToTimeString(item.endMinute)}
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Right Column: Focus Progress, Active Recall, Routine Check-in */}
-        <div className="lg:col-span-5 space-y-4 min-w-0">
-          {/* Fokus & Target Mingguan */}
-          <Card className="border-border/80 shadow-xs">
-            <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+        <div className="lg:col-span-5 min-w-0">
+          <Card className="h-full border-border/80 shadow-xs flex flex-col">
+            <CardHeader className="p-4 pb-2.5 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-xs font-semibold text-foreground">
                 Fokus Hari Ini
               </CardTitle>
               <Link
                 href="/app/analytics"
-                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 Analitik →
               </Link>
             </CardHeader>
-            <CardContent className="p-4 pt-1 space-y-3">
+            <CardContent className="p-4 flex-1 flex flex-col justify-center gap-3">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-2xl font-bold tracking-tight font-mono tabular-nums text-foreground">
                   {formatMinutesCompact(todayMinutes)}
@@ -402,22 +371,105 @@ export default async function PersonalHomePage() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      </div>
 
-          {/* Active Recall (FSRS) */}
-          <Card className="border-border/80 shadow-xs">
-            <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+      {/* Row 2: Tugas Terdekat + Active Recall & Life Systems (sama tinggi) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-7 min-w-0">
+          <Card className="h-full border-border/80 shadow-xs flex flex-col overflow-hidden">
+            <CardHeader className="p-4 pb-2.5 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
+              <CardTitle className="text-xs font-semibold text-foreground flex items-center gap-2">
+                <CheckSquare className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span>Tugas Terdekat</span>
+              </CardTitle>
+              <Link
+                href="/app/tasks"
+                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              >
+                Lihat semua →
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0 flex-1 flex flex-col divide-y divide-border/60 text-xs">
+              {upcomingTasks.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2 text-xs text-muted-foreground">
+                  <p>Tidak ada tugas yang tertunda saat ini.</p>
+                  <Link
+                    href="/app/tasks"
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                      className: "h-8 text-xs",
+                    })}
+                  >
+                    Kelola Tugas Saya
+                  </Link>
+                </div>
+              ) : (
+                upcomingTasks.map((t) => {
+                  const isOverdue = Boolean(t.deadline && t.deadline.getTime() < now.getTime());
+                  return (
+                    <Link
+                      key={t.id}
+                      href={t.workspace ? `/w/${t.workspace.slug}/tasks` : "/app/tasks"}
+                      className="flex items-center justify-between gap-3 p-3.5 hover:bg-muted/40 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground truncate">{t.title}</p>
+                        <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                          {t.workspace ? t.workspace.name : "Pribadi"}
+                          {t.course?.name ? ` · ${t.course.name}` : ""}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right space-y-1">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-semibold ${PRIORITY_BADGE_CLASS[t.priority] || ""}`}
+                        >
+                          {t.priority}
+                        </Badge>
+                        {t.deadline && (
+                          <p
+                            className={`text-[10px] font-mono tabular-nums ${
+                              isOverdue
+                                ? "text-rose-600 dark:text-rose-400 font-semibold"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {isOverdue ? "Terlewat · " : ""}
+                            {formatWib(t.deadline, "date-short")}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="lg:col-span-5 min-w-0 flex flex-col gap-4">
+          <Card
+            className={
+              activeRoutine && visibleRoutineItems.length > 0
+                ? "border-border/80 shadow-xs"
+                : "h-full border-border/80 shadow-xs flex flex-col"
+            }
+          >
+            <CardHeader className="p-4 pb-2.5 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Brain className="h-3.5 w-3.5 text-muted-foreground" />
                 Active Recall (FSRS)
               </CardTitle>
               <Link
                 href="/app/knowledge"
-                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 Pengetahuan →
               </Link>
             </CardHeader>
-            <CardContent className="p-4 pt-1 flex items-center justify-between gap-3">
+            <CardContent className="p-4 flex-1 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 {dueRecallCount > 0 ? (
                   <>
@@ -457,13 +509,13 @@ export default async function PersonalHomePage() {
             </CardContent>
           </Card>
 
-          {/* Life Systems Hari Ini (hanya muncul bila pengguna memiliki rutinitas aktif) */}
           {activeRoutine && visibleRoutineItems.length > 0 && (
             <HomeRoutineCard
               routineTitle={activeRoutine.title}
               recoveryMode={activeRoutine.recoveryMode}
               todayKey={todayKey}
               initialItems={visibleRoutineItems}
+              className="flex-1"
             />
           )}
         </div>
