@@ -317,12 +317,20 @@ export function SidebarNav({
 export function Sidebar({
   session,
   activeWorkspace,
+  collapsed = false,
 }: {
   session: CurrentUserSession;
   activeWorkspace?: ActiveWorkspaceHeaderMeta | null;
+  collapsed?: boolean;
 }) {
   return (
-    <aside className="hidden md:flex fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar pt-4 pr-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] overflow-y-auto">
+    <aside
+      aria-hidden={collapsed || undefined}
+      className={cn(
+        "hidden md:flex fixed left-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 z-40 w-64 flex-col border-r border-sidebar-border bg-sidebar pt-4 pr-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] overflow-y-auto transition-transform duration-200 ease-out",
+        collapsed ? "-translate-x-full pointer-events-none" : "translate-x-0"
+      )}
+    >
       <SidebarNav session={session} activeWorkspace={activeWorkspace} />
     </aside>
   );

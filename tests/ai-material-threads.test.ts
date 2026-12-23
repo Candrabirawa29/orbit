@@ -165,8 +165,33 @@ describe("AI Multi-Thread & Material Text Extraction", () => {
 
     assert.ok(chatSrc.includes("AiSourcePickerDialog"));
     assert.ok(chatSrc.includes("X-Ai-Thread-Id"));
+    assert.ok(chatSrc.includes("PanelLeftClose"));
+    assert.ok(chatSrc.includes("PanelLeftOpen"));
+    assert.ok(!chatSrc.includes(">Chat Baru<"), "Tombol Chat Baru yang redundan harus dihapus");
     assert.ok(courseTabsSrc.includes("/app/coach?materialId="));
     assert.ok(courseTabsSrc.includes("/app/coach?courseId="));
     assert.ok(migSrc.includes('ALTER TABLE "ai_chat_threads" ENABLE ROW LEVEL SECURITY'));
+  });
+
+  test("9. Sidebar utama (AppShell/Navbar/Sidebar) mendukung mode collapsible desktop", () => {
+    const appShellSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/layout/AppShell.tsx"),
+      "utf-8"
+    );
+    const navbarSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/layout/Navbar.tsx"),
+      "utf-8"
+    );
+    const sidebarSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/layout/Sidebar.tsx"),
+      "utf-8"
+    );
+
+    assert.ok(appShellSrc.includes("sidebarCollapsed"));
+    assert.ok(appShellSrc.includes("onToggleSidebar"));
+    assert.ok(navbarSrc.includes("onToggleSidebar"));
+    assert.ok(navbarSrc.includes("PanelLeftClose"));
+    assert.ok(navbarSrc.includes("PanelLeftOpen"));
+    assert.ok(sidebarSrc.includes("-translate-x-full"));
   });
 });

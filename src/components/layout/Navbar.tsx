@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Menu, Settings, ShieldAlert } from "lucide-react";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, ShieldAlert } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SidebarNav } from "./Sidebar";
 import { ThemeToggle } from "./ThemeToggle";
@@ -26,9 +26,16 @@ import { ActiveWorkspaceHeaderMeta } from "./WorkspaceSwitcher";
 interface NavbarProps {
   session: CurrentUserSession;
   activeWorkspace?: ActiveWorkspaceHeaderMeta | null;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
-export function Navbar({ session, activeWorkspace }: NavbarProps) {
+export function Navbar({
+  session,
+  activeWorkspace,
+  sidebarCollapsed = false,
+  onToggleSidebar,
+}: NavbarProps) {
   const badge = activeWorkspace
     ? getWorkspaceRoleMeta(activeWorkspace.role)
     : session.profile && isPlatformStaffRole(session.profile.platformRole)
@@ -80,6 +87,28 @@ export function Navbar({ session, activeWorkspace }: NavbarProps) {
               </div>
             </SheetContent>
           </Sheet>
+
+          {onToggleSidebar && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onToggleSidebar}
+              className="hidden md:inline-flex h-9 w-9 text-muted-foreground hover:text-foreground"
+              aria-label={
+                sidebarCollapsed ? "Buka sidebar navigasi" : "Sembunyikan sidebar navigasi"
+              }
+              title={
+                sidebarCollapsed ? "Buka sidebar navigasi" : "Sembunyikan sidebar navigasi"
+              }
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </Button>
+          )}
 
           <Link
             href={activeWorkspace ? `/w/${activeWorkspace.slug}` : session.user ? "/app" : "/"}

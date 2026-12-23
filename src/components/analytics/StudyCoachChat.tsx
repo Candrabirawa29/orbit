@@ -27,6 +27,8 @@ import {
   FileText,
   GraduationCap,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pencil,
   Plus,
@@ -491,6 +493,7 @@ interface ThreadSidebarContentProps {
   onSelectThread: (threadId: string) => void;
   onRenameThread: (threadId: string, nextTitle: string) => Promise<void>;
   onDeleteThread: (threadId: string) => Promise<void>;
+  onCollapse?: () => void;
 }
 
 function ThreadSidebarContent({
@@ -502,6 +505,7 @@ function ThreadSidebarContent({
   onSelectThread,
   onRenameThread,
   onDeleteThread,
+  onCollapse,
 }: ThreadSidebarContentProps) {
   const [search, setSearch] = React.useState("");
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
@@ -533,17 +537,33 @@ function ThreadSidebarContent({
 
   return (
     <div className="flex flex-col h-full min-h-0 gap-3">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={isBusy}
-        onClick={onNewChat}
-        className="w-full h-9 justify-start gap-2 text-xs font-medium rounded-lg shrink-0"
-      >
-        <Plus className="h-3.5 w-3.5" />
-        <span>Obrolan Baru</span>
-      </Button>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isBusy}
+          onClick={onNewChat}
+          className="flex-1 h-9 justify-start gap-2 text-xs font-medium rounded-lg min-w-0"
+        >
+          <Plus className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Obrolan Baru</span>
+        </Button>
+
+        {onCollapse && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onCollapse}
+            className="h-9 w-9 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
+            aria-label="Sembunyikan daftar obrolan"
+            title="Sembunyikan daftar obrolan"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
 
       {threads.length > 5 && (
         <div className="relative shrink-0">
@@ -721,7 +741,30 @@ export function StudyCoachChat({
   const [isMemoryOpen, setIsMemoryOpen] = React.useState(false);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = React.useState(false);
   const [isMobileThreadsOpen, setIsMobileThreadsOpen] = React.useState(false);
+  const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    try {
+      setIsDesktopSidebarCollapsed(
+        window.localStorage.getItem("orbit_coach_threads_collapsed") === "1"
+      );
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  }, []);
+
+  const toggleDesktopSidebar = React.useCallback(() => {
+    setIsDesktopSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("orbit_coach_threads_collapsed", next ? "1" : "0");
+      } catch {
+        // Abaikan jika localStorage tidak tersedia
+      }
+      return next;
+    });
+  }, []);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
     preferences.aiMemoryEnabled ?? false
@@ -1423,6 +1466,33 @@ export function StudyCoachChat({
               <span>Obrolan</span>
             </Button>
 
+            {isDesktopSidebarCollapsed && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleDesktopSidebar}
+                  className="hidden lg:inline-flex h-9 rounded-lg px-3 text-xs gap-1.5"
+                  title="Tampilkan daftar obrolan"
+                >
+                  <PanelLeftOpen className="h-3.5 w-3.5" />
+                  <span>Obrolan</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isLoading}
+                  onClick={handleNewChat}
+                  className="hidden lg:inline-flex h-9 rounded-lg px-3 text-xs gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Obrolan Baru</span>
+                </Button>
+              </>
+            )}
+
             <Link href="/app/analytics">
               <Button
                 type="button"
@@ -1449,24 +1519,24 @@ export function StudyCoachChat({
                 <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
               )}
             </Button>
-
-            <Button
-              type="button"
-              size="sm"
-              disabled={isLoading}
-              onClick={handleNewChat}
-              className="h-9 rounded-lg px-3 text-xs gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Chat Baru</span>
-            </Button>
           </div>
         </div>
 
         {/* Two-Pane Editorial Chat Body */}
-        <div className="flex-1 flex min-h-0 gap-5 pt-4">
+        <div
+          className={`flex-1 flex min-h-0 pt-4 transition-all duration-200 ${
+            isDesktopSidebarCollapsed ? "gap-0" : "lg:gap-5"
+          }`}
+        >
           {/* Desktop Thread List Sidebar */}
-          <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-border/70 pr-4 min-h-0">
+          <aside
+            aria-hidden={isDesktopSidebarCollapsed || undefined}
+            className={`hidden lg:flex shrink-0 flex-col min-h-0 overflow-hidden transition-all duration-200 ease-out ${
+              isDesktopSidebarCollapsed
+                ? "w-0 border-r-0 pr-0 opacity-0 pointer-events-none"
+                : "w-64 border-r border-border/70 pr-4 opacity-100"
+            }`}
+          >
             <ThreadSidebarContent
               threads={threads}
               activeThreadId={activeThreadId}
@@ -1476,6 +1546,7 @@ export function StudyCoachChat({
               onSelectThread={handleSelectThread}
               onRenameThread={handleRenameThread}
               onDeleteThread={handleDeleteThread}
+              onCollapse={toggleDesktopSidebar}
             />
           </aside>
 
