@@ -14,7 +14,16 @@ import {
 } from "@/lib/analytics/study-metrics";
 import { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import { getRoutineAiSummary } from "@/lib/routines/routine-queries";
-import { AiChatMessageDto, AiChatThreadDto, AiQuotaStatusDto, AiThreadSourceType } from "@/types/analytics";
+import {
+  AiChatMessageDto,
+  AiChatThreadDto,
+  AiQuotaStatusDto,
+  AiResolvedSourceItem,
+  AiThreadSourceRef,
+  AiThreadSourceType,
+} from "@/types/analytics";
+import { derivePrimarySourceFields, normalizeThreadSources } from "@/lib/analytics/ai-sources";
+import { Prisma } from "@prisma/client";
 import { AiPersonaMode } from "@prisma/client";
 import { LIMITS } from "@/lib/limits";
 import { z } from "zod";
@@ -186,6 +195,7 @@ const MAX_PERSISTED_THREADS = 50;
 export function deriveThreadTitle(params: {
   customTitle?: string | null;
   sourceLabel?: string | null;
+  sourceLabels?: string[] | null;
   firstPrompt?: string | null;
 }): string {
   const clean = (val?: string | null) =>
@@ -196,6 +206,14 @@ export function deriveThreadTitle(params: {
 
   const custom = clean(params.customTitle);
   if (custom) return custom;
+
+  const validLabels = (params.sourceLabels ?? []).map((l) => clean(l)).filter(Boolean);
+  if (validLabels.length > 1) {
+    const suffix = ` + ${validLabels.length - 1} sumber`;
+    const head = validLabels[0].slice(0, Math.max(10, 60 - suffix.length)).trimEnd();
+    return `${head}${suffix}`;
+  }
+  if (validLabels.length === 1) return validLabels[0];
 
   const source = clean(params.sourceLabel);
   if (source) return source;
@@ -209,8 +227,30 @@ export function deriveThreadTitle(params: {
 }
 
 function normalizeThreadSourceType(raw: string | null | undefined): AiThreadSourceType {
-  if (raw === "MATERIAL" || raw === "COURSE" || raw === "DOCUMENT") return raw;
+  if (raw === "MATERIAL" || raw === "COURSE" || raw === "DOCUMENT" || raw === "MULTI") return raw;
   return "GENERAL";
+}
+
+function extractSourceRefsFromRow(row: {
+  sourceType: string;
+  materialId: string | null;
+  courseId: string | null;
+  documentId: string | null;
+  sourcesJson?: unknown;
+}): AiThreadSourceRef[] {
+  const fromJson = normalizeThreadSources(row.sourcesJson);
+  if (fromJson.length > 0) return fromJson;
+
+  if (row.sourceType === "MATERIAL" && row.materialId) {
+    return [{ type: "MATERIAL", id: row.materialId }];
+  }
+  if (row.sourceType === "COURSE" && row.courseId) {
+    return [{ type: "COURSE", id: row.courseId }];
+  }
+  if (row.sourceType === "DOCUMENT" && row.documentId) {
+    return [{ type: "DOCUMENT", id: row.documentId }];
+  }
+  return [];
 }
 
 const threadInclude = {
@@ -242,6 +282,7 @@ type ThreadRowWithInclude = {
   courseId: string | null;
   materialId: string | null;
   documentId: string | null;
+  sourcesJson?: unknown;
   createdAt: Date;
   updatedAt: Date;
   course: { id: string; name: string; code: string | null; termLabel: string | null } | null;
@@ -261,44 +302,212 @@ type ThreadRowWithInclude = {
   _count: { messages: number };
 };
 
-export function serializeAiChatThread(row: ThreadRowWithInclude): AiChatThreadDto {
+export function serializeAiChatThread(
+  row: ThreadRowWithInclude,
+  resolvedSourcesOverride?: AiResolvedSourceItem[]
+): AiChatThreadDto {
   const sourceType = normalizeThreadSourceType(row.sourceType);
+  let sources: AiResolvedSourceItem[] = resolvedSourcesOverride ?? [];
+
+  if (sources.length === 0) {
+    if (sourceType === "MATERIAL" && row.material) {
+      sources = [
+        {
+          type: "MATERIAL",
+          id: row.material.id,
+          label: row.material.title,
+          subLabel:
+            [row.material.course?.name || "Materi", row.material.topic?.title || null]
+              .filter(Boolean)
+              .join(" · ") || "Materi Kuliah",
+        },
+      ];
+    } else if (sourceType === "COURSE" && row.course) {
+      sources = [
+        {
+          type: "COURSE",
+          id: row.course.id,
+          label: row.course.name,
+          subLabel:
+            [row.course.code || "Mata Kuliah", row.course.termLabel || null]
+              .filter(Boolean)
+              .join(" · ") || "Mata Kuliah",
+        },
+      ];
+    } else if (sourceType === "DOCUMENT" && row.document) {
+      sources = [
+        {
+          type: "DOCUMENT",
+          id: row.document.id,
+          label: row.document.title,
+          subLabel: row.document.course?.name
+            ? `Catatan · ${row.document.course.name}`
+            : "Catatan Pribadi",
+        },
+      ];
+    }
+  }
+
   let sourceLabel: string | null = null;
   let sourceSubLabel: string | null = null;
 
-  if (sourceType === "MATERIAL") {
-    sourceLabel = row.material?.title ?? "Materi dihapus";
-    sourceSubLabel = [
-      row.material?.course?.name || "Materi",
-      row.material?.topic?.title || null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+  if (sources.length > 1) {
+    sourceLabel = `${sources[0].label} + ${sources.length - 1} sumber`;
+    sourceSubLabel = `${sources.length} sumber`;
+  } else if (sources.length === 1) {
+    sourceLabel = sources[0].label;
+    sourceSubLabel = sources[0].subLabel;
+  } else if (sourceType === "MATERIAL") {
+    sourceLabel = "Materi dihapus";
+    sourceSubLabel = "Materi";
   } else if (sourceType === "COURSE") {
-    sourceLabel = row.course?.name ?? "Mata kuliah dihapus";
-    sourceSubLabel = [row.course?.code || "Mata Kuliah", row.course?.termLabel || null]
-      .filter(Boolean)
-      .join(" · ");
+    sourceLabel = "Mata kuliah dihapus";
+    sourceSubLabel = "Mata Kuliah";
   } else if (sourceType === "DOCUMENT") {
-    sourceLabel = row.document?.title ?? "Catatan dihapus";
-    sourceSubLabel = row.document?.course?.name
-      ? `Catatan · ${row.document.course.name}`
-      : "Catatan Pribadi";
+    sourceLabel = "Catatan dihapus";
+    sourceSubLabel = "Catatan";
   }
 
   return {
     id: row.id,
     title: row.title,
-    sourceType,
+    sourceType: sources.length > 1 ? "MULTI" : sources.length === 1 ? sources[0].type : sourceType,
     courseId: row.courseId,
     materialId: row.materialId,
     documentId: row.documentId,
     sourceLabel,
     sourceSubLabel,
+    sources,
     messageCount: row._count.messages,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+async function hydrateResolvedSourcesForRows(
+  rows: ThreadRowWithInclude[]
+): Promise<Map<string, AiResolvedSourceItem[]>> {
+  const materialIds = new Set<string>();
+  const courseIds = new Set<string>();
+  const documentIds = new Set<string>();
+  const refsByRowId = new Map<string, AiThreadSourceRef[]>();
+
+  for (const row of rows) {
+    const refs = extractSourceRefsFromRow(row);
+    refsByRowId.set(row.id, refs);
+    for (const ref of refs) {
+      if (ref.type === "MATERIAL") materialIds.add(ref.id);
+      else if (ref.type === "COURSE") courseIds.add(ref.id);
+      else if (ref.type === "DOCUMENT") documentIds.add(ref.id);
+    }
+  }
+
+  const [materials, courses, documents] = await Promise.all([
+    materialIds.size > 0
+      ? prisma.material.findMany({
+          where: { id: { in: Array.from(materialIds) } },
+          select: {
+            id: true,
+            title: true,
+            extractedText: true,
+            course: { select: { name: true } },
+            topic: { select: { title: true } },
+          },
+        })
+      : Promise.resolve([]),
+    courseIds.size > 0
+      ? prisma.course.findMany({
+          where: { id: { in: Array.from(courseIds) } },
+          select: { id: true, name: true, code: true, termLabel: true },
+        })
+      : Promise.resolve([]),
+    documentIds.size > 0
+      ? prisma.studyDocument.findMany({
+          where: { id: { in: Array.from(documentIds) } },
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            course: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const matMap = new Map(
+    materials.map((m) => [
+      m.id,
+      {
+        type: "MATERIAL" as const,
+        id: m.id,
+        label: m.title,
+        subLabel:
+          [m.course?.name || "Materi", m.topic?.title || null].filter(Boolean).join(" · ") ||
+          "Materi Kuliah",
+        hasCachedText: Boolean(m.extractedText && m.extractedText.trim().length >= 40),
+      },
+    ])
+  );
+  const courseMap = new Map(
+    courses.map((c) => [
+      c.id,
+      {
+        type: "COURSE" as const,
+        id: c.id,
+        label: c.name,
+        subLabel: [c.code || "Mata Kuliah", c.termLabel || null].filter(Boolean).join(" · "),
+      },
+    ])
+  );
+  const docMap = new Map(
+    documents.map((d) => [
+      d.id,
+      {
+        type: "DOCUMENT" as const,
+        id: d.id,
+        label: d.title,
+        subLabel: d.course?.name ? `Catatan · ${d.course.name}` : `Catatan (${d.type})`,
+      },
+    ])
+  );
+
+  const result = new Map<string, AiResolvedSourceItem[]>();
+  for (const row of rows) {
+    const refs = refsByRowId.get(row.id) ?? [];
+    const items: AiResolvedSourceItem[] = [];
+    for (const ref of refs) {
+      if (ref.type === "MATERIAL") {
+        items.push(
+          matMap.get(ref.id) ?? {
+            type: "MATERIAL",
+            id: ref.id,
+            label: "Materi dihapus",
+            subLabel: "Materi",
+          }
+        );
+      } else if (ref.type === "COURSE") {
+        items.push(
+          courseMap.get(ref.id) ?? {
+            type: "COURSE",
+            id: ref.id,
+            label: "Mata kuliah dihapus",
+            subLabel: "Mata Kuliah",
+          }
+        );
+      } else {
+        items.push(
+          docMap.get(ref.id) ?? {
+            type: "DOCUMENT",
+            id: ref.id,
+            label: "Catatan dihapus",
+            subLabel: "Catatan",
+          }
+        );
+      }
+    }
+    result.set(row.id, items);
+  }
+  return result;
 }
 
 export async function listAiChatThreads(userId: string): Promise<AiChatThreadDto[]> {
@@ -309,15 +518,15 @@ export async function listAiChatThreads(userId: string): Promise<AiChatThreadDto
       take: MAX_PERSISTED_THREADS,
       include: threadInclude,
     });
-    return rows.map((r) =>
-      serializeAiChatThread({
-        ...r,
-        material: r.material
-          ? { ...r.material, materialType: String(r.material.materialType) }
-          : null,
-        document: r.document ? { ...r.document, type: String(r.document.type) } : null,
-      })
-    );
+    const normalizedRows: ThreadRowWithInclude[] = rows.map((r) => ({
+      ...r,
+      material: r.material
+        ? { ...r.material, materialType: String(r.material.materialType) }
+        : null,
+      document: r.document ? { ...r.document, type: String(r.document.type) } : null,
+    }));
+    const hydratedMap = await hydrateResolvedSourcesForRows(normalizedRows);
+    return normalizedRows.map((r) => serializeAiChatThread(r, hydratedMap.get(r.id)));
   } catch (err: unknown) {
     const e = err as { code?: string };
     if (e?.code === "P2021" || e?.code === "P2022") {
@@ -341,26 +550,46 @@ export async function createAiChatThread(params: {
   courseId?: string | null;
   materialId?: string | null;
   documentId?: string | null;
+  sources?: AiThreadSourceRef[];
 }): Promise<AiChatThreadDto> {
+  const normalizedSources =
+    params.sources && params.sources.length > 0
+      ? normalizeThreadSources(params.sources)
+      : params.sourceType === "MATERIAL" && params.materialId
+        ? [{ type: "MATERIAL" as const, id: params.materialId }]
+        : params.sourceType === "COURSE" && params.courseId
+          ? [{ type: "COURSE" as const, id: params.courseId }]
+          : params.sourceType === "DOCUMENT" && params.documentId
+            ? [{ type: "DOCUMENT" as const, id: params.documentId }]
+            : [];
+
+  const primary = derivePrimarySourceFields(normalizedSources);
+
   const row = await prisma.aiChatThread.create({
     data: {
       userId: params.userId,
       title: params.title.trim().slice(0, 80) || "Obrolan Baru",
-      sourceType: params.sourceType,
-      courseId: params.sourceType === "COURSE" ? params.courseId ?? null : null,
-      materialId: params.sourceType === "MATERIAL" ? params.materialId ?? null : null,
-      documentId: params.sourceType === "DOCUMENT" ? params.documentId ?? null : null,
+      sourceType: primary.sourceType,
+      courseId: primary.courseId,
+      materialId: primary.materialId,
+      documentId: primary.documentId,
+      sourcesJson:
+        normalizedSources.length > 0
+          ? (normalizedSources as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
     },
     include: threadInclude,
   });
 
-  return serializeAiChatThread({
+  const normalizedRow: ThreadRowWithInclude = {
     ...row,
     material: row.material
       ? { ...row.material, materialType: String(row.material.materialType) }
       : null,
     document: row.document ? { ...row.document, type: String(row.document.type) } : null,
-  });
+  };
+  const hydratedMap = await hydrateResolvedSourcesForRows([normalizedRow]);
+  return serializeAiChatThread(normalizedRow, hydratedMap.get(row.id));
 }
 
 export async function updateAiChatThread(
@@ -372,6 +601,7 @@ export async function updateAiChatThread(
     courseId?: string | null;
     materialId?: string | null;
     documentId?: string | null;
+    sources?: AiThreadSourceRef[];
   }
 ): Promise<AiChatThreadDto | null> {
   const existing = await prisma.aiChatThread.findFirst({
@@ -380,23 +610,40 @@ export async function updateAiChatThread(
   });
   if (!existing) return null;
 
-  const updatePayload: {
-    title?: string;
-    sourceType?: string;
-    courseId?: string | null;
-    materialId?: string | null;
-    documentId?: string | null;
-  } = {};
+  const updatePayload: Prisma.AiChatThreadUncheckedUpdateInput = {};
 
   if (typeof data.title === "string") {
     const cleanTitle = data.title.trim().slice(0, 80);
     if (cleanTitle) updatePayload.title = cleanTitle;
   }
-  if (data.sourceType) {
-    updatePayload.sourceType = data.sourceType;
-    updatePayload.courseId = data.sourceType === "COURSE" ? data.courseId ?? null : null;
-    updatePayload.materialId = data.sourceType === "MATERIAL" ? data.materialId ?? null : null;
-    updatePayload.documentId = data.sourceType === "DOCUMENT" ? data.documentId ?? null : null;
+
+  if (data.sources !== undefined) {
+    const normalized = normalizeThreadSources(data.sources);
+    const primary = derivePrimarySourceFields(normalized);
+    updatePayload.sourceType = primary.sourceType;
+    updatePayload.courseId = primary.courseId;
+    updatePayload.materialId = primary.materialId;
+    updatePayload.documentId = primary.documentId;
+    updatePayload.sourcesJson =
+      normalized.length > 0
+        ? (normalized as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull;
+  } else if (data.sourceType) {
+    const refs: AiThreadSourceRef[] =
+      data.sourceType === "MATERIAL" && data.materialId
+        ? [{ type: "MATERIAL", id: data.materialId }]
+        : data.sourceType === "COURSE" && data.courseId
+          ? [{ type: "COURSE", id: data.courseId }]
+          : data.sourceType === "DOCUMENT" && data.documentId
+            ? [{ type: "DOCUMENT", id: data.documentId }]
+            : [];
+    const primary = derivePrimarySourceFields(refs);
+    updatePayload.sourceType = primary.sourceType;
+    updatePayload.courseId = primary.courseId;
+    updatePayload.materialId = primary.materialId;
+    updatePayload.documentId = primary.documentId;
+    updatePayload.sourcesJson =
+      refs.length > 0 ? (refs as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
   }
 
   const row = await prisma.aiChatThread.update({
@@ -405,13 +652,15 @@ export async function updateAiChatThread(
     include: threadInclude,
   });
 
-  return serializeAiChatThread({
+  const normalizedRow: ThreadRowWithInclude = {
     ...row,
     material: row.material
       ? { ...row.material, materialType: String(row.material.materialType) }
       : null,
     document: row.document ? { ...row.document, type: String(row.document.type) } : null,
-  });
+  };
+  const hydratedMap = await hydrateResolvedSourcesForRows([normalizedRow]);
+  return serializeAiChatThread(normalizedRow, hydratedMap.get(row.id));
 }
 
 export async function deleteAiChatThread(userId: string, threadId: string): Promise<boolean> {

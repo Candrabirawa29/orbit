@@ -792,15 +792,16 @@ model AiUsage {
 }
 
 model AiChatThread {
-  id         String   @id @default(uuid())
-  userId     String
-  title      String   @default("Obrolan Baru")
-  sourceType String   @default("GENERAL") // GENERAL | MATERIAL | COURSE | DOCUMENT
-  courseId   String?
-  materialId String?
-  documentId String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String   @id @default(uuid())
+  userId      String
+  title       String   @default("Obrolan Baru")
+  sourceType  String   @default("GENERAL") // GENERAL | MATERIAL | COURSE | DOCUMENT | MULTI
+  courseId    String?
+  materialId  String?
+  documentId  String?
+  sourcesJson Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   user     Profile         @relation("UserAiChatThreads", fields: [userId], references: [id], onDelete: Cascade)
   course   Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)

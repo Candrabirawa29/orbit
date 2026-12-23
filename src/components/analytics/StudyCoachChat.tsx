@@ -7,10 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SafeMarkdown } from "@/components/glossary/SafeMarkdown";
 import { AiMemoryDialog } from "@/components/analytics/AiMemoryDialog";
-import {
-  AiSourcePickerDialog,
-  type SelectedAiSource,
-} from "@/components/analytics/AiSourcePickerDialog";
+import { AiSourcePickerDialog } from "@/components/analytics/AiSourcePickerDialog";
 import {
   Sheet,
   SheetContent,
@@ -26,6 +23,7 @@ import {
   Copy,
   FileText,
   GraduationCap,
+  Layers,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -44,7 +42,9 @@ import type {
   AiChatMessageDto,
   AiChatThreadDto,
   AiQuotaStatusDto,
+  AiResolvedSourceItem,
   AiSelectableSourceCatalog,
+  AiThreadSourceRef,
 } from "@/types/analytics";
 import { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import { AiUserMemory, hasAiMemoryContent, normalizeAiMemory } from "@/lib/analytics/ai-memory";
@@ -59,7 +59,7 @@ interface StudyCoachChatProps {
   initialQuota: AiQuotaStatusDto;
   initialThreads?: AiChatThreadDto[];
   initialActiveThreadId?: string | null;
-  initialDraftSource?: SelectedAiSource | null;
+  initialDraftSources?: AiResolvedSourceItem[];
   initialSources?: AiSelectableSourceCatalog;
   onPreferencesUpdated?: () => void;
 }
@@ -96,12 +96,37 @@ const SAMPLE_PROMPTS_GENERAL = [
   },
 ];
 
-function buildGroundedPrompts(source: SelectedAiSource) {
-  const name = source.label || "materi ini";
+function buildGroundedPrompts(sources: AiResolvedSourceItem[]) {
+  if (sources.length > 1) {
+    return [
+      {
+        label: "Hubungkan konsep",
+        prompt: `Hubungkan dan rangkum keterkaitan konsep inti dari ${sources.length} sumber yang sedang aktif ini.`,
+        socratic: false,
+      },
+      {
+        label: "Bandingkan & petakan rumus",
+        prompt: "Bandingkan definisi, rumus utama (dengan LaTeX), serta perbedaan penerapan di antara materi-materi ini.",
+        socratic: false,
+      },
+      {
+        label: "Uji pemahaman (Sokratik)",
+        prompt: "Bimbing aku memahami gabungan materi ini secara bertahap lewat pertanyaan pemantik sebelum memberi jawaban.",
+        socratic: true,
+      },
+      {
+        label: "Latihan soal terpadu",
+        prompt: "Buatkan 3 contoh soal latihan yang menggabungkan konsep dari beberapa sumber aktif ini beserta jebakan umumnya.",
+        socratic: false,
+      },
+    ];
+  }
+
+  const name = sources[0]?.label || "materi ini";
   return [
     {
       label: "Pahami konsep inti",
-      prompt: `Jelaskan konsep inti dari "${name}" secara bertahap dengan bahasa sederhana dan contoh nyata.`,
+      prompt: `Jelaskan konsep inti dan rumus penting dari "${name}" secara bertahap dengan bahasa sederhana dan contoh nyata.`,
       socratic: false,
     },
     {
@@ -154,13 +179,19 @@ function sourceTypeShortLabel(sourceType: string): string {
   if (sourceType === "MATERIAL") return "Materi";
   if (sourceType === "COURSE") return "Mata Kuliah";
   if (sourceType === "DOCUMENT") return "Catatan";
+  if (sourceType === "MULTI") return "Multi Sumber";
   return "Umum";
+}
+
+function toSourceRefs(items: AiResolvedSourceItem[]): AiThreadSourceRef[] {
+  return items.map((s) => ({ type: s.type, id: s.id }));
 }
 
 function SourceIcon({ sourceType, className }: { sourceType: string; className?: string }) {
   if (sourceType === "MATERIAL") return <FileText className={className} />;
   if (sourceType === "COURSE") return <GraduationCap className={className} />;
   if (sourceType === "DOCUMENT") return <BookOpen className={className} />;
+  if (sourceType === "MULTI") return <Layers className={className} />;
   return <MessageSquare className={className} />;
 }
 
@@ -292,7 +323,6 @@ const ChatMessageItem = React.memo(function ChatMessageItem({
     );
   }
 
-  // Assistant message — unboxed Claude / ChatGPT editorial prose
   return (
     <div className="group space-y-1.5">
       <div className="text-[11px] font-medium text-muted-foreground">
@@ -361,7 +391,7 @@ interface StudyCoachComposerProps {
   isLoading: boolean;
   socraticMode: boolean;
   includeNotes: boolean;
-  activeSource: SelectedAiSource | null;
+  activeSources: AiResolvedSourceItem[];
   onToggleSocratic: () => void;
   onToggleNotes: () => void;
   onOpenSourcePicker: () => void;
@@ -372,7 +402,7 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
   isLoading,
   socraticMode,
   includeNotes,
-  activeSource,
+  activeSources,
   onToggleSocratic,
   onToggleNotes,
   onOpenSourcePicker,
@@ -380,10 +410,15 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
 }: StudyCoachComposerProps) {
   const [input, setInput] = React.useState("");
 
-  const hasBoundSource = Boolean(activeSource && activeSource.sourceType !== "GENERAL");
-  const placeholder = hasBoundSource
-    ? `Tanyakan atau brainstorming seputar "${activeSource?.label || "sumber ini"}"...`
-    : "Tanyakan materi, evaluasi belajar, atau bedah catatan...";
+  const hasBoundSources = activeSources.length > 0;
+  const onlyDocs =
+    hasBoundSources && activeSources.every((s) => s.type === "DOCUMENT");
+  const placeholder =
+    activeSources.length > 1
+      ? `Tanyakan atau bandingkan ${activeSources.length} sumber yang dipilih...`
+      : activeSources.length === 1
+        ? `Tanyakan atau brainstorming seputar "${activeSources[0].label}"...`
+        : "Tanyakan materi, evaluasi belajar, atau bedah catatan...";
 
   const handleSubmit = () => {
     const trimmed = input.trim();
@@ -418,15 +453,15 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
               type="button"
               onClick={onOpenSourcePicker}
               className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer max-w-[200px] ${
-                hasBoundSource
+                hasBoundSources
                   ? "border-foreground bg-foreground text-background"
                   : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
               }`}
-              title="Pilih materi, mata kuliah, atau catatan sebagai sumber obrolan"
+              title="Pilih hingga 6 materi, mata kuliah, atau catatan sebagai sumber obrolan"
             >
               <Paperclip className="h-3 w-3 shrink-0" />
               <span className="truncate">
-                {hasBoundSource ? activeSource?.label || "Sumber" : "Sumber"}
+                {hasBoundSources ? `Sumber (${activeSources.length})` : "Sumber"}
               </span>
             </button>
 
@@ -445,7 +480,7 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
               <span>Mode Sokratik</span>
             </button>
 
-            {activeSource?.sourceType !== "DOCUMENT" && (
+            {!onlyDocs && (
               <button
                 type="button"
                 aria-pressed={includeNotes}
@@ -518,7 +553,8 @@ function ThreadSidebarContent({
       (t) =>
         t.title.toLowerCase().includes(q) ||
         (t.sourceLabel || "").toLowerCase().includes(q) ||
-        (t.sourceSubLabel || "").toLowerCase().includes(q)
+        (t.sourceSubLabel || "").toLowerCase().includes(q) ||
+        (t.sources || []).some((s) => s.label.toLowerCase().includes(q))
     );
   }, [threads, search]);
 
@@ -588,10 +624,13 @@ function ThreadSidebarContent({
           filtered.map((thread) => {
             const isActive = thread.id === activeThreadId;
             const isRenaming = renamingId === thread.id;
+            const srcCount = thread.sources?.length ?? 0;
             const subText =
-              thread.sourceType !== "GENERAL"
-                ? `${sourceTypeShortLabel(thread.sourceType)}${thread.sourceSubLabel ? ` · ${thread.sourceSubLabel}` : ""}`
-                : "Umum";
+              srcCount > 1
+                ? `${srcCount} sumber · ${thread.sources.map((s) => s.label).slice(0, 2).join(", ")}`
+                : thread.sourceType !== "GENERAL"
+                  ? `${sourceTypeShortLabel(thread.sourceType)}${thread.sourceSubLabel ? ` · ${thread.sourceSubLabel}` : ""}`
+                  : "Umum";
 
             if (isRenaming) {
               return (
@@ -652,7 +691,7 @@ function ThreadSidebarContent({
               >
                 <div className="flex items-start gap-2 min-w-0 flex-1">
                   <SourceIcon
-                    sourceType={thread.sourceType}
+                    sourceType={srcCount > 1 ? "MULTI" : thread.sourceType}
                     className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
                       isActive ? "text-foreground" : "text-muted-foreground"
                     }`}
@@ -712,7 +751,7 @@ export function StudyCoachChat({
   initialQuota,
   initialThreads = [],
   initialActiveThreadId = null,
-  initialDraftSource = null,
+  initialDraftSources = [],
   initialSources,
   onPreferencesUpdated,
 }: StudyCoachChatProps) {
@@ -723,10 +762,11 @@ export function StudyCoachChat({
   const [sources, setSources] = React.useState<AiSelectableSourceCatalog>(
     initialSources ?? EMPTY_SOURCES
   );
-  const [draftSource, setDraftSource] = React.useState<SelectedAiSource | null>(
-    initialDraftSource && initialDraftSource.sourceType !== "GENERAL" ? initialDraftSource : null
+  const [draftSources, setDraftSources] = React.useState<AiResolvedSourceItem[]>(
+    initialDraftSources
   );
   const [sourceStatusNote, setSourceStatusNote] = React.useState<string | null>(null);
+  const [isReextracting, setIsReextracting] = React.useState(false);
   const [histories, setHistories] = React.useState<{
     COACH: ChatMessage[];
   }>(() => ({
@@ -743,6 +783,13 @@ export function StudyCoachChat({
   const [isMobileThreadsOpen, setIsMobileThreadsOpen] = React.useState(false);
   const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
+    preferences.aiMemoryEnabled ?? false
+  );
+  const [userMemory, setUserMemory] = React.useState<AiUserMemory>(() =>
+    normalizeAiMemory(preferences.aiMemory)
+  );
 
   React.useEffect(() => {
     try {
@@ -765,18 +812,11 @@ export function StudyCoachChat({
       return next;
     });
   }, []);
-  const [copiedId, setCopiedId] = React.useState<string | null>(null);
-  const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
-    preferences.aiMemoryEnabled ?? false
-  );
-  const [userMemory, setUserMemory] = React.useState<AiUserMemory>(() =>
-    normalizeAiMemory(preferences.aiMemory)
-  );
 
   const historiesRef = React.useRef(histories);
   const isLoadingRef = React.useRef(isLoading);
   const activeThreadIdRef = React.useRef(activeThreadId);
-  const draftSourceRef = React.useRef(draftSource);
+  const draftSourcesRef = React.useRef(draftSources);
 
   React.useEffect(() => {
     historiesRef.current = histories;
@@ -788,8 +828,8 @@ export function StudyCoachChat({
     activeThreadIdRef.current = activeThreadId;
   }, [activeThreadId]);
   React.useEffect(() => {
-    draftSourceRef.current = draftSource;
-  }, [draftSource]);
+    draftSourcesRef.current = draftSources;
+  }, [draftSources]);
 
   const messagesContainerRef = React.useRef<HTMLDivElement>(null);
   const isAtBottomRef = React.useRef<boolean>(true);
@@ -805,34 +845,60 @@ export function StudyCoachChat({
     [threads, activeThreadId]
   );
 
-  const activeSource: SelectedAiSource | null = React.useMemo(() => {
+  const activeSources: AiResolvedSourceItem[] = React.useMemo(() => {
     if (activeThread) {
-      if (activeThread.sourceType === "GENERAL") return null;
-      return {
-        sourceType: activeThread.sourceType,
-        materialId: activeThread.materialId,
-        courseId: activeThread.courseId,
-        documentId: activeThread.documentId,
-        label: activeThread.sourceLabel,
-        subLabel: activeThread.sourceSubLabel,
-      };
+      if (activeThread.sources && activeThread.sources.length > 0) {
+        return activeThread.sources;
+      }
+      if (activeThread.sourceType === "MATERIAL" && activeThread.materialId) {
+        return [
+          {
+            type: "MATERIAL",
+            id: activeThread.materialId,
+            label: activeThread.sourceLabel || "Materi",
+            subLabel: activeThread.sourceSubLabel,
+          },
+        ];
+      }
+      if (activeThread.sourceType === "COURSE" && activeThread.courseId) {
+        return [
+          {
+            type: "COURSE",
+            id: activeThread.courseId,
+            label: activeThread.sourceLabel || "Mata Kuliah",
+            subLabel: activeThread.sourceSubLabel,
+          },
+        ];
+      }
+      if (activeThread.sourceType === "DOCUMENT" && activeThread.documentId) {
+        return [
+          {
+            type: "DOCUMENT",
+            id: activeThread.documentId,
+            label: activeThread.sourceLabel || "Catatan",
+            subLabel: activeThread.sourceSubLabel,
+          },
+        ];
+      }
+      return [];
     }
-    return draftSource;
-  }, [activeThread, draftSource]);
+    return draftSources;
+  }, [activeThread, draftSources]);
 
-  // Deteksi obrolan lama yang membahas sumber draft yang sama (dari shortcut ?materialId= / ?courseId=)
+  const attachedMaterialIds = React.useMemo(
+    () => activeSources.filter((s) => s.type === "MATERIAL").map((s) => s.id),
+    [activeSources]
+  );
+
   const matchingExistingThread = React.useMemo(() => {
-    if (activeThreadId || !draftSource || draftSource.sourceType === "GENERAL") return null;
+    if (activeThreadId || draftSources.length !== 1) return null;
+    const target = draftSources[0];
     return (
-      threads.find((t) => {
-        if (t.sourceType !== draftSource.sourceType) return false;
-        if (draftSource.sourceType === "MATERIAL") return t.materialId === draftSource.materialId;
-        if (draftSource.sourceType === "COURSE") return t.courseId === draftSource.courseId;
-        if (draftSource.sourceType === "DOCUMENT") return t.documentId === draftSource.documentId;
-        return false;
-      }) ?? null
+      threads.find((t) =>
+        (t.sources || []).some((s) => s.type === target.type && s.id === target.id)
+      ) ?? null
     );
-  }, [activeThreadId, draftSource, threads]);
+  }, [activeThreadId, draftSources, threads]);
 
   const scrollMessagesContainerToBottom = React.useCallback((behavior: ScrollBehavior = "auto") => {
     const container = messagesContainerRef.current;
@@ -926,7 +992,7 @@ export function StudyCoachChat({
   const handleNewChat = React.useCallback(() => {
     if (isLoadingRef.current) return;
     setActiveThreadId(null);
-    setDraftSource(null);
+    setDraftSources([]);
     setSourceStatusNote(null);
     setEditingMessageId(null);
     setHistories({ COACH: [] });
@@ -943,7 +1009,7 @@ export function StudyCoachChat({
       setIsLoadingThread(true);
       setEditingMessageId(null);
       setSourceStatusNote(null);
-      setDraftSource(null);
+      setDraftSources([]);
       setIsMobileThreadsOpen(false);
       try {
         const res = await fetch(`/api/study-coach?threadId=${encodeURIComponent(threadId)}`, {
@@ -969,47 +1035,86 @@ export function StudyCoachChat({
     [updateUrlThreadParam]
   );
 
-  const handleSelectSource = React.useCallback(
-    async (selected: SelectedAiSource) => {
-      const normalized = selected.sourceType === "GENERAL" ? null : selected;
-      setSourceStatusNote(null);
+  const handleApplySources = React.useCallback(async (selected: AiResolvedSourceItem[]) => {
+    setSourceStatusNote(null);
 
-      // Jika sedang berada di draft (belum ada pesan tersimpan), cukup update state lokal
-      if (!activeThreadIdRef.current) {
-        setDraftSource(normalized);
-        return;
-      }
+    if (!activeThreadIdRef.current) {
+      setDraftSources(selected);
+      return;
+    }
 
-      // Jika sudah di dalam thread tersimpan, perbarui sumber thread via PATCH API
-      const currentId = activeThreadIdRef.current;
-      try {
-        const res = await fetch(`/api/study-coach/threads/${encodeURIComponent(currentId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sourceType: selected.sourceType,
-            materialId: selected.sourceType === "MATERIAL" ? selected.materialId ?? null : null,
-            courseId: selected.sourceType === "COURSE" ? selected.courseId ?? null : null,
-            documentId: selected.sourceType === "DOCUMENT" ? selected.documentId ?? null : null,
-          }),
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Gagal mengganti sumber obrolan.");
-        }
-        const data = await res.json();
-        if (data.thread) {
-          setThreads((prev) => prev.map((t) => (t.id === currentId ? data.thread : t)));
-        }
-        toast.success(
-          normalized ? `Sumber diubah ke ${normalized.label || "pilihan baru"}.` : "Sumber dilepas."
-        );
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Gagal mengganti sumber.");
+    const currentId = activeThreadIdRef.current;
+    try {
+      const res = await fetch(`/api/study-coach/threads/${encodeURIComponent(currentId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sources: toSourceRefs(selected),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal memperbarui sumber obrolan.");
       }
+      const data = await res.json();
+      if (data.thread) {
+        setThreads((prev) => prev.map((t) => (t.id === currentId ? data.thread : t)));
+      }
+      toast.success(
+        selected.length > 0
+          ? `${selected.length} sumber diterapkan.`
+          : "Semua sumber dilepas (mode umum)."
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memperbarui sumber.");
+    }
+  }, []);
+
+  const handleRemoveSingleSource = React.useCallback(
+    async (target: AiResolvedSourceItem) => {
+      const next = activeSources.filter(
+        (s) => !(s.type === target.type && s.id === target.id)
+      );
+      await handleApplySources(next);
     },
-    []
+    [activeSources, handleApplySources]
   );
+
+  const handleReextractMaterials = React.useCallback(async () => {
+    if (attachedMaterialIds.length === 0 || isReextracting) return;
+    setIsReextracting(true);
+    setSourceStatusNote(null);
+    try {
+      const res = await fetch("/api/study-coach/sources/reextract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ materialIds: attachedMaterialIds }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal membaca ulang materi.");
+      }
+      const results = Array.isArray(data.results) ? data.results : [];
+      const extractedCount = results.filter((r: { status?: string }) => r.status === "extracted").length;
+      if (extractedCount > 0) {
+        toast.success(
+          `${extractedCount} materi berhasil dibaca ulang (termasuk gambar & rumus).`
+        );
+        setSourceStatusNote(null);
+      } else {
+        const firstNote = results.find((r: { note?: string | null }) => r.note)?.note;
+        setSourceStatusNote(
+          firstNote ||
+            "Sebagian berkas belum menghasilkan teks (pastikan API key Gemini/Groq/OpenRouter aktif)."
+        );
+        toast.info("Pembacaan ulang selesai, namun belum ada teks baru yang terbaca.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal membaca ulang materi.");
+    } finally {
+      setIsReextracting(false);
+    }
+  }, [attachedMaterialIds, isReextracting]);
 
   const handleRenameThread = React.useCallback(async (threadId: string, nextTitle: string) => {
     try {
@@ -1047,7 +1152,7 @@ export function StudyCoachChat({
         setThreads((prev) => prev.filter((t) => t.id !== threadId));
         if (activeThreadIdRef.current === threadId) {
           setActiveThreadId(null);
-          setDraftSource(null);
+          setDraftSources([]);
           setSourceStatusNote(null);
           setEditingMessageId(null);
           setHistories({ COACH: [] });
@@ -1084,7 +1189,7 @@ export function StudyCoachChat({
       const botMsgId = generateClientUuid();
       const nowTime = formatMessageTime();
       const currentThreadId = activeThreadIdRef.current;
-      const currentDraftSource = draftSourceRef.current;
+      const currentDraftSources = draftSourcesRef.current;
 
       isAtBottomRef.current = true;
       setHistories((prev) => ({
@@ -1117,19 +1222,7 @@ export function StudyCoachChat({
           body: JSON.stringify({
             action,
             threadId: currentThreadId ?? undefined,
-            sourceType: currentThreadId ? undefined : currentDraftSource?.sourceType ?? "GENERAL",
-            materialId:
-              currentThreadId || currentDraftSource?.sourceType !== "MATERIAL"
-                ? undefined
-                : currentDraftSource.materialId ?? undefined,
-            courseId:
-              currentThreadId || currentDraftSource?.sourceType !== "COURSE"
-                ? undefined
-                : currentDraftSource.courseId ?? undefined,
-            documentId:
-              currentThreadId || currentDraftSource?.sourceType !== "DOCUMENT"
-                ? undefined
-                : currentDraftSource.documentId ?? undefined,
+            sources: currentThreadId ? undefined : toSourceRefs(currentDraftSources),
             targetMessageId,
             userMessageId,
             assistantMessageId: botMsgId,
@@ -1166,7 +1259,11 @@ export function StudyCoachChat({
 
         if (headerSourceStatus === "metadata_only") {
           setSourceStatusNote(
-            "Berkas ini tidak memiliki teks terbaca (tautan atau PDF hasil scan); AI menjawab berdasarkan judul, deskripsi, dan catatan terkait."
+            "Isi teks berkas tidak dapat diekstrak otomatis (mungkin .ppt/.doc lama atau tautan eksternal); AI menjawab dari judul, deskripsi, dan catatan terkait."
+          );
+        } else if (headerSourceStatus === "partial") {
+          setSourceStatusNote(
+            "Sebagian sumber terbaca penuh (termasuk gambar & rumus), sementara sebagian lain hanya memakai metadata."
           );
         } else if (headerSourceStatus === "extracted") {
           setSourceStatusNote(null);
@@ -1179,21 +1276,36 @@ export function StudyCoachChat({
           const nowIso = new Date().toISOString();
 
           if (!currentThreadId) {
+            const single = currentDraftSources.length === 1 ? currentDraftSources[0] : null;
             const newThreadDto: AiChatThreadDto = {
               id: headerThreadId,
               title: decodedTitle,
-              sourceType: currentDraftSource?.sourceType ?? "GENERAL",
-              materialId: currentDraftSource?.materialId ?? null,
-              courseId: currentDraftSource?.courseId ?? null,
-              documentId: currentDraftSource?.documentId ?? null,
-              sourceLabel: currentDraftSource?.label ?? null,
-              sourceSubLabel: currentDraftSource?.subLabel ?? null,
+              sourceType:
+                currentDraftSources.length === 0
+                  ? "GENERAL"
+                  : currentDraftSources.length > 1
+                    ? "MULTI"
+                    : currentDraftSources[0].type,
+              materialId: single?.type === "MATERIAL" ? single.id : null,
+              courseId: single?.type === "COURSE" ? single.id : null,
+              documentId: single?.type === "DOCUMENT" ? single.id : null,
+              sourceLabel: single
+                ? single.label
+                : currentDraftSources.length > 1
+                  ? `${currentDraftSources[0].label} + ${currentDraftSources.length - 1} sumber`
+                  : null,
+              sourceSubLabel: single
+                ? single.subLabel
+                : currentDraftSources.length > 1
+                  ? `${currentDraftSources.length} sumber`
+                  : null,
+              sources: currentDraftSources,
               messageCount: 1,
               createdAt: nowIso,
               updatedAt: nowIso,
             };
             setActiveThreadId(headerThreadId);
-            setDraftSource(null);
+            setDraftSources([]);
             setThreads((prev) => [newThreadDto, ...prev.filter((t) => t.id !== headerThreadId)]);
             updateUrlThreadParam(headerThreadId);
           } else {
@@ -1388,7 +1500,6 @@ export function StudyCoachChat({
     }
   }, []);
 
-  // Opt-in Consent Screen
   if (!aiConsent) {
     return (
       <div className="max-w-xl mx-auto py-10 px-2">
@@ -1398,8 +1509,8 @@ export function StudyCoachChat({
               AI Study Coach
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Buat obrolan terpisah untuk evaluasi belajar umum maupun membedah materi mata kuliah
-              spesifik (PDF, DOCX, PPTX) lewat bimbingan Sokratik.
+              Buat obrolan terpisah untuk evaluasi belajar umum maupun membedah satu atau beberapa
+              materi kuliah (PDF, DOCX, PPTX, gambar &amp; rumus) lewat bimbingan Sokratik.
             </p>
           </div>
 
@@ -1436,7 +1547,8 @@ export function StudyCoachChat({
     );
   }
 
-  const groundedPrompts = activeSource ? buildGroundedPrompts(activeSource) : null;
+  const groundedPrompts =
+    activeSources.length > 0 ? buildGroundedPrompts(activeSources) : null;
 
   return (
     <>
@@ -1552,47 +1664,58 @@ export function StudyCoachChat({
 
           {/* Main Conversation Column */}
           <div className="flex-1 min-w-0 flex flex-col min-h-0">
-            {/* Active Source Strip (hanya tampil bila obrolan terikat ke materi/matkul/catatan) */}
-            {activeSource && (
-              <div className="max-w-3xl mx-auto w-full pb-2 shrink-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <SourceIcon
-                      sourceType={activeSource.sourceType}
-                      className="h-3.5 w-3.5 text-foreground shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <span className="font-medium text-foreground truncate block">
-                        {sourceTypeShortLabel(activeSource.sourceType)}: {activeSource.label}
+            {/* Multi-Source Strip */}
+            {activeSources.length > 0 && (
+              <div className="max-w-3xl mx-auto w-full pb-2 shrink-0 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/30 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                    {activeSources.map((src) => (
+                      <span
+                        key={`${src.type}:${src.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground max-w-[220px]"
+                        title={`${sourceTypeShortLabel(src.type)}: ${src.label}${src.subLabel ? ` (${src.subLabel})` : ""}`}
+                      >
+                        <SourceIcon sourceType={src.type} className="h-3 w-3 text-muted-foreground shrink-0" />
+                        <span className="truncate">{src.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveSingleSource(src)}
+                          className="text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                          aria-label={`Lepas ${src.label}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </span>
-                      {activeSource.subLabel && (
-                        <span className="text-[11px] text-muted-foreground truncate block">
-                          {activeSource.subLabel}
-                        </span>
-                      )}
-                    </div>
+                    ))}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {attachedMaterialIds.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={isReextracting || isLoading}
+                        onClick={() => void handleReextractMaterials()}
+                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50 px-2 py-1 rounded hover:bg-background cursor-pointer transition"
+                        title="Baca ulang isi materi menggunakan Vision OCR untuk menangkap tulisan gambar & rumus"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${isReextracting ? "animate-spin" : ""}`}
+                        />
+                        <span>{isReextracting ? "Membaca..." : "Baca Ulang OCR"}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setIsSourcePickerOpen(true)}
-                      className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded hover:bg-background cursor-pointer transition"
+                      className="text-[11px] font-medium text-foreground px-2 py-1 rounded hover:bg-background cursor-pointer transition"
                     >
-                      Ganti
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectSource({ sourceType: "GENERAL" })}
-                      className="text-[11px] text-muted-foreground hover:text-foreground px-1.5 py-1 rounded hover:bg-background cursor-pointer transition"
-                      title="Lepas sumber dan jadikan obrolan umum"
-                      aria-label="Lepas sumber"
-                    >
-                      <X className="h-3.5 w-3.5" />
+                      + Kelola
                     </button>
                   </div>
                 </div>
                 {sourceStatusNote && (
-                  <p className="text-[11px] text-muted-foreground mt-1.5 px-1">
+                  <p className="text-[11px] text-muted-foreground px-1">
                     {sourceStatusNote}
                   </p>
                 )}
@@ -1614,16 +1737,18 @@ export function StudyCoachChat({
                   <div className="flex-1 flex flex-col justify-center py-6 space-y-6">
                     <div className="space-y-1.5">
                       <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                        {activeSource
-                          ? `Siap membedah "${activeSource.label}"`
-                          : firstName
-                            ? `Ada yang ingin dipelajari hari ini, ${firstName}?`
-                            : "Ada yang ingin dipelajari atau dievaluasi hari ini?"}
+                        {activeSources.length > 1
+                          ? `Siap membedah ${activeSources.length} sumber sekaligus`
+                          : activeSources.length === 1
+                            ? `Siap membedah "${activeSources[0].label}"`
+                            : firstName
+                              ? `Ada yang ingin dipelajari hari ini, ${firstName}?`
+                              : "Ada yang ingin dipelajari atau dievaluasi hari ini?"}
                       </h2>
                       <p className="text-sm text-muted-foreground leading-relaxed">
-                        {activeSource
-                          ? "Obrolan ini fokus pada sumber yang dipilih—mulai dari penjelasan bertahap, brainstorming, hingga latihan soal."
-                          : "Pilih sumber materi/mata kuliah untuk membuat obrolan terfokus, atau langsung diskusi umum seputar belajar Anda."}
+                        {activeSources.length > 0
+                          ? "Obrolan ini fokus pada sumber yang dipilih—mendukung penjelasan rumus (LaTeX), gambar/slide bergambar, brainstorming, dan latihan soal."
+                          : "Pilih satu atau beberapa materi/mata kuliah untuk obrolan terfokus, atau langsung diskusi umum seputar belajar Anda."}
                       </p>
                       {matchingExistingThread && (
                         <div className="pt-1">
@@ -1711,7 +1836,7 @@ export function StudyCoachChat({
               isLoading={isLoading}
               socraticMode={socraticMode}
               includeNotes={includeNotes}
-              activeSource={activeSource}
+              activeSources={activeSources}
               onToggleSocratic={handleToggleSocratic}
               onToggleNotes={handleToggleNotes}
               onOpenSourcePicker={handleOpenSourcePicker}
@@ -1746,8 +1871,8 @@ export function StudyCoachChat({
         open={isSourcePickerOpen}
         onOpenChange={setIsSourcePickerOpen}
         sources={sources}
-        currentSource={activeSource}
-        onSelect={(s) => void handleSelectSource(s)}
+        currentSources={activeSources}
+        onApply={(next) => void handleApplySources(next)}
       />
 
       <AiMemoryDialog

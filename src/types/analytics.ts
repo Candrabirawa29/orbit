@@ -32,7 +32,20 @@ export interface WeeklyLearningReviewDto {
   updatedAt: string;
 }
 
-export type AiThreadSourceType = "GENERAL" | "MATERIAL" | "COURSE" | "DOCUMENT";
+export type AiThreadSourceType = "GENERAL" | "MATERIAL" | "COURSE" | "DOCUMENT" | "MULTI";
+
+export interface AiThreadSourceRef {
+  type: "MATERIAL" | "COURSE" | "DOCUMENT";
+  id: string;
+}
+
+export interface AiResolvedSourceItem {
+  type: "MATERIAL" | "COURSE" | "DOCUMENT";
+  id: string;
+  label: string;
+  subLabel: string | null;
+  hasCachedText?: boolean;
+}
 
 export interface AiChatThreadDto {
   id: string;
@@ -43,6 +56,7 @@ export interface AiChatThreadDto {
   documentId: string | null;
   sourceLabel: string | null;
   sourceSubLabel: string | null;
+  sources: AiResolvedSourceItem[];
   messageCount: number;
   createdAt: string;
   updatedAt: string;

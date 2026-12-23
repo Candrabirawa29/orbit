@@ -3,17 +3,27 @@ import { z } from "zod";
 import { assertCanMutate, getCurrentSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createAiChatThread, deriveThreadTitle } from "@/lib/analytics/ai-coach";
-import { resolveVerifiedSourceContext } from "@/lib/analytics/ai-sources";
-import type { AiThreadSourceType } from "@/types/analytics";
+import {
+  MAX_AI_THREAD_SOURCES,
+  normalizeThreadSources,
+  resolveVerifiedSourcesContext,
+} from "@/lib/analytics/ai-sources";
+import type { AiThreadSourceRef } from "@/types/analytics";
 
 export const runtime = "nodejs";
 
+const SourceRefSchema = z.object({
+  type: z.enum(["MATERIAL", "COURSE", "DOCUMENT"]),
+  id: z.string().uuid(),
+});
+
 const CreateThreadSchema = z.object({
   title: z.string().max(80).optional(),
-  sourceType: z.enum(["GENERAL", "MATERIAL", "COURSE", "DOCUMENT"]).default("GENERAL"),
+  sourceType: z.enum(["GENERAL", "MATERIAL", "COURSE", "DOCUMENT", "MULTI"]).default("GENERAL"),
   materialId: z.string().uuid().nullish(),
   courseId: z.string().uuid().nullish(),
   documentId: z.string().uuid().nullish(),
+  sources: z.array(SourceRefSchema).max(MAX_AI_THREAD_SOURCES).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -48,33 +58,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Data obrolan baru tidak valid." }, { status: 400 });
     }
 
-    const { title, sourceType, materialId, courseId, documentId } = parsed.data;
-    const activeWorkspaceIds = session.workspaces.map((w) => w.id);
+    const { title, sourceType, materialId, courseId, documentId, sources } = parsed.data;
+    const requestedSources: AiThreadSourceRef[] =
+      sources && sources.length > 0
+        ? normalizeThreadSources(sources)
+        : sourceType === "MATERIAL" && materialId
+          ? [{ type: "MATERIAL", id: materialId }]
+          : sourceType === "COURSE" && courseId
+            ? [{ type: "COURSE", id: courseId }]
+            : sourceType === "DOCUMENT" && documentId
+              ? [{ type: "DOCUMENT", id: documentId }]
+              : [];
 
-    let sourceLabel: string | null = null;
-    if (sourceType !== "GENERAL") {
-      const verified = await resolveVerifiedSourceContext(session.user.id, activeWorkspaceIds, {
-        sourceType: sourceType as AiThreadSourceType,
-        materialId: materialId ?? null,
-        courseId: courseId ?? null,
-        documentId: documentId ?? null,
-      });
-      if (!verified) {
+    const activeWorkspaceIds = session.workspaces.map((w) => w.id);
+    let sourceLabels: string[] = [];
+
+    if (requestedSources.length > 0) {
+      const verified = await resolveVerifiedSourcesContext(
+        session.user.id,
+        activeWorkspaceIds,
+        requestedSources
+      );
+      if (!verified || verified.items.length < requestedSources.length) {
         return NextResponse.json(
-          { error: "Sumber materi/matkul/catatan tidak ditemukan atau akses ditolak." },
+          { error: "Sebagian sumber materi/matkul/catatan tidak ditemukan atau akses ditolak." },
           { status: 403 }
         );
       }
-      sourceLabel = verified.label;
+      sourceLabels = verified.labels;
     }
 
     const thread = await createAiChatThread({
       userId: session.user.id,
-      title: deriveThreadTitle({ customTitle: title, sourceLabel }),
-      sourceType: sourceType as AiThreadSourceType,
-      materialId: materialId ?? null,
-      courseId: courseId ?? null,
-      documentId: documentId ?? null,
+      title: deriveThreadTitle({ customTitle: title, sourceLabels }),
+      sourceType: requestedSources.length === 0 ? "GENERAL" : requestedSources.length > 1 ? "MULTI" : requestedSources[0].type,
+      sources: requestedSources,
     });
 
     return NextResponse.json({ thread }, { status: 201 });

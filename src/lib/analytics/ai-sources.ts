@@ -1,19 +1,91 @@
 import { ContentScope, CourseScope } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getOrExtractMaterialText } from "@/lib/analytics/material-text-extractor";
 import { getDocumentContextForAi } from "@/lib/knowledge/knowledge-queries";
 import type {
   AiSelectableSourceCatalog,
+  AiThreadSourceRef,
   AiThreadSourceType,
 } from "@/types/analytics";
 
-export interface VerifiedSourceContextResult {
+export const MAX_AI_THREAD_SOURCES = 6;
+const TOTAL_MULTI_SOURCE_CHAR_BUDGET = 22_000;
+
+const UuidSchema = z.string().uuid();
+const SourceRefSchema = z.object({
+  type: z.enum(["MATERIAL", "COURSE", "DOCUMENT"]),
+  id: UuidSchema,
+});
+
+/**
+ * Validasi, deduplikasi, dan pembatasan jumlah sumber (maks 6) per obrolan AI.
+ */
+export function normalizeThreadSources(input: unknown): AiThreadSourceRef[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const result: AiThreadSourceRef[] = [];
+
+  for (const item of input) {
+    const parsed = SourceRefSchema.safeParse(item);
+    if (!parsed.success) continue;
+    const key = `${parsed.data.type}:${parsed.data.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(parsed.data);
+    if (result.length >= MAX_AI_THREAD_SOURCES) break;
+  }
+
+  return result;
+}
+
+export function derivePrimarySourceFields(sources: AiThreadSourceRef[]): {
   sourceType: AiThreadSourceType;
+  materialId: string | null;
+  courseId: string | null;
+  documentId: string | null;
+} {
+  if (sources.length === 0) {
+    return { sourceType: "GENERAL", materialId: null, courseId: null, documentId: null };
+  }
+  if (sources.length === 1) {
+    const [only] = sources;
+    return {
+      sourceType: only.type,
+      materialId: only.type === "MATERIAL" ? only.id : null,
+      courseId: only.type === "COURSE" ? only.id : null,
+      documentId: only.type === "DOCUMENT" ? only.id : null,
+    };
+  }
+  const firstMaterial = sources.find((s) => s.type === "MATERIAL")?.id ?? null;
+  const firstCourse = sources.find((s) => s.type === "COURSE")?.id ?? null;
+  const firstDocument = sources.find((s) => s.type === "DOCUMENT")?.id ?? null;
+  return {
+    sourceType: "MULTI",
+    materialId: firstMaterial,
+    courseId: firstCourse,
+    documentId: firstDocument,
+  };
+}
+
+export interface VerifiedSourceContextResult {
+  sourceType: "MATERIAL" | "COURSE" | "DOCUMENT";
+  sourceId: string;
   label: string;
   subLabel: string | null;
   promptBlock: string;
   status: "extracted" | "metadata_only" | "none";
   note?: string;
+}
+
+export interface VerifiedMultiSourceContextResult {
+  items: VerifiedSourceContextResult[];
+  primarySourceType: "MATERIAL" | "COURSE" | "DOCUMENT" | "MULTI";
+  combinedLabel: string;
+  labels: string[];
+  combinedPromptBlock: string;
+  overallStatus: "extracted" | "partial" | "metadata_only" | "none";
+  notes: string[];
 }
 
 /**
@@ -179,7 +251,7 @@ async function getMemberWorkspaceIds(userId: string, activeWorkspaceIds: string[
 }
 
 /**
- * Memvalidasi ulang hak akses sumber (anti-IDOR) dan membangun blok konteks teks
+ * Memvalidasi ulang hak akses satu sumber (anti-IDOR) dan membangun blok konteks teks
  * terverifikasi untuk dikirim ke AI Study Coach.
  */
 export async function resolveVerifiedSourceContext(
@@ -190,13 +262,20 @@ export async function resolveVerifiedSourceContext(
     materialId?: string | null;
     courseId?: string | null;
     documentId?: string | null;
+  },
+  options?: {
+    forceReextract?: boolean;
+    charBudget?: number;
+    memberWorkspaceIds?: string[];
   }
 ): Promise<VerifiedSourceContextResult | null> {
-  if (source.sourceType === "GENERAL") {
+  if (source.sourceType === "GENERAL" || source.sourceType === "MULTI") {
     return null;
   }
 
-  const memberWorkspaceIds = await getMemberWorkspaceIds(userId, activeWorkspaceIds);
+  const memberWorkspaceIds =
+    options?.memberWorkspaceIds ?? (await getMemberWorkspaceIds(userId, activeWorkspaceIds));
+  const charBudget = options?.charBudget ?? 14_000;
 
   if (source.sourceType === "MATERIAL" && source.materialId) {
     const material = await prisma.material.findFirst({
@@ -234,15 +313,18 @@ export async function resolveVerifiedSourceContext(
     if (!material) return null;
 
     const [extracted, relatedNotes] = await Promise.all([
-      getOrExtractMaterialText({
-        id: material.id,
-        provider: String(material.provider),
-        fileUrl: material.fileUrl,
-        fileName: material.fileName,
-        materialType: String(material.materialType),
-        extractedText: material.extractedText,
-        backupBlob: material.backupBlob,
-      }),
+      getOrExtractMaterialText(
+        {
+          id: material.id,
+          provider: String(material.provider),
+          fileUrl: material.fileUrl,
+          fileName: material.fileName,
+          materialType: String(material.materialType),
+          extractedText: material.extractedText,
+          backupBlob: material.backupBlob,
+        },
+        { forceReextract: options?.forceReextract }
+      ),
       material.courseId
         ? prisma.studyDocument.findMany({
             where: {
@@ -252,7 +334,7 @@ export async function resolveVerifiedSourceContext(
               deletedAt: null,
             },
             orderBy: { updatedAt: "desc" },
-            take: 2,
+            take: 1,
             select: { title: true, type: true, plainText: true },
           })
         : Promise.resolve([]),
@@ -266,18 +348,18 @@ export async function resolveVerifiedSourceContext(
         : null,
       material.topic ? `Sub-Topik: ${material.topic.title}` : null,
       material.workspace ? `Ruang: ${material.workspace.name}` : "Ruang: Pribadi",
-      material.description ? `Deskripsi: ${material.description.slice(0, 800)}` : null,
+      material.description ? `Deskripsi: ${material.description.slice(0, 600)}` : null,
     ].filter(Boolean);
 
     const contentBlock =
       extracted.status === "extracted"
-        ? `--- ISI TEKS MATERI ---\n${extracted.text.slice(0, 12_000)}`
+        ? `--- ISI TEKS, GAMBAR & RUMUS MATERI ---\n${extracted.text.slice(0, charBudget)}`
         : `--- CATATAN EKSTRAKSI ---\n${extracted.note || "Isi berkas tidak tersedia sebagai teks."}`;
 
     const notesBlock =
       relatedNotes.length > 0
-        ? `\n\n--- CATATAN PRIBADI TERKAIT DI MATA KULIAH INI ---\n${relatedNotes
-            .map((n) => `[${n.type}] ${n.title}: ${n.plainText.slice(0, 1200)}`)
+        ? `\n\n--- CATATAN PRIBADI TERKAIT ---\n${relatedNotes
+            .map((n) => `[${n.type}] ${n.title}: ${n.plainText.slice(0, 900)}`)
             .join("\n\n")}`
         : "";
 
@@ -288,6 +370,7 @@ export async function resolveVerifiedSourceContext(
 
     return {
       sourceType: "MATERIAL",
+      sourceId: material.id,
       label: material.title,
       subLabel: subParts.join(" · ") || "Materi Kuliah",
       status: extracted.status,
@@ -341,25 +424,27 @@ export async function resolveVerifiedSourceContext(
       select: { title: true, type: true, plainText: true },
     });
 
-    const totalMaterialBudget = 12_000;
     const perMaterialBudget =
       course.materials.length > 0
-        ? Math.floor(totalMaterialBudget / course.materials.length)
+        ? Math.max(1_500, Math.floor(charBudget / course.materials.length))
         : 0;
 
     let anyExtracted = false;
     const materialBlocks: string[] = [];
 
     for (const m of course.materials) {
-      const extracted = await getOrExtractMaterialText({
-        id: m.id,
-        provider: String(m.provider),
-        fileUrl: m.fileUrl,
-        fileName: m.fileName,
-        materialType: String(m.materialType),
-        extractedText: m.extractedText,
-        backupBlob: m.backupBlob,
-      });
+      const extracted = await getOrExtractMaterialText(
+        {
+          id: m.id,
+          provider: String(m.provider),
+          fileUrl: m.fileUrl,
+          fileName: m.fileName,
+          materialType: String(m.materialType),
+          extractedText: m.extractedText,
+          backupBlob: m.backupBlob,
+        },
+        { forceReextract: options?.forceReextract }
+      );
       if (extracted.status === "extracted") {
         anyExtracted = true;
       }
@@ -401,6 +486,7 @@ export async function resolveVerifiedSourceContext(
 
     return {
       sourceType: "COURSE",
+      sourceId: course.id,
       label: course.name,
       subLabel: [course.workspace?.name || "Pribadi", course.termLabel || null]
         .filter(Boolean)
@@ -408,7 +494,7 @@ export async function resolveVerifiedSourceContext(
       status: overallStatus,
       note:
         overallStatus === "metadata_only"
-          ? "Berkas pada mata kuliah ini belum memiliki teks terbaca (tautan/scan); AI akan membantu dari judul, deskripsi, dan catatan terkait."
+          ? "Berkas pada mata kuliah ini belum memiliki teks terbaca; AI akan membantu dari judul, deskripsi, dan catatan terkait."
           : undefined,
       promptBlock: `${metaLines.join("\n")}${materialsSection}${notesSection}`,
     };
@@ -418,15 +504,15 @@ export async function resolveVerifiedSourceContext(
     const doc = await getDocumentContextForAi(userId, source.documentId, memberWorkspaceIds);
     if (!doc) return null;
 
-    // Saat dokumen dipilih khusus sebagai sumber thread, ambil hingga 6.000 karakter penuh
     const fullDoc = await prisma.studyDocument.findUnique({
       where: { id: doc.id },
       select: { plainText: true, course: { select: { name: true } } },
     });
-    const fullText = (fullDoc?.plainText || doc.plainText).slice(0, 6_000);
+    const fullText = (fullDoc?.plainText || doc.plainText).slice(0, Math.min(8_000, charBudget));
 
     return {
       sourceType: "DOCUMENT",
+      sourceId: doc.id,
       label: doc.title,
       subLabel: fullDoc?.course?.name ? `Catatan · ${fullDoc.course.name}` : `Catatan (${doc.type})`,
       status: fullText.trim().length >= 20 ? "extracted" : "metadata_only",
@@ -435,4 +521,155 @@ export async function resolveVerifiedSourceContext(
   }
 
   return null;
+}
+
+/**
+ * Memvalidasi & mengekstrak banyak sumber sekaligus (maks 6 sumber per obrolan)
+ * dengan pembagian budget karakter yang adil antar sumber.
+ */
+export async function resolveVerifiedSourcesContext(
+  userId: string,
+  activeWorkspaceIds: string[],
+  sources: AiThreadSourceRef[],
+  options?: { forceReextract?: boolean }
+): Promise<VerifiedMultiSourceContextResult | null> {
+  const normalized = normalizeThreadSources(sources);
+  if (normalized.length === 0) return null;
+
+  const memberWorkspaceIds = await getMemberWorkspaceIds(userId, activeWorkspaceIds);
+  const perSourceBudget = Math.max(3_000, Math.floor(TOTAL_MULTI_SOURCE_CHAR_BUDGET / normalized.length));
+
+  const resolvedList = await Promise.all(
+    normalized.map((ref) =>
+      resolveVerifiedSourceContext(
+        userId,
+        activeWorkspaceIds,
+        {
+          sourceType: ref.type,
+          materialId: ref.type === "MATERIAL" ? ref.id : null,
+          courseId: ref.type === "COURSE" ? ref.id : null,
+          documentId: ref.type === "DOCUMENT" ? ref.id : null,
+        },
+        {
+          forceReextract: options?.forceReextract,
+          charBudget: perSourceBudget,
+          memberWorkspaceIds,
+        }
+      )
+    )
+  );
+
+  const items = resolvedList.filter((item): item is VerifiedSourceContextResult => item !== null);
+  if (items.length === 0) return null;
+
+  const extractedCount = items.filter((i) => i.status === "extracted").length;
+  const metadataOnlyCount = items.filter((i) => i.status === "metadata_only").length;
+
+  let overallStatus: "extracted" | "partial" | "metadata_only" | "none" = "none";
+  if (extractedCount === items.length) {
+    overallStatus = "extracted";
+  } else if (extractedCount > 0) {
+    overallStatus = "partial";
+  } else if (metadataOnlyCount > 0) {
+    overallStatus = "metadata_only";
+  }
+
+  const labels = items.map((i) => i.label);
+  const combinedLabel =
+    items.length === 1
+      ? items[0].label
+      : `${items[0].label} + ${items.length - 1} sumber lainnya`;
+
+  const combinedPromptBlock = items
+    .map(
+      (item, idx) =>
+        `=== SUMBER ${idx + 1} (${item.sourceType}: ${item.label}) ===\n${item.promptBlock}`
+    )
+    .join("\n\n");
+
+  const notes = items
+    .map((item) => (item.note ? `${item.label}: ${item.note}` : null))
+    .filter((n): n is string => Boolean(n));
+
+  return {
+    items,
+    primarySourceType: items.length === 1 ? items[0].sourceType : "MULTI",
+    combinedLabel,
+    labels,
+    combinedPromptBlock,
+    overallStatus,
+    notes,
+  };
+}
+
+/**
+ * Ekstraksi ulang paksa (termasuk Vision OCR gambar & rumus) untuk daftar materi
+ * milik/yang dapat diakses user.
+ */
+export async function reextractMaterialsForUser(
+  userId: string,
+  activeWorkspaceIds: string[],
+  materialIds: string[]
+) {
+  const cleanIds = Array.from(
+    new Set(materialIds.filter((id) => UuidSchema.safeParse(id).success))
+  ).slice(0, MAX_AI_THREAD_SOURCES);
+
+  if (cleanIds.length === 0) return [];
+  const memberWorkspaceIds = await getMemberWorkspaceIds(userId, activeWorkspaceIds);
+
+  const materials = await prisma.material.findMany({
+    where: {
+      id: { in: cleanIds },
+      deletedAt: null,
+      OR: [
+        { workspaceId: null, uploadedById: userId },
+        ...(memberWorkspaceIds.length > 0
+          ? [
+              {
+                workspaceId: { in: memberWorkspaceIds },
+                OR: [
+                  { courseId: null },
+                  {
+                    course: {
+                      deletedAt: null,
+                      OR: [{ scope: CourseScope.WORKSPACE }, { ownerId: userId }],
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
+    },
+    include: {
+      backupBlob: { select: { data: true, mimeType: true, fileName: true } },
+    },
+  });
+
+  const results = await Promise.all(
+    materials.map(async (m) => {
+      const res = await getOrExtractMaterialText(
+        {
+          id: m.id,
+          provider: String(m.provider),
+          fileUrl: m.fileUrl,
+          fileName: m.fileName,
+          materialType: String(m.materialType),
+          extractedText: m.extractedText,
+          backupBlob: m.backupBlob,
+        },
+        { forceReextract: true }
+      );
+      return {
+        materialId: m.id,
+        title: m.title,
+        status: res.status,
+        charCount: res.text.length,
+        note: res.note ?? null,
+      };
+    })
+  );
+
+  return results;
 }

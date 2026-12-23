@@ -44,15 +44,7 @@ import {
   WeeklyLearningReviewDto,
 } from "@/types/analytics";
 
-export interface AiCoachDraftSource {
-  sourceType: "GENERAL" | "MATERIAL" | "COURSE" | "DOCUMENT";
-  materialId?: string | null;
-  courseId?: string | null;
-  documentId?: string | null;
-  label?: string | null;
-  subLabel?: string | null;
-  hasCachedText?: boolean;
-}
+import type { AiResolvedSourceItem } from "@/types/analytics";
 
 export async function getAiCoachWorkspaceData(params?: {
   threadId?: string;
@@ -71,44 +63,44 @@ export async function getAiCoachWorkspaceData(params?: {
     listAccessibleAiSources(userId, activeWorkspaceIds),
   ]);
 
-  let initialDraftSource: AiCoachDraftSource | null = null;
+  const initialDraftSources: AiResolvedSourceItem[] = [];
   if (params?.materialId) {
     const matched = sources.materials.find((m) => m.id === params.materialId);
     if (matched) {
-      initialDraftSource = {
-        sourceType: "MATERIAL",
-        materialId: matched.id,
+      initialDraftSources.push({
+        type: "MATERIAL",
+        id: matched.id,
         label: matched.title,
         subLabel: [matched.courseName || matched.workspaceName, matched.topicTitle]
           .filter(Boolean)
           .join(" · "),
         hasCachedText: matched.hasCachedText,
-      };
+      });
     }
   } else if (params?.courseId) {
     const matched = sources.courses.find((c) => c.id === params.courseId);
     if (matched) {
-      initialDraftSource = {
-        sourceType: "COURSE",
-        courseId: matched.id,
+      initialDraftSources.push({
+        type: "COURSE",
+        id: matched.id,
         label: matched.name,
         subLabel: [matched.workspaceName, matched.termLabel].filter(Boolean).join(" · "),
-      };
+      });
     }
   } else if (params?.documentId) {
     const matched = sources.documents.find((d) => d.id === params.documentId);
     if (matched) {
-      initialDraftSource = {
-        sourceType: "DOCUMENT",
-        documentId: matched.id,
+      initialDraftSources.push({
+        type: "DOCUMENT",
+        id: matched.id,
         label: matched.title,
         subLabel: matched.courseName ? `Catatan · ${matched.courseName}` : `Catatan (${matched.type})`,
-      };
+      });
     }
   }
 
   let activeThreadId: string | null = null;
-  if (!initialDraftSource) {
+  if (initialDraftSources.length === 0) {
     if (params?.threadId && threads.some((t) => t.id === params.threadId)) {
       activeThreadId = params.threadId;
     } else if (threads.length > 0) {
@@ -126,7 +118,7 @@ export async function getAiCoachWorkspaceData(params?: {
     aiQuota,
     threads,
     activeThreadId,
-    initialDraftSource,
+    initialDraftSources,
     sources,
     aiChatHistory: {
       coach: coachChatHistory,

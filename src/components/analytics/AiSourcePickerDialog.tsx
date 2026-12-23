@@ -11,52 +11,62 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   BookOpen,
+  Check,
   FileText,
   GraduationCap,
-  MessageSquare,
   Search,
-  Check,
 } from "lucide-react";
-import type { AiSelectableSourceCatalog, AiThreadSourceType } from "@/types/analytics";
+import type {
+  AiResolvedSourceItem,
+  AiSelectableSourceCatalog,
+} from "@/types/analytics";
 
-export interface SelectedAiSource {
-  sourceType: AiThreadSourceType;
-  materialId?: string | null;
-  courseId?: string | null;
-  documentId?: string | null;
-  label?: string | null;
-  subLabel?: string | null;
-  hasCachedText?: boolean;
-}
+const MAX_SELECTABLE_SOURCES = 6;
 
 interface AiSourcePickerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sources: AiSelectableSourceCatalog;
-  currentSource: SelectedAiSource | null;
-  onSelect: (source: SelectedAiSource) => void;
+  currentSources: AiResolvedSourceItem[];
+  onApply: (sources: AiResolvedSourceItem[]) => void;
 }
 
 type SourceTab = "MATERIAL" | "COURSE" | "DOCUMENT";
+
+function sourceKey(type: AiResolvedSourceItem["type"], id: string) {
+  return `${type}:${id}`;
+}
 
 export function AiSourcePickerDialog({
   open,
   onOpenChange,
   sources,
-  currentSource,
-  onSelect,
+  currentSources,
+  onApply,
 }: AiSourcePickerDialogProps) {
   const [tab, setTab] = React.useState<SourceTab>("MATERIAL");
   const [search, setSearch] = React.useState("");
+  const [draftMap, setDraftMap] = React.useState<Map<string, AiResolvedSourceItem>>(
+    () => new Map()
+  );
 
   React.useEffect(() => {
     if (open) {
       setSearch("");
-      if (currentSource?.sourceType === "COURSE") setTab("COURSE");
-      else if (currentSource?.sourceType === "DOCUMENT") setTab("DOCUMENT");
-      else setTab("MATERIAL");
+      const next = new Map<string, AiResolvedSourceItem>();
+      for (const s of currentSources.slice(0, MAX_SELECTABLE_SOURCES)) {
+        next.set(sourceKey(s.type, s.id), s);
+      }
+      setDraftMap(next);
+
+      if (currentSources.length > 0) {
+        const firstType = currentSources[0].type;
+        setTab(firstType);
+      } else {
+        setTab("MATERIAL");
+      }
     }
-  }, [open, currentSource?.sourceType]);
+  }, [open, currentSources]);
 
   const query = search.trim().toLowerCase();
 
@@ -91,18 +101,46 @@ export function AiSourcePickerDialog({
     );
   }, [sources.documents, query]);
 
-  const choose = (source: SelectedAiSource) => {
-    onSelect(source);
+  const toggleItem = (item: AiResolvedSourceItem) => {
+    setDraftMap((prev) => {
+      const next = new Map(prev);
+      const key = sourceKey(item.type, item.id);
+      if (next.has(key)) {
+        next.delete(key);
+        return next;
+      }
+      if (next.size >= MAX_SELECTABLE_SOURCES) {
+        return prev;
+      }
+      next.set(key, item);
+      return next;
+    });
+  };
+
+  const selectedCount = draftMap.size;
+  const reachedMax = selectedCount >= MAX_SELECTABLE_SOURCES;
+
+  const handleApply = () => {
+    onApply(Array.from(draftMap.values()));
     onOpenChange(false);
+  };
+
+  const handleClearAll = () => {
+    setDraftMap(new Map());
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 pt-5 pb-3 border-b border-border/70">
-          <DialogTitle className="text-base font-semibold">
-            Pilih Sumber Obrolan
-          </DialogTitle>
+          <div className="flex items-center justify-between gap-2 pr-6">
+            <DialogTitle className="text-base font-semibold">
+              Pilih Sumber Obrolan
+            </DialogTitle>
+            <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+              {selectedCount}/{MAX_SELECTABLE_SOURCES} dipilih
+            </span>
+          </div>
         </DialogHeader>
 
         <div className="px-5 pt-3.5 pb-3 space-y-3 border-b border-border/60">
@@ -120,7 +158,11 @@ export function AiSourcePickerDialog({
             {(
               [
                 { id: "MATERIAL", label: `Materi (${sources.materials.length})`, icon: FileText },
-                { id: "COURSE", label: `Mata Kuliah (${sources.courses.length})`, icon: GraduationCap },
+                {
+                  id: "COURSE",
+                  label: `Mata Kuliah (${sources.courses.length})`,
+                  icon: GraduationCap,
+                },
                 { id: "DOCUMENT", label: `Catatan (${sources.documents.length})`, icon: BookOpen },
               ] as const
             ).map((item) => {
@@ -153,9 +195,8 @@ export function AiSourcePickerDialog({
               </p>
             ) : (
               filteredMaterials.map((m) => {
-                const isSelected =
-                  currentSource?.sourceType === "MATERIAL" &&
-                  currentSource.materialId === m.id;
+                const isSelected = draftMap.has(sourceKey("MATERIAL", m.id));
+                const isDisabled = !isSelected && reachedMax;
                 const sub = [m.courseName || m.workspaceName, m.topicTitle, m.materialType]
                   .filter(Boolean)
                   .join(" · ");
@@ -163,21 +204,34 @@ export function AiSourcePickerDialog({
                   <button
                     key={m.id}
                     type="button"
+                    disabled={isDisabled}
                     onClick={() =>
-                      choose({
-                        sourceType: "MATERIAL",
-                        materialId: m.id,
+                      toggleItem({
+                        type: "MATERIAL",
+                        id: m.id,
                         label: m.title,
                         subLabel: sub,
                         hasCachedText: m.hasCachedText,
                       })
                     }
-                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition cursor-pointer ${
-                      isSelected ? "bg-muted" : "hover:bg-muted/60"
+                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                      isDisabled
+                        ? "opacity-45 cursor-not-allowed"
+                        : isSelected
+                          ? "bg-muted cursor-pointer"
+                          : "hover:bg-muted/60 cursor-pointer"
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                          isSelected
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-background"
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3 w-3" />}
+                      </span>
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-foreground truncate">
                           {m.title}
@@ -187,7 +241,6 @@ export function AiSourcePickerDialog({
                         </div>
                       </div>
                     </div>
-                    {isSelected && <Check className="h-4 w-4 text-foreground shrink-0" />}
                   </button>
                 );
               })
@@ -200,8 +253,8 @@ export function AiSourcePickerDialog({
               </p>
             ) : (
               filteredCourses.map((c) => {
-                const isSelected =
-                  currentSource?.sourceType === "COURSE" && currentSource.courseId === c.id;
+                const isSelected = draftMap.has(sourceKey("COURSE", c.id));
+                const isDisabled = !isSelected && reachedMax;
                 const sub = [
                   c.workspaceName,
                   c.termLabel || null,
@@ -214,20 +267,33 @@ export function AiSourcePickerDialog({
                   <button
                     key={c.id}
                     type="button"
+                    disabled={isDisabled}
                     onClick={() =>
-                      choose({
-                        sourceType: "COURSE",
-                        courseId: c.id,
+                      toggleItem({
+                        type: "COURSE",
+                        id: c.id,
                         label: c.name,
                         subLabel: sub,
                       })
                     }
-                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition cursor-pointer ${
-                      isSelected ? "bg-muted" : "hover:bg-muted/60"
+                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                      isDisabled
+                        ? "opacity-45 cursor-not-allowed"
+                        : isSelected
+                          ? "bg-muted cursor-pointer"
+                          : "hover:bg-muted/60 cursor-pointer"
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <GraduationCap className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                          isSelected
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-background"
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3 w-3" />}
+                      </span>
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-foreground truncate">
                           {c.name}
@@ -238,7 +304,6 @@ export function AiSourcePickerDialog({
                         </div>
                       </div>
                     </div>
-                    {isSelected && <Check className="h-4 w-4 text-foreground shrink-0" />}
                   </button>
                 );
               })
@@ -251,9 +316,8 @@ export function AiSourcePickerDialog({
               </p>
             ) : (
               filteredDocuments.map((d) => {
-                const isSelected =
-                  currentSource?.sourceType === "DOCUMENT" &&
-                  currentSource.documentId === d.id;
+                const isSelected = draftMap.has(sourceKey("DOCUMENT", d.id));
+                const isDisabled = !isSelected && reachedMax;
                 const sub = [d.courseName || "Ruang Pengetahuan", d.type, `${d.wordCount} kata`]
                   .filter(Boolean)
                   .join(" · ");
@@ -261,20 +325,33 @@ export function AiSourcePickerDialog({
                   <button
                     key={d.id}
                     type="button"
+                    disabled={isDisabled}
                     onClick={() =>
-                      choose({
-                        sourceType: "DOCUMENT",
-                        documentId: d.id,
+                      toggleItem({
+                        type: "DOCUMENT",
+                        id: d.id,
                         label: d.title,
                         subLabel: sub,
                       })
                     }
-                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition cursor-pointer ${
-                      isSelected ? "bg-muted" : "hover:bg-muted/60"
+                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                      isDisabled
+                        ? "opacity-45 cursor-not-allowed"
+                        : isSelected
+                          ? "bg-muted cursor-pointer"
+                          : "hover:bg-muted/60 cursor-pointer"
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <BookOpen className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                          isSelected
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-background"
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3 w-3" />}
+                      </span>
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-foreground truncate">
                           {d.title}
@@ -284,7 +361,6 @@ export function AiSourcePickerDialog({
                         </div>
                       </div>
                     </div>
-                    {isSelected && <Check className="h-4 w-4 text-foreground shrink-0" />}
                   </button>
                 );
               })
@@ -296,21 +372,31 @@ export function AiSourcePickerDialog({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => choose({ sourceType: "GENERAL" })}
-            className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+            disabled={selectedCount === 0}
+            onClick={handleClearAll}
+            className="h-8 text-xs text-muted-foreground hover:text-foreground"
           >
-            <MessageSquare className="h-3.5 w-3.5" />
-            <span>Umum (Tanpa Sumber)</span>
+            Reset (Umum)
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            className="h-8 text-xs"
-          >
-            Tutup
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              className="h-8 text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleApply}
+              className="h-8 text-xs"
+            >
+              {selectedCount > 0 ? `Terapkan (${selectedCount})` : "Terapkan"}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

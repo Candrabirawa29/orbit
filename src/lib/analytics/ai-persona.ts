@@ -60,30 +60,43 @@ MODE SOCRATIC LEARNING (AKTIF — AI-05):
 `.trim();
 
 export interface GroundedSourceInstructionMeta {
-  sourceType: "MATERIAL" | "COURSE" | "DOCUMENT";
+  sourceType: "MATERIAL" | "COURSE" | "DOCUMENT" | "MULTI";
   label: string;
-  status: "extracted" | "metadata_only" | "none";
+  labels?: string[];
+  sourceCount?: number;
+  status: "extracted" | "partial" | "metadata_only" | "none";
 }
 
 function buildGroundedSourceInstructions(meta: GroundedSourceInstructionMeta): string {
-  const typeLabel =
-    meta.sourceType === "MATERIAL"
+  const count = meta.sourceCount ?? meta.labels?.length ?? 1;
+  const isMulti = meta.sourceType === "MULTI" || count > 1;
+  const typeLabel = isMulti
+    ? `gabungan ${count} sumber belajar`
+    : meta.sourceType === "MATERIAL"
       ? "materi kuliah"
       : meta.sourceType === "COURSE"
         ? "mata kuliah"
         : "catatan Ruang Pengetahuan";
 
+  const sourceListNote =
+    isMulti && meta.labels && meta.labels.length > 0
+      ? `\n- Sumber yang aktif: ${meta.labels.map((l) => `"${l}"`).join(", ")}. Hubungkan, bandingkan, dan sintesis konsep lintas sumber bila relevan.`
+      : "";
+
   const honestyClause =
     meta.status === "metadata_only"
-      ? `- PENTING (TRANSPARANSI SUMBER): Isi teks penuh dari ${typeLabel} "${meta.label}" tidak dapat diekstrak otomatis (misal PDF scan gambar, format lama, atau tautan eksternal). Sampaikan hal ini secara singkat & jujur di awal jika relevan, lalu tetap bantu menjelaskan topik/brainstorming berdasarkan judul, deskripsi, dan catatan terkait — jangan pernah mengarang isi halaman berkas yang tidak tersedia.`
-      : meta.status === "none"
-        ? `- PENTING (TRANSPARANSI SUMBER): Belum ada berkas materi atau catatan pada "${meta.label}". Bantu brainstorming secara jujur berdasarkan nama/deskripsi mata kuliah dan tandai bahwa isi berasal dari konsep umum.`
-        : `- Utamakan fakta, istilah, dan konsep dari sumber "${meta.label}". Jika menambahkan intuisi, analogi, atau pengetahuan umum di luar teks sumber untuk memperjelas pemahaman, tandai secara singkat (misal: "Sebagai gambaran/analogi tambahan...").`;
+      ? `- PENTING (TRANSPARANSI SUMBER): Isi teks penuh dari ${typeLabel} "${meta.label}" tidak dapat diekstrak otomatis (misal berkas scan tanpa Vision aktif, format .ppt/.doc lama, atau tautan eksternal). Sampaikan hal ini secara singkat & jujur di awal jika relevan, lalu tetap bantu menjelaskan topik/brainstorming berdasarkan judul, deskripsi, dan catatan terkait — jangan pernah mengarang isi halaman berkas yang tidak tersedia.`
+      : meta.status === "partial"
+        ? `- PENTING (TRANSPARANSI SUMBER): Sebagian sumber berhasil diekstrak penuh (termasuk transkripsi gambar & rumus jika ada), sementara sebagian lain hanya tersedia metadata. Sebutkan dengan jujur bila merujuk sumber yang terbatas metadatanya.`
+        : meta.status === "none"
+          ? `- PENTING (TRANSPARANSI SUMBER): Belum ada berkas materi atau catatan pada "${meta.label}". Bantu brainstorming secara jujur berdasarkan nama/deskripsi mata kuliah dan tandai bahwa isi berasal dari konsep umum.`
+          : `- Utamakan fakta, istilah, dan konsep dari sumber "${meta.label}". Jika menambahkan intuisi, analogi, atau pengetahuan umum di luar teks sumber untuk memperjelas pemahaman, tandai secara singkat (misal: "Sebagai gambaran/analogi tambahan...").`;
 
   return `
 MODE TUTOR & BRAINSTORMING SUMBER SPESIFIK (AKTIF — ${typeLabel.toUpperCase()}: "${meta.label}"):
-- Anda sedang berada di obrolan khusus untuk mempelajari, menjelaskan ulang, dan brainstorming seputar ${typeLabel} "${meta.label}".
+- Anda sedang berada di obrolan khusus untuk mempelajari, menjelaskan ulang, dan brainstorming seputar ${typeLabel} "${meta.label}".${sourceListNote}
 - Bantu mahasiswa memahami konsep inti dengan bahasa yang jernih, contoh nyata, analogi intuitif, perbandingan, dan pertanyaan brainstorming yang tajam.
+- RUMUS & PERSAMAAN: Teks sumber dapat memuat rumus hasil OCR/transkripsi dalam format LaTeX (\`$...$\` atau \`$$...$$\`) serta catatan \`[Diagram: ...]\`. Jelaskan langkah-langkah, arti tiap simbol/variabel, dan satuan menggunakan format LaTeX yang rapi.
 ${honestyClause}
 - JANGAN mengungkit statistik belajar/streak/tugas harian kecuali pengguna sendiri yang menanyakannya.
 `.trim();

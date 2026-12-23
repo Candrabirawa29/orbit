@@ -39,7 +39,7 @@ export default async function PersonalAiCoachPage({ searchParams }: PersonalAiCo
       initialQuota={data.aiQuota}
       initialThreads={data.threads}
       initialActiveThreadId={data.activeThreadId}
-      initialDraftSource={data.initialDraftSource}
+      initialDraftSources={data.initialDraftSources}
       initialSources={data.sources}
     />
   );

@@ -2,19 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { assertCanMutate, getCurrentSession } from "@/lib/auth/session";
 import { deleteAiChatThread, updateAiChatThread } from "@/lib/analytics/ai-coach";
-import { resolveVerifiedSourceContext } from "@/lib/analytics/ai-sources";
-import type { AiThreadSourceType } from "@/types/analytics";
+import {
+  MAX_AI_THREAD_SOURCES,
+  normalizeThreadSources,
+  resolveVerifiedSourcesContext,
+} from "@/lib/analytics/ai-sources";
+import type { AiThreadSourceRef, AiThreadSourceType } from "@/types/analytics";
 
 export const runtime = "nodejs";
 
 const UuidSchema = z.string().uuid();
+const SourceRefSchema = z.object({
+  type: z.enum(["MATERIAL", "COURSE", "DOCUMENT"]),
+  id: UuidSchema,
+});
 
 const PatchThreadSchema = z.object({
   title: z.string().min(1).max(80).optional(),
-  sourceType: z.enum(["GENERAL", "MATERIAL", "COURSE", "DOCUMENT"]).optional(),
+  sourceType: z.enum(["GENERAL", "MATERIAL", "COURSE", "DOCUMENT", "MULTI"]).optional(),
   materialId: z.string().uuid().nullish(),
   courseId: z.string().uuid().nullish(),
   documentId: z.string().uuid().nullish(),
+  sources: z.array(SourceRefSchema).max(MAX_AI_THREAD_SOURCES).optional(),
 });
 
 export async function PATCH(
@@ -46,21 +55,50 @@ export async function PATCH(
       return NextResponse.json({ error: "Perubahan obrolan tidak valid." }, { status: 400 });
     }
 
-    const { title, sourceType, materialId, courseId, documentId } = parsed.data;
-    if (sourceType && sourceType !== "GENERAL") {
-      const activeWorkspaceIds = session.workspaces.map((w) => w.id);
-      const verified = await resolveVerifiedSourceContext(session.user.id, activeWorkspaceIds, {
-        sourceType: sourceType as AiThreadSourceType,
-        materialId: materialId ?? null,
-        courseId: courseId ?? null,
-        documentId: documentId ?? null,
-      });
-      if (!verified) {
-        return NextResponse.json(
-          { error: "Sumber tidak ditemukan atau akses ditolak." },
-          { status: 403 }
+    const { title, sourceType, materialId, courseId, documentId, sources } = parsed.data;
+    const activeWorkspaceIds = session.workspaces.map((w) => w.id);
+
+    let normalizedSources: AiThreadSourceRef[] | undefined = undefined;
+    if (sources !== undefined) {
+      normalizedSources = normalizeThreadSources(sources);
+      if (normalizedSources.length > 0) {
+        const verified = await resolveVerifiedSourcesContext(
+          session.user.id,
+          activeWorkspaceIds,
+          normalizedSources
         );
+        if (!verified || verified.items.length < normalizedSources.length) {
+          return NextResponse.json(
+            { error: "Sebagian sumber tidak ditemukan atau akses ditolak." },
+            { status: 403 }
+          );
+        }
       }
+    } else if (sourceType && sourceType !== "GENERAL" && sourceType !== "MULTI") {
+      const legacyRefs: AiThreadSourceRef[] =
+        sourceType === "MATERIAL" && materialId
+          ? [{ type: "MATERIAL", id: materialId }]
+          : sourceType === "COURSE" && courseId
+            ? [{ type: "COURSE", id: courseId }]
+            : sourceType === "DOCUMENT" && documentId
+              ? [{ type: "DOCUMENT", id: documentId }]
+              : [];
+      if (legacyRefs.length > 0) {
+        const verified = await resolveVerifiedSourcesContext(
+          session.user.id,
+          activeWorkspaceIds,
+          legacyRefs
+        );
+        if (!verified) {
+          return NextResponse.json(
+            { error: "Sumber tidak ditemukan atau akses ditolak." },
+            { status: 403 }
+          );
+        }
+        normalizedSources = legacyRefs;
+      }
+    } else if (sourceType === "GENERAL") {
+      normalizedSources = [];
     }
 
     const updated = await updateAiChatThread(session.user.id, threadId, {
@@ -69,6 +107,7 @@ export async function PATCH(
       materialId: materialId ?? null,
       courseId: courseId ?? null,
       documentId: documentId ?? null,
+      sources: normalizedSources,
     });
     if (!updated) {
       return NextResponse.json({ error: "Obrolan tidak ditemukan." }, { status: 404 });
