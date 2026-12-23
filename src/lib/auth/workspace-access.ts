@@ -34,6 +34,7 @@ export interface WorkspaceSummary {
   studyShareMode: StudyShareMode;
   includeInSchedule?: boolean;
   archivedAt?: Date | null;
+  archivedByMemberAt?: Date | null;
 }
 
 /**
@@ -65,6 +66,7 @@ export interface WorkspaceMembershipSnapshot {
   role: WorkspaceRole;
   studyShareMode: StudyShareMode;
   includeInSchedule?: boolean;
+  archivedByMemberAt?: Date | null;
 }
 
 /**

@@ -489,5 +489,50 @@ export async function leaveWorkspaceAction(workspaceId: string) {
   });
 
   revalidateWorkspacePaths(ctx.workspace.slug);
+  revalidatePath("/app");
+  revalidatePath("/app/tasks");
+  revalidatePath("/app/workspaces");
+  return { success: true };
+}
+
+export async function archiveWorkspaceForSelfAction(workspaceId: string) {
+  const ctx = await requireWorkspaceContext(workspaceId);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
+
+  await prisma.workspaceMember.update({
+    where: {
+      workspaceId_profileId: {
+        workspaceId: ctx.workspace.id,
+        profileId: ctx.user.id,
+      },
+    },
+    data: { archivedByMemberAt: new Date() },
+  });
+
+  revalidateWorkspacePaths(ctx.workspace.slug);
+  revalidatePath("/app");
+  revalidatePath("/app/tasks");
+  revalidatePath("/app/workspaces");
+  return { success: true };
+}
+
+export async function unarchiveWorkspaceForSelfAction(workspaceId: string) {
+  const ctx = await requireWorkspaceContext(workspaceId);
+  assertCanMutate({ user: ctx.user, profile: ctx.profile, workspaces: [] });
+
+  await prisma.workspaceMember.update({
+    where: {
+      workspaceId_profileId: {
+        workspaceId: ctx.workspace.id,
+        profileId: ctx.user.id,
+      },
+    },
+    data: { archivedByMemberAt: null },
+  });
+
+  revalidateWorkspacePaths(ctx.workspace.slug);
+  revalidatePath("/app");
+  revalidatePath("/app/tasks");
+  revalidatePath("/app/workspaces");
   return { success: true };
 }

@@ -134,6 +134,7 @@ export const getCurrentSession = cache(async (): Promise<CurrentUserSession> => 
     studyShareMode: m.studyShareMode,
     includeInSchedule: m.includeInSchedule,
     archivedAt: m.workspace.archivedAt,
+    archivedByMemberAt: m.archivedByMemberAt,
   }));
 
   return {
@@ -225,6 +226,7 @@ const loadWorkspaceAccessData = cache(async (normalizedTarget: string) => {
         role: true,
         studyShareMode: true,
         includeInSchedule: true,
+        archivedByMemberAt: true,
       },
     }),
     prisma.coursePJ.findMany({

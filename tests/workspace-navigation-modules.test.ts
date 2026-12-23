@@ -82,11 +82,12 @@ describe("Workspace Modules, Read-Only Archive & Unified Navigation", () => {
     assert.strictEqual(getWorkspaceManageTabs("if-2b").length, 4);
   });
 
-  test("3. splitActiveAndArchivedWorkspaces memisahkan ruang aktif dan arsip baca-saja", () => {
+  test("3. splitActiveAndArchivedWorkspaces memisahkan ruang aktif, arsip ruang, dan arsip pribadi member", () => {
     const items = [
-      { id: "1", name: "Kelas Aktif", archivedAt: null },
+      { id: "1", name: "Kelas Aktif", archivedAt: null, archivedByMemberAt: null },
       { id: "2", name: "Kelas Lalu", archivedAt: new Date("2026-06-01T00:00:00Z") },
       { id: "3", name: "Kelompok Riset" },
+      { id: "4", name: "Kelas Lama (Arsip Saya)", archivedAt: null, archivedByMemberAt: new Date("2026-12-23T00:00:00Z") },
     ];
     const result = splitActiveAndArchivedWorkspaces(items);
     assert.deepStrictEqual(
@@ -95,8 +96,16 @@ describe("Workspace Modules, Read-Only Archive & Unified Navigation", () => {
     );
     assert.deepStrictEqual(
       result.archived.map((x) => x.id),
-      ["2"]
+      ["2", "4"]
     );
+
+    const actionsSrc = readRepoFile("src/actions/workspaces.ts");
+    const memberDashSrc = readRepoFile("src/components/dashboard/MemberDashboard.tsx");
+    const hubSrc = readRepoFile("src/app/app/workspaces/page.tsx");
+    assert.ok(actionsSrc.includes("export async function archiveWorkspaceForSelfAction"));
+    assert.ok(actionsSrc.includes("export async function unarchiveWorkspaceForSelfAction"));
+    assert.ok(memberDashSrc.includes("WorkspaceMemberMenu"));
+    assert.ok(hubSrc.includes("WorkspaceMemberMenu"));
   });
 
   test("4. unarchiveWorkspaceAction dan deleteWorkspaceAction tidak terblokir assertCanMutateWorkspace", () => {

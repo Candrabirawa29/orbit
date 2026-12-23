@@ -6,11 +6,13 @@ import { getWorkspaceRoleMeta, getWorkspaceTypeLabels } from "@/lib/workspace-la
 import { formatDateTimeIndo, formatRelativeDeadline } from "@/lib/date";
 import { MyTaskStatusDonut } from "./MyTaskStatusDonut";
 import { DeadlineLoadBarChart } from "./DeadlineLoadBarChart";
+import { WorkspaceMemberMenu } from "@/components/workspace/WorkspaceMemberMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TaskStatus } from "@prisma/client";
 import {
+  Archive,
   ListTodo,
   Clock,
   BookOpen,
@@ -126,6 +128,16 @@ export function MemberDashboard({
 
   return (
     <div className="space-y-6">
+      {!ws.archivedAt && Boolean(context.membership.archivedByMemberAt) && (
+        <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <Archive className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Ruang ini diarsipkan khusus untuk akun Anda. Jadwal &amp; tugas disembunyikan dari
+            Beranda, namun materi tetap bisa dibuka kapan saja.
+          </span>
+        </div>
+      )}
+
       {/* Header Welcome Card */}
       <div className="rounded-2xl border border-border/80 p-5 sm:p-6 bg-card flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 shadow-xs">
         <div>
@@ -159,6 +171,14 @@ export function MemberDashboard({
               {labels.courseLabelPlural}
             </Button>
           </Link>
+          <WorkspaceMemberMenu
+            workspaceId={ws.id}
+            workspaceName={ws.name}
+            role={context.role}
+            isGloballyArchived={Boolean(ws.archivedAt)}
+            isArchivedForSelf={Boolean(context.membership.archivedByMemberAt)}
+            redirectOnLeave
+          />
         </div>
       </div>
 

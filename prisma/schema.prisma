@@ -352,6 +352,7 @@ model WorkspaceMember {
   role               WorkspaceRole  @default(MEMBER)
   studyShareMode     StudyShareMode @default(HIDDEN) // Opt-in 2-level privacy
   includeInSchedule  Boolean        @default(true)
+  archivedByMemberAt DateTime?
   analyticsConsentAt DateTime?
   joinedAt           DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -768,6 +769,7 @@ model StudyPreference {
   aiMode              AiPersonaMode  @default(COACH)
   aiMemoryEnabled     Boolean        @default(false)
   aiMemory            Json?
+  calendarFeedToken   String?        @unique
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 

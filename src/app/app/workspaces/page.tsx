@@ -8,6 +8,7 @@ import {
 } from "@/lib/workspace-modules";
 import { CreateWorkspaceDialog } from "@/components/layout/CreateWorkspaceDialog";
 import { JoinWorkspaceByCodeDialog } from "@/components/layout/JoinWorkspaceByCodeDialog";
+import { WorkspaceMemberMenu } from "@/components/workspace/WorkspaceMemberMenu";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Archive, ArrowRight, FolderKanban, Globe, Lock } from "lucide-react";
@@ -76,27 +77,38 @@ export default async function WorkspacesHubPage() {
               const preset = getWorkspaceTypePreset(ws.type);
 
               return (
-                <Link key={ws.id} href={`/w/${ws.slug}`} className="group block">
-                  <Card className="h-full border-border/80 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm">
-                    <CardHeader className="p-4 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="outline" className={`text-[10px] ${typeLabels.badgeClass}`}>
-                          {typeLabels.typeLabel}
+                <Card
+                  key={ws.id}
+                  className="group h-full border-border/80 shadow-xs transition-all duration-150 hover:border-foreground/30 hover:shadow-sm"
+                >
+                  <CardHeader className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className={`text-[10px] ${typeLabels.badgeClass}`}>
+                        {typeLabels.typeLabel}
+                      </Badge>
+                      <div className="flex items-center gap-1.5">
+                        {ws.isPublic ? (
+                          <Globe className="h-3.5 w-3.5 text-emerald-600" aria-label="Publik" />
+                        ) : (
+                          <Lock
+                            className="h-3.5 w-3.5 text-muted-foreground"
+                            aria-label="Privat"
+                          />
+                        )}
+                        <Badge variant="outline" className={`text-[10px] ${roleMeta.badgeClass}`}>
+                          {roleMeta.label}
                         </Badge>
-                        <div className="flex items-center gap-1.5">
-                          {ws.isPublic ? (
-                            <Globe className="h-3.5 w-3.5 text-emerald-600" aria-label="Publik" />
-                          ) : (
-                            <Lock
-                              className="h-3.5 w-3.5 text-muted-foreground"
-                              aria-label="Privat"
-                            />
-                          )}
-                          <Badge variant="outline" className={`text-[10px] ${roleMeta.badgeClass}`}>
-                            {roleMeta.label}
-                          </Badge>
-                        </div>
+                        <WorkspaceMemberMenu
+                          workspaceId={ws.id}
+                          workspaceName={ws.name}
+                          role={ws.role}
+                          isGloballyArchived={Boolean(ws.archivedAt)}
+                          isArchivedForSelf={Boolean(ws.archivedByMemberAt)}
+                          triggerClassName="h-7 w-7"
+                        />
                       </div>
+                    </div>
+                    <Link href={`/w/${ws.slug}`} className="block space-y-1.5">
                       <CardTitle className="text-sm font-semibold flex items-center justify-between gap-2 text-foreground">
                         <span className="truncate">{ws.name}</span>
                         <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0 group-hover:translate-x-0.5 group-hover:text-foreground transition-all" />
@@ -104,9 +116,9 @@ export default async function WorkspacesHubPage() {
                       <CardDescription className="text-[11px] leading-relaxed line-clamp-2">
                         {preset.summary}
                       </CardDescription>
-                    </CardHeader>
-                  </Card>
-                </Link>
+                    </Link>
+                  </CardHeader>
+                </Card>
               );
             })}
           </div>
@@ -129,22 +141,36 @@ export default async function WorkspacesHubPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {archivedWorkspaces.map((ws) => {
               const typeLabels = getWorkspaceTypeLabels(ws.type);
+              const isSelfOnly = !ws.archivedAt && Boolean(ws.archivedByMemberAt);
               return (
-                <Link key={ws.id} href={`/w/${ws.slug}/materials`} className="group block">
-                  <Card className="h-full border-border/80 bg-muted/20 transition-all duration-150 hover:border-foreground/30 hover:bg-card">
-                    <CardHeader className="p-4 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                          {typeLabels.typeLabel}
-                        </Badge>
+                <Card
+                  key={ws.id}
+                  className="group h-full border-border/80 bg-muted/20 transition-all duration-150 hover:border-foreground/30 hover:bg-card"
+                >
+                  <CardHeader className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        {typeLabels.typeLabel}
+                      </Badge>
+                      <div className="flex items-center gap-1.5">
                         <Badge
                           variant="outline"
                           className="text-[10px] border-amber-300/80 text-amber-700 dark:border-amber-800 dark:text-amber-300 gap-1"
                         >
                           <Archive className="h-2.5 w-2.5" />
-                          Arsip
+                          {isSelfOnly ? "Arsip Pribadi" : "Arsip Ruang"}
                         </Badge>
+                        <WorkspaceMemberMenu
+                          workspaceId={ws.id}
+                          workspaceName={ws.name}
+                          role={ws.role}
+                          isGloballyArchived={Boolean(ws.archivedAt)}
+                          isArchivedForSelf={Boolean(ws.archivedByMemberAt)}
+                          triggerClassName="h-7 w-7"
+                        />
                       </div>
+                    </div>
+                    <Link href={`/w/${ws.slug}/materials`} className="block space-y-1.5">
                       <CardTitle className="text-sm font-semibold flex items-center justify-between gap-2 text-foreground">
                         <span className="truncate">{ws.name}</span>
                         <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0 group-hover:translate-x-0.5 group-hover:text-foreground transition-all" />
@@ -152,9 +178,9 @@ export default async function WorkspacesHubPage() {
                       <CardDescription className="text-[11px]">
                         Buka kembali {typeLabels.courseLabelPlural.toLowerCase()} (baca-saja)
                       </CardDescription>
-                    </CardHeader>
-                  </Card>
-                </Link>
+                    </Link>
+                  </CardHeader>
+                </Card>
               );
             })}
           </div>

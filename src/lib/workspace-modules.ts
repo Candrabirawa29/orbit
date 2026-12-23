@@ -242,13 +242,13 @@ export function getWorkspaceManageTabs(slug: string): Array<{ href: string; labe
 }
 
 export function splitActiveAndArchivedWorkspaces<
-  T extends { archivedAt?: Date | string | null },
+  T extends { archivedAt?: Date | string | null; archivedByMemberAt?: Date | string | null },
 >(workspaces: readonly T[]): { active: T[]; archived: T[] } {
   const active: T[] = [];
   const archived: T[] = [];
 
   for (const ws of workspaces) {
-    if (ws.archivedAt) {
+    if (ws.archivedAt || ws.archivedByMemberAt) {
       archived.push(ws);
     } else {
       active.push(ws);

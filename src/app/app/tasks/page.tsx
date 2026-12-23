@@ -3,6 +3,7 @@ import { TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
+import { splitActiveAndArchivedWorkspaces } from "@/lib/workspace-modules";
 import { CalendarExportMenu } from "@/components/tasks/CalendarExportMenu";
 import { PersonalTaskFormDialog } from "@/components/tasks/PersonalTaskFormDialog";
 import {
@@ -22,7 +23,9 @@ export const metadata: Metadata = {
 export default async function PersonalAndCrossWorkspaceTasksPage() {
   const session = await requireUser();
   const userId = session.user!.id;
-  const userWorkspaceIds = session.workspaces.map((w) => w.id);
+  const userWorkspaceIds = splitActiveAndArchivedWorkspaces(session.workspaces).active.map(
+    (w) => w.id
+  );
 
   const [personalTasksRaw, workspaceTasksRaw, courses] = await Promise.all([
     prisma.task.findMany({
