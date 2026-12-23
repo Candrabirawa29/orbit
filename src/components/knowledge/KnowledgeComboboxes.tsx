@@ -59,6 +59,7 @@ interface CourseSearchComboboxProps {
   onChange: (courseId: string) => void;
   emptyLabel?: string;
   className?: string;
+  onRequestCreateTopic?: (prefillName: string) => void;
 }
 
 export function CourseSearchCombobox({
@@ -67,6 +68,7 @@ export function CourseSearchCombobox({
   onChange,
   emptyLabel = "Semua Mata Kuliah",
   className = "w-full sm:w-52",
+  onRequestCreateTopic,
 }: CourseSearchComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -190,6 +192,27 @@ export function CourseSearchCombobox({
               </div>
             )}
           </CommandList>
+
+          {onRequestCreateTopic && (
+            <div className="border-t p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const prefill = filtered.totalMatches === 0 ? query.trim() : "";
+                  setOpen(false);
+                  onRequestCreateTopic(prefill);
+                }}
+                className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs text-primary font-medium hover:bg-muted transition-colors cursor-pointer text-left"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {filtered.totalMatches === 0 && query.trim()
+                    ? `Tambah "${query.trim()}"`
+                    : "Tambah topik belajar mandiri"}
+                </span>
+              </button>
+            </div>
+          )}
         </Command>
       </PopoverContent>
     </Popover>

@@ -6,6 +6,8 @@ import {
   createPersonalTaskAction,
   updatePersonalTaskAction,
 } from "@/actions/personal-tasks";
+import { createExtraCourseAction } from "@/actions/courses";
+import { CourseSearchCombobox } from "@/components/knowledge/KnowledgeComboboxes";
 import { toWibLocalInput } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +34,8 @@ import { toast } from "sonner";
 export interface PersonalTaskCourseOption {
   id: string;
   name: string;
-  code?: string | null;
+  code: string | null;
+  kind?: "REGULAR" | "EXTRA" | null;
 }
 
 export interface EditablePersonalTask {
@@ -71,6 +74,10 @@ export function PersonalTaskFormDialog({
   const setOpen = isControlled ? (setControlledOpen ?? (() => {})) : setInternalOpen;
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [courseList, setCourseList] = React.useState<PersonalTaskCourseOption[]>(courses);
+  const [isAddTopicOpen, setIsAddTopicOpen] = React.useState(false);
+  const [newTopicName, setNewTopicName] = React.useState("");
+  const [isCreatingTopic, setIsCreatingTopic] = React.useState(false);
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [courseId, setCourseId] = React.useState<string>("none");
@@ -78,6 +85,41 @@ export function PersonalTaskFormDialog({
   const [status, setStatus] = React.useState<TaskStatus>(TaskStatus.TODO);
   const [deadline, setDeadline] = React.useState("");
   const [attachmentUrl, setAttachmentUrl] = React.useState("");
+
+  React.useEffect(() => {
+    setCourseList(courses);
+  }, [courses]);
+
+  const handleCreateTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newTopicName.trim();
+    if (!name) return;
+    setIsCreatingTopic(true);
+    try {
+      const res = await createExtraCourseAction({ name });
+      if (res.success && res.course) {
+        const newCourse: PersonalTaskCourseOption = {
+          id: res.course.id,
+          name: res.course.name,
+          code: res.course.code,
+          kind: "EXTRA",
+        };
+        setCourseList((prev) =>
+          prev.some((c) => c.id === newCourse.id) ? prev : [...prev, newCourse]
+        );
+        setCourseId(newCourse.id);
+        setNewTopicName("");
+        setIsAddTopicOpen(false);
+        toast.success(`Topik "${newCourse.name}" ditambahkan.`);
+      } else {
+        toast.error("Gagal menambahkan topik.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menambahkan topik belajar mandiri.");
+    } finally {
+      setIsCreatingTopic(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!open) return;
@@ -181,31 +223,22 @@ export function PersonalTaskFormDialog({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Topik / Mata Kuliah</Label>
-                <Select
-                  value={courseId}
-                  onValueChange={(val) => {
-                    if (val) setCourseId(val);
+                <CourseSearchCombobox
+                  courses={courseList.map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    code: c.code ?? null,
+                    kind: c.kind ?? "REGULAR",
+                  }))}
+                  value={courseId === "none" ? "" : courseId}
+                  onChange={(nextId) => setCourseId(nextId || "none")}
+                  emptyLabel="Tanpa Mata Kuliah"
+                  className="h-8! w-full"
+                  onRequestCreateTopic={(prefill) => {
+                    setNewTopicName(prefill);
+                    setIsAddTopicOpen(true);
                   }}
-                >
-                  <SelectTrigger className="h-8 text-xs">
-                    <SelectValue placeholder="Pilih Topik (Opsional)">
-                      {courseId === "none"
-                        ? "Pribadi / Tanpa Topik"
-                        : courses.find((c) => c.id === courseId)?.name || "Pribadi"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none" className="text-xs">
-                      -- Pribadi / Tanpa Topik --
-                    </SelectItem>
-                    {courses.map((c) => (
-                      <SelectItem key={c.id} value={c.id} className="text-xs">
-                        {c.code ? `[${c.code}] ` : ""}
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </div>
 
               <div className="space-y-1">
@@ -216,7 +249,7 @@ export function PersonalTaskFormDialog({
                     if (val) setPriority(val as TaskPriority);
                   }}
                 >
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger className="h-8 w-full text-xs">
                     <SelectValue placeholder="Pilih Prioritas" />
                   </SelectTrigger>
                   <SelectContent>
@@ -260,7 +293,7 @@ export function PersonalTaskFormDialog({
                       if (val) setStatus(val as TaskStatus);
                     }}
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger className="h-8 w-full text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -330,6 +363,60 @@ export function PersonalTaskFormDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+
+      {/* Modal Tambah Topik Belajar Mandiri Inline */}
+      <Dialog open={isAddTopicOpen} onOpenChange={setIsAddTopicOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold">
+              Tambah Topik Belajar Mandiri
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateTopic} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="personal-task-topic-input" className="text-xs font-medium">
+                Nama Topik
+              </Label>
+              <Input
+                id="personal-task-topic-input"
+                value={newTopicName}
+                onChange={(e) => setNewTopicName(e.target.value)}
+                placeholder="Contoh: Belajar Rust, Persiapan Sertifikasi..."
+                className="text-xs h-9"
+                autoFocus
+                disabled={isCreatingTopic}
+              />
+            </div>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAddTopicOpen(false)}
+                disabled={isCreatingTopic}
+                className="text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isCreatingTopic || !newTopicName.trim()}
+                className="text-xs"
+              >
+                {isCreatingTopic ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    Menambahkan...
+                  </>
+                ) : (
+                  "Simpan Topik"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

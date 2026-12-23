@@ -71,7 +71,7 @@ export default async function PersonalAndCrossWorkspaceTasksPage() {
       : Promise.resolve([]),
     prisma.course.findMany({
       where: visibleCoursesWhere(session, { includeArchived: false }),
-      select: { id: true, name: true, code: true },
+      select: { id: true, name: true, code: true, kind: true },
       orderBy: { name: "asc" },
     }),
   ]);
