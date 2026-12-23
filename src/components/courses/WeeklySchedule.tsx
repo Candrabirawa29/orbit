@@ -17,8 +17,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { buildGoogleCalendarScheduleUrl } from "@/lib/calendar/ics";
 import {
   Calendar,
+  CalendarPlus,
   Clock,
   MapPin,
   User,
@@ -103,16 +105,30 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
           </p>
         </div>
 
-        {canAddAnySchedule && (
-          <Button
-            size="sm"
-            onClick={() => setAddScheduleOpen(true)}
-            className="h-8 text-xs gap-1.5 font-medium self-start sm:self-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tambah Jadwal
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {schedules.length > 0 && (
+            <a
+              href={`/api/calendar/ics?scope=schedules&workspaceId=${encodeURIComponent(context.workspace.id)}`}
+              download
+            >
+              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 font-medium">
+                <CalendarPlus className="h-3.5 w-3.5" />
+                Ekspor .ics
+              </Button>
+            </a>
+          )}
+
+          {canAddAnySchedule && (
+            <Button
+              size="sm"
+              onClick={() => setAddScheduleOpen(true)}
+              className="h-8 text-xs gap-1.5 font-medium"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Jadwal
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tampilan Desktop: 5 Kolom Grid Hari */}
@@ -227,6 +243,26 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
                             <span className="truncate">{item.course.lecturer}</span>
                           </div>
                         )}
+
+                        <a
+                          href={buildGoogleCalendarScheduleUrl({
+                            courseName: item.course.name,
+                            courseCode: item.course.code,
+                            lecturer: item.course.lecturer,
+                            room: item.room,
+                            dayOfWeek: item.dayOfWeek,
+                            startMinute: item.startMinute,
+                            endMinute: item.endMinute,
+                            workspaceName: context.workspace.name,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 pt-0.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                          title="Tambahkan jadwal mingguan ke Google Calendar"
+                        >
+                          <CalendarPlus className="h-3 w-3 shrink-0" />
+                          <span>Google Calendar</span>
+                        </a>
                       </div>
                     );
                   })
@@ -338,6 +374,25 @@ export function WeeklySchedule({ schedules, courses, context }: WeeklySchedulePr
                       {item.course.lecturer}
                     </div>
                   )}
+
+                  <a
+                    href={buildGoogleCalendarScheduleUrl({
+                      courseName: item.course.name,
+                      courseCode: item.course.code,
+                      lecturer: item.course.lecturer,
+                      room: item.room,
+                      dayOfWeek: item.dayOfWeek,
+                      startMinute: item.startMinute,
+                      endMinute: item.endMinute,
+                      workspaceName: context.workspace.name,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <CalendarPlus className="h-3 w-3" />
+                    <span>Tambah ke Google Calendar</span>
+                  </a>
                 </div>
               );
             })}

@@ -3,6 +3,7 @@ import { TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
+import { CalendarExportMenu } from "@/components/tasks/CalendarExportMenu";
 import { PersonalTaskFormDialog } from "@/components/tasks/PersonalTaskFormDialog";
 import {
   CrossWorkspaceTaskRow,
@@ -116,7 +117,10 @@ export default async function PersonalAndCrossWorkspaceTasksPage() {
             {session.workspaces.length} ruang kolaborasi.
           </p>
         </div>
-        <PersonalTaskFormDialog courses={courses} />
+        <div className="flex items-center gap-2 shrink-0">
+          <CalendarExportMenu />
+          <PersonalTaskFormDialog courses={courses} />
+        </div>
       </div>
 
       <PersonalTasksBoard

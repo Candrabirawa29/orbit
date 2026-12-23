@@ -25,9 +25,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { buildGoogleCalendarTaskUrl } from "@/lib/calendar/ics";
 import {
   ArrowRight,
   CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -666,17 +668,55 @@ export function PersonalTasksBoard({
                                 >
                                   <Edit3 className="h-3 w-3" />
                                 </Button>
+                                {item.deadline && (
+                                  <a
+                                    href={buildGoogleCalendarTaskUrl({
+                                      title: item.title,
+                                      deadline: item.deadline,
+                                      description: item.raw.description,
+                                      courseName: item.courseName,
+                                      workspaceName: "Pribadi",
+                                      attachmentUrl: item.raw.attachmentUrl,
+                                    })}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Tambahkan ke Google Calendar"
+                                    aria-label="Tambahkan ke Google Calendar"
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                                  >
+                                    <CalendarPlus className="h-3 w-3" />
+                                  </a>
+                                )}
                               </>
                             ) : (
-                              <Link
-                                href={`/w/${item.workspaceSlug}/tasks`}
-                                className="inline-flex w-full items-center justify-between text-[11px] font-medium text-primary hover:underline"
-                              >
-                                <span>Progres {item.progress}%</span>
-                                <span className="inline-flex items-center gap-0.5">
-                                  Buka <ArrowRight className="h-3 w-3" />
-                                </span>
-                              </Link>
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <Link
+                                  href={`/w/${item.workspaceSlug}/tasks`}
+                                  className="inline-flex flex-1 items-center justify-between text-[11px] font-medium text-primary hover:underline"
+                                >
+                                  <span>Progres {item.progress}%</span>
+                                  <span className="inline-flex items-center gap-0.5">
+                                    Buka <ArrowRight className="h-3 w-3" />
+                                  </span>
+                                </Link>
+                                {item.deadline && (
+                                  <a
+                                    href={buildGoogleCalendarTaskUrl({
+                                      title: item.title,
+                                      deadline: item.deadline,
+                                      courseName: item.courseName,
+                                      workspaceName: item.workspaceName,
+                                    })}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Tambahkan ke Google Calendar"
+                                    aria-label="Tambahkan ke Google Calendar"
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                                  >
+                                    <CalendarPlus className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -1009,6 +1049,27 @@ export function PersonalTasksBoard({
                             </SelectContent>
                           </Select>
 
+                          {task.deadline && (
+                            <a
+                              href={buildGoogleCalendarTaskUrl({
+                                title: task.title,
+                                deadline: task.deadline,
+                                description: task.description,
+                                courseName: task.course?.name ?? null,
+                                workspaceName: "Pribadi",
+                                attachmentUrl: task.attachmentUrl,
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Tambahkan ke Google Calendar"
+                              aria-label="Tambahkan ke Google Calendar"
+                            >
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]">
+                                <CalendarPlus className="h-3 w-3" />
+                              </Button>
+                            </a>
+                          )}
+
                           <Link href="/app/focus" title="Mulai sesi fokus di Ruang Fokus">
                             <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1">
                               <Timer className="h-3 w-3" />
@@ -1131,11 +1192,31 @@ export function PersonalTasksBoard({
                             : ""}
                         </p>
                       </div>
-                      <Link href={`/w/${task.workspace.slug}/tasks`} className="shrink-0">
-                        <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
-                          Buka di Ruang <ArrowRight className="h-3 w-3" />
-                        </Button>
-                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {task.deadline && (
+                          <a
+                            href={buildGoogleCalendarTaskUrl({
+                              title: task.title,
+                              deadline: task.deadline,
+                              courseName: task.course?.name ?? null,
+                              workspaceName: task.workspace.name,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Tambahkan ke Google Calendar"
+                            aria-label="Tambahkan ke Google Calendar"
+                          >
+                            <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]">
+                              <CalendarPlus className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        )}
+                        <Link href={`/w/${task.workspace.slug}/tasks`}>
+                          <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
+                            Buka di Ruang <ArrowRight className="h-3 w-3" />
+                          </Button>
+                        </Link>
+                      </div>
                     </div>
                   );
                 })}

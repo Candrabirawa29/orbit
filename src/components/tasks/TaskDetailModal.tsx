@@ -36,8 +36,10 @@ import {
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { TaskPriority, TaskStatus, TaskTargetType } from "@prisma/client";
+import { buildGoogleCalendarTaskUrl } from "@/lib/calendar/ics";
 import {
   Clock,
+  CalendarPlus,
   ExternalLink,
   Users,
   CheckCircle2,
@@ -269,17 +271,35 @@ function TaskDetailContent({
                 {task.deadline ? formatDateTimeIndo(task.deadline) : "Tidak ada batas waktu"}
               </span>
               {task.deadline && (
-                <span
-                  className={`block text-[10px] font-medium ${
-                    deadlineInfo.isOverdue
-                      ? "text-red-600 dark:text-red-400"
-                      : deadlineInfo.isUrgent
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  ({deadlineInfo.text})
-                </span>
+                <>
+                  <span
+                    className={`block text-[10px] font-medium ${
+                      deadlineInfo.isOverdue
+                        ? "text-red-600 dark:text-red-400"
+                        : deadlineInfo.isUrgent
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    ({deadlineInfo.text})
+                  </span>
+                  <a
+                    href={buildGoogleCalendarTaskUrl({
+                      title: task.title,
+                      deadline: task.deadline,
+                      description: task.description,
+                      courseName: task.course?.name ?? null,
+                      workspaceName: context.workspace.name,
+                      attachmentUrl: task.attachmentUrl,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium text-foreground underline underline-offset-4 hover:opacity-80"
+                  >
+                    <CalendarPlus className="h-3 w-3" />
+                    Tambah ke Google Calendar
+                  </a>
+                </>
               )}
             </div>
           </div>
