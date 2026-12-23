@@ -32,8 +32,62 @@ export interface WeeklyLearningReviewDto {
   updatedAt: string;
 }
 
+export type AiThreadSourceType = "GENERAL" | "MATERIAL" | "COURSE" | "DOCUMENT";
+
+export interface AiChatThreadDto {
+  id: string;
+  title: string;
+  sourceType: AiThreadSourceType;
+  courseId: string | null;
+  materialId: string | null;
+  documentId: string | null;
+  sourceLabel: string | null;
+  sourceSubLabel: string | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiSelectableMaterialOption {
+  id: string;
+  title: string;
+  materialType: string;
+  fileName: string | null;
+  courseId: string | null;
+  courseName: string | null;
+  topicTitle: string | null;
+  workspaceName: string;
+  hasCachedText: boolean;
+}
+
+export interface AiSelectableCourseOption {
+  id: string;
+  name: string;
+  code: string | null;
+  termLabel: string | null;
+  workspaceName: string;
+  materialsCount: number;
+  isArchived: boolean;
+}
+
+export interface AiSelectableDocumentOption {
+  id: string;
+  title: string;
+  type: string;
+  courseId: string | null;
+  courseName: string | null;
+  wordCount: number;
+}
+
+export interface AiSelectableSourceCatalog {
+  materials: AiSelectableMaterialOption[];
+  courses: AiSelectableCourseOption[];
+  documents: AiSelectableDocumentOption[];
+}
+
 export interface AiChatMessageDto {
   id: string;
+  threadId?: string | null;
   role: "user" | "assistant";
   content: string;
   mode: AiPersonaModeType;

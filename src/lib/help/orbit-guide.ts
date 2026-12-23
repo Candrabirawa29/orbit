@@ -292,15 +292,15 @@ export const ORBIT_PAGE_GUIDES: OrbitPageGuide[] = [
       },
       {
         step: "2",
-        title: "Nyalakan 'Pakai Catatan' Bila Ingin Membahas Catatanmu",
+        title: "Buat Obrolan Terpisah per Materi, Mata Kuliah, atau Catatan",
         detail:
-          "Bersifat opt-in per pesan: AI hanya membaca catatan & konsep Ruang Pengetahuan milikmu sendiri saat chip Pakai Catatan diaktifkan.",
+          "Klik + Obrolan Baru lalu pilih sumber lewat tombol Sumber (atau langsung klik Tanya AI di dalam halaman materi mata kuliah) agar setiap topik punya ruang diskusi dan brainstorming sendiri seperti NotebookLM.",
       },
       {
         step: "3",
-        title: "Kelola Memori & Edit Pesan Kapan Saja",
+        title: "Kelola Memori, Ganti Nama, & Edit Pesan Kapan Saja",
         detail:
-          "Kamu bisa mengedit pertanyaan sebelumnya, meminta jawaban ulang, atau mengatur memori belajar di tombol Memori.",
+          "Setiap obrolan dapat diganti namanya atau dihapus dari daftar kiri. Kamu juga bisa mengedit pertanyaan sebelumnya, meminta jawaban ulang, atau mengatur memori belajar di tombol Memori.",
       },
     ],
     quickTips: [

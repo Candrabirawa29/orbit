@@ -9,12 +9,27 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "AI Study Coach | Orbit",
   description:
-    "Ruang diskusi belajar mandiri berbasis Mode Sokratik, catatan pribadi opt-in, dan evaluasi pola belajar.",
+    "Ruang diskusi belajar mandiri berbasis Mode Sokratik, sumber materi mata kuliah spesifik, catatan pribadi opt-in, dan evaluasi pola belajar.",
 };
 
-export default async function PersonalAiCoachPage() {
+interface PersonalAiCoachPageProps {
+  searchParams: Promise<{
+    threadId?: string;
+    materialId?: string;
+    courseId?: string;
+    documentId?: string;
+  }>;
+}
+
+export default async function PersonalAiCoachPage({ searchParams }: PersonalAiCoachPageProps) {
   await requireUser();
-  const data = await getAiCoachWorkspaceData();
+  const resolved = await searchParams;
+  const data = await getAiCoachWorkspaceData({
+    threadId: resolved.threadId,
+    materialId: resolved.materialId,
+    courseId: resolved.courseId,
+    documentId: resolved.documentId,
+  });
 
   return (
     <StudyCoachChat
@@ -22,6 +37,10 @@ export default async function PersonalAiCoachPage() {
       preferences={data.preferences}
       initialHistory={data.aiChatHistory}
       initialQuota={data.aiQuota}
+      initialThreads={data.threads}
+      initialActiveThreadId={data.activeThreadId}
+      initialDraftSource={data.initialDraftSource}
+      initialSources={data.sources}
     />
   );
 }

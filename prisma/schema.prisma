@@ -274,6 +274,7 @@ model Profile {
   studyPreference        StudyPreference?       @relation("UserStudyPreference")
   aiUsages               AiUsage[]              @relation("UserAiUsage")
   aiChatMessages         AiChatMessage[]        @relation("UserAiChatMessages")
+  aiChatThreads          AiChatThread[]         @relation("UserAiChatThreads")
   glossaryTerms          GlossaryTerm[]         @relation("UserGlossaryTerms")
   breathingSessions      BreathingSession[]     @relation("UserBreathingSessions")
   authoredTemplates      RoutineTemplate[]      @relation("UserAuthoredTemplates")
@@ -435,6 +436,7 @@ model Course {
   focusSessions  FocusSession[]
   glossaryTerms  GlossaryTerm[]
   studyDocuments StudyDocument[]
+  aiChatThreads  AiChatThread[]
 
   @@index([workspaceId])
   @@index([ownerId])
@@ -505,20 +507,23 @@ model Material {
   fileUrl      String?
   publicId     String? // Cloudinary publicId
   fileName     String?
-  fileSize     Int?
-  externalUrl  String? // Strictly validated https:// only
-  visibility   MaterialVisibility @default(AUTHENTICATED)
-  uploadedById String?
-  deletedAt    DateTime?
-  deletedById  String?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  fileSize      Int?
+  externalUrl   String? // Strictly validated https:// only
+  extractedText String?            @db.Text
+  extractedAt   DateTime?
+  visibility    MaterialVisibility @default(AUTHENTICATED)
+  uploadedById  String?
+  deletedAt     DateTime?
+  deletedById   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
-  workspace  Workspace?      @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  course     Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  topic      Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  uploadedBy Profile?        @relation("MaterialUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
-  backupBlob FileBackupBlob?
+  workspace     Workspace?      @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  course        Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  topic         Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  uploadedBy    Profile?        @relation("MaterialUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  backupBlob    FileBackupBlob?
+  aiChatThreads AiChatThread[]
 
   @@index([workspaceId, deletedAt])
   @@index([uploadedById, workspaceId, deletedAt])
@@ -786,17 +791,44 @@ model AiUsage {
   @@map("ai_usages")
 }
 
+model AiChatThread {
+  id         String   @id @default(uuid())
+  userId     String
+  title      String   @default("Obrolan Baru")
+  sourceType String   @default("GENERAL") // GENERAL | MATERIAL | COURSE | DOCUMENT
+  courseId   String?
+  materialId String?
+  documentId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     Profile         @relation("UserAiChatThreads", fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  material Material?       @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  document StudyDocument?  @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  messages AiChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, materialId])
+  @@index([userId, courseId])
+  @@index([userId, documentId])
+  @@map("ai_chat_threads")
+}
+
 model AiChatMessage {
   id        String        @id @default(uuid())
   userId    String
+  threadId  String?
   role      String
   content   String        @db.Text
   mode      AiPersonaMode @default(COACH)
   createdAt DateTime      @default(now())
 
-  user Profile @relation("UserAiChatMessages", fields: [userId], references: [id], onDelete: Cascade)
+  user   Profile       @relation("UserAiChatMessages", fields: [userId], references: [id], onDelete: Cascade)
+  thread AiChatThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([userId, mode, createdAt])
+  @@index([threadId, createdAt])
   @@map("ai_chat_messages")
 }
 
@@ -1093,6 +1125,7 @@ model StudyDocument {
   termLinks     DocumentTermLink[]
   outgoingLinks DocumentLink[]        @relation("SourceDocumentLinks")
   incomingLinks DocumentLink[]        @relation("TargetDocumentLinks")
+  aiChatThreads AiChatThread[]
 
   @@index([ownerId, archivedAt, deletedAt, updatedAt])
   @@index([ownerId, type])

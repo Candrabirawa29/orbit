@@ -34,7 +34,8 @@ import {
   calculateMedianWeeklyMinutes,
 } from "@/lib/analytics/study-metrics";
 import { getOrCreateStudyPreference } from "@/actions/focus";
-import { getAiQuotaStatus, getAiChatHistory } from "@/lib/analytics/ai-coach";
+import { getAiQuotaStatus, getAiChatHistory, listAiChatThreads } from "@/lib/analytics/ai-coach";
+import { listAccessibleAiSources } from "@/lib/analytics/ai-sources";
 import { hasUnlimitedAiQuota } from "@/lib/analytics/ai-persona";
 import { getRoutineAiSummary } from "@/lib/routines/routine-queries";
 import {
@@ -43,20 +44,90 @@ import {
   WeeklyLearningReviewDto,
 } from "@/types/analytics";
 
-export async function getAiCoachWorkspaceData() {
+export interface AiCoachDraftSource {
+  sourceType: "GENERAL" | "MATERIAL" | "COURSE" | "DOCUMENT";
+  materialId?: string | null;
+  courseId?: string | null;
+  documentId?: string | null;
+  label?: string | null;
+  subLabel?: string | null;
+  hasCachedText?: boolean;
+}
+
+export async function getAiCoachWorkspaceData(params?: {
+  threadId?: string;
+  materialId?: string;
+  courseId?: string;
+  documentId?: string;
+}) {
   const session = await requireUser();
   const userId = session.user!.id;
+  const activeWorkspaceIds = session.workspaces.map((w) => w.id);
 
-  const [preferences, aiQuota, coachChatHistory] = await Promise.all([
+  const [preferences, aiQuota, threads, sources] = await Promise.all([
     getOrCreateStudyPreference(userId),
     getAiQuotaStatus(userId, hasUnlimitedAiQuota(session)),
-    getAiChatHistory(userId, "COACH"),
+    listAiChatThreads(userId),
+    listAccessibleAiSources(userId, activeWorkspaceIds),
   ]);
+
+  let initialDraftSource: AiCoachDraftSource | null = null;
+  if (params?.materialId) {
+    const matched = sources.materials.find((m) => m.id === params.materialId);
+    if (matched) {
+      initialDraftSource = {
+        sourceType: "MATERIAL",
+        materialId: matched.id,
+        label: matched.title,
+        subLabel: [matched.courseName || matched.workspaceName, matched.topicTitle]
+          .filter(Boolean)
+          .join(" · "),
+        hasCachedText: matched.hasCachedText,
+      };
+    }
+  } else if (params?.courseId) {
+    const matched = sources.courses.find((c) => c.id === params.courseId);
+    if (matched) {
+      initialDraftSource = {
+        sourceType: "COURSE",
+        courseId: matched.id,
+        label: matched.name,
+        subLabel: [matched.workspaceName, matched.termLabel].filter(Boolean).join(" · "),
+      };
+    }
+  } else if (params?.documentId) {
+    const matched = sources.documents.find((d) => d.id === params.documentId);
+    if (matched) {
+      initialDraftSource = {
+        sourceType: "DOCUMENT",
+        documentId: matched.id,
+        label: matched.title,
+        subLabel: matched.courseName ? `Catatan · ${matched.courseName}` : `Catatan (${matched.type})`,
+      };
+    }
+  }
+
+  let activeThreadId: string | null = null;
+  if (!initialDraftSource) {
+    if (params?.threadId && threads.some((t) => t.id === params.threadId)) {
+      activeThreadId = params.threadId;
+    } else if (threads.length > 0) {
+      activeThreadId = threads[0].id;
+    }
+  }
+
+  const coachChatHistory = activeThreadId
+    ? await getAiChatHistory(userId, "COACH", activeThreadId)
+    : [];
 
   return {
     userName: session.profile?.name ?? null,
     preferences,
     aiQuota,
+    threads,
+    activeThreadId,
+    initialDraftSource,
+    sources,
     aiChatHistory: {
       coach: coachChatHistory,
     },

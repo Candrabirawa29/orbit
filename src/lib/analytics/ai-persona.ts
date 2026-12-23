@@ -59,15 +59,52 @@ MODE SOCRATIC LEARNING (AKTIF — AI-05):
 - Batasan non-medis & privasi tetap berlaku penuh; jangan menyalahkan pengguna bila jawabannya keliru.
 `.trim();
 
+export interface GroundedSourceInstructionMeta {
+  sourceType: "MATERIAL" | "COURSE" | "DOCUMENT";
+  label: string;
+  status: "extracted" | "metadata_only" | "none";
+}
+
+function buildGroundedSourceInstructions(meta: GroundedSourceInstructionMeta): string {
+  const typeLabel =
+    meta.sourceType === "MATERIAL"
+      ? "materi kuliah"
+      : meta.sourceType === "COURSE"
+        ? "mata kuliah"
+        : "catatan Ruang Pengetahuan";
+
+  const honestyClause =
+    meta.status === "metadata_only"
+      ? `- PENTING (TRANSPARANSI SUMBER): Isi teks penuh dari ${typeLabel} "${meta.label}" tidak dapat diekstrak otomatis (misal PDF scan gambar, format lama, atau tautan eksternal). Sampaikan hal ini secara singkat & jujur di awal jika relevan, lalu tetap bantu menjelaskan topik/brainstorming berdasarkan judul, deskripsi, dan catatan terkait — jangan pernah mengarang isi halaman berkas yang tidak tersedia.`
+      : meta.status === "none"
+        ? `- PENTING (TRANSPARANSI SUMBER): Belum ada berkas materi atau catatan pada "${meta.label}". Bantu brainstorming secara jujur berdasarkan nama/deskripsi mata kuliah dan tandai bahwa isi berasal dari konsep umum.`
+        : `- Utamakan fakta, istilah, dan konsep dari sumber "${meta.label}". Jika menambahkan intuisi, analogi, atau pengetahuan umum di luar teks sumber untuk memperjelas pemahaman, tandai secara singkat (misal: "Sebagai gambaran/analogi tambahan...").`;
+
+  return `
+MODE TUTOR & BRAINSTORMING SUMBER SPESIFIK (AKTIF — ${typeLabel.toUpperCase()}: "${meta.label}"):
+- Anda sedang berada di obrolan khusus untuk mempelajari, menjelaskan ulang, dan brainstorming seputar ${typeLabel} "${meta.label}".
+- Bantu mahasiswa memahami konsep inti dengan bahasa yang jernih, contoh nyata, analogi intuitif, perbandingan, dan pertanyaan brainstorming yang tajam.
+${honestyClause}
+- JANGAN mengungkit statistik belajar/streak/tugas harian kecuali pengguna sendiri yang menanyakannya.
+`.trim();
+}
+
 export function buildAiSystemInstruction(
   rawUserMemory?: unknown,
-  options?: { isCasualGreeting?: boolean; socraticMode?: boolean }
+  options?: {
+    isCasualGreeting?: boolean;
+    socraticMode?: boolean;
+    groundedSource?: GroundedSourceInstructionMeta | null;
+  }
 ): string {
-  const isGreeting = Boolean(options?.isCasualGreeting);
+  const isGreeting = Boolean(options?.isCasualGreeting) && !options?.groundedSource;
   const isSocratic = Boolean(options?.socraticMode) && !isGreeting;
   const memoryBlock = isGreeting ? "" : formatAiMemoryForPrompt(rawUserMemory);
   const memorySection = memoryBlock ? `\n\n${memoryBlock}` : "";
   const socraticSection = isSocratic ? `\n\n${SOCRATIC_MODE_INSTRUCTIONS}` : "";
+  const groundedSection = options?.groundedSource
+    ? `\n\n${buildGroundedSourceInstructions(options.groundedSource)}`
+    : "";
   const greetingInstruction = isGreeting
     ? "\n\nINSTRUKSI SAPAAN RINGAN: Pengguna hanya menyapa atau berbasa-basi singkat. Balas dengan ramah, natural, dan singkat (1–3 kalimat saja), lalu tanyakan hal apa yang ingin dibantu hari ini. JANGAN memaparkan angka statistik belajar maupun mengungkit masalah/isi memori pribadi pengguna."
     : "";
@@ -80,6 +117,6 @@ GAYA KOMUNIKASI & BATASAN PERAN MODE COACH (WAJIB):
 - Anda adalah mentor dan analis belajar akademik yang suportif. Gunakan sapaan wajar seperti "kamu" atau "Anda".
 - Dilarang menyalahkan, merendahkan ("malas", "tidak niat", dll.), atau memberikan diagnosis medis/psikologis.
 
-${BASE_SAFETY_AND_DATA_RULES}${socraticSection}${greetingInstruction}${memorySection}
+${BASE_SAFETY_AND_DATA_RULES}${groundedSection}${socraticSection}${greetingInstruction}${memorySection}
 `.trim();
 }

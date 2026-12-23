@@ -14,7 +14,7 @@ import {
 } from "@/lib/analytics/study-metrics";
 import { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import { getRoutineAiSummary } from "@/lib/routines/routine-queries";
-import { AiChatMessageDto, AiQuotaStatusDto } from "@/types/analytics";
+import { AiChatMessageDto, AiChatThreadDto, AiQuotaStatusDto, AiThreadSourceType } from "@/types/analytics";
 import { AiPersonaMode } from "@prisma/client";
 import { LIMITS } from "@/lib/limits";
 import { z } from "zod";
@@ -181,13 +181,258 @@ export async function getAiQuotaStatus(
 }
 
 const MAX_PERSISTED_CHAT_MESSAGES = 60;
+const MAX_PERSISTED_THREADS = 50;
+
+export function deriveThreadTitle(params: {
+  customTitle?: string | null;
+  sourceLabel?: string | null;
+  firstPrompt?: string | null;
+}): string {
+  const clean = (val?: string | null) =>
+    (val || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+
+  const custom = clean(params.customTitle);
+  if (custom) return custom;
+
+  const source = clean(params.sourceLabel);
+  if (source) return source;
+
+  const prompt = clean(params.firstPrompt);
+  if (prompt) {
+    return prompt.length >= 60 ? `${prompt.slice(0, 57).trimEnd()}...` : prompt;
+  }
+
+  return "Obrolan Baru";
+}
+
+function normalizeThreadSourceType(raw: string | null | undefined): AiThreadSourceType {
+  if (raw === "MATERIAL" || raw === "COURSE" || raw === "DOCUMENT") return raw;
+  return "GENERAL";
+}
+
+const threadInclude = {
+  course: { select: { id: true, name: true, code: true, termLabel: true } },
+  material: {
+    select: {
+      id: true,
+      title: true,
+      materialType: true,
+      course: { select: { name: true } },
+      topic: { select: { title: true } },
+    },
+  },
+  document: {
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      course: { select: { name: true } },
+    },
+  },
+  _count: { select: { messages: true } },
+} as const;
+
+type ThreadRowWithInclude = {
+  id: string;
+  title: string;
+  sourceType: string;
+  courseId: string | null;
+  materialId: string | null;
+  documentId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  course: { id: string; name: string; code: string | null; termLabel: string | null } | null;
+  material: {
+    id: string;
+    title: string;
+    materialType: string;
+    course: { name: string } | null;
+    topic: { title: string } | null;
+  } | null;
+  document: {
+    id: string;
+    title: string;
+    type: string;
+    course: { name: string } | null;
+  } | null;
+  _count: { messages: number };
+};
+
+export function serializeAiChatThread(row: ThreadRowWithInclude): AiChatThreadDto {
+  const sourceType = normalizeThreadSourceType(row.sourceType);
+  let sourceLabel: string | null = null;
+  let sourceSubLabel: string | null = null;
+
+  if (sourceType === "MATERIAL") {
+    sourceLabel = row.material?.title ?? "Materi dihapus";
+    sourceSubLabel = [
+      row.material?.course?.name || "Materi",
+      row.material?.topic?.title || null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (sourceType === "COURSE") {
+    sourceLabel = row.course?.name ?? "Mata kuliah dihapus";
+    sourceSubLabel = [row.course?.code || "Mata Kuliah", row.course?.termLabel || null]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (sourceType === "DOCUMENT") {
+    sourceLabel = row.document?.title ?? "Catatan dihapus";
+    sourceSubLabel = row.document?.course?.name
+      ? `Catatan · ${row.document.course.name}`
+      : "Catatan Pribadi";
+  }
+
+  return {
+    id: row.id,
+    title: row.title,
+    sourceType,
+    courseId: row.courseId,
+    materialId: row.materialId,
+    documentId: row.documentId,
+    sourceLabel,
+    sourceSubLabel,
+    messageCount: row._count.messages,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function listAiChatThreads(userId: string): Promise<AiChatThreadDto[]> {
+  try {
+    const rows = await prisma.aiChatThread.findMany({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+      take: MAX_PERSISTED_THREADS,
+      include: threadInclude,
+    });
+    return rows.map((r) =>
+      serializeAiChatThread({
+        ...r,
+        material: r.material
+          ? { ...r.material, materialType: String(r.material.materialType) }
+          : null,
+        document: r.document ? { ...r.document, type: String(r.document.type) } : null,
+      })
+    );
+  } catch (err: unknown) {
+    const e = err as { code?: string };
+    if (e?.code === "P2021" || e?.code === "P2022") {
+      return [];
+    }
+    throw err;
+  }
+}
+
+export async function getAiChatThreadById(userId: string, threadId: string) {
+  return prisma.aiChatThread.findFirst({
+    where: { id: threadId, userId },
+    include: threadInclude,
+  });
+}
+
+export async function createAiChatThread(params: {
+  userId: string;
+  title: string;
+  sourceType: AiThreadSourceType;
+  courseId?: string | null;
+  materialId?: string | null;
+  documentId?: string | null;
+}): Promise<AiChatThreadDto> {
+  const row = await prisma.aiChatThread.create({
+    data: {
+      userId: params.userId,
+      title: params.title.trim().slice(0, 80) || "Obrolan Baru",
+      sourceType: params.sourceType,
+      courseId: params.sourceType === "COURSE" ? params.courseId ?? null : null,
+      materialId: params.sourceType === "MATERIAL" ? params.materialId ?? null : null,
+      documentId: params.sourceType === "DOCUMENT" ? params.documentId ?? null : null,
+    },
+    include: threadInclude,
+  });
+
+  return serializeAiChatThread({
+    ...row,
+    material: row.material
+      ? { ...row.material, materialType: String(row.material.materialType) }
+      : null,
+    document: row.document ? { ...row.document, type: String(row.document.type) } : null,
+  });
+}
+
+export async function updateAiChatThread(
+  userId: string,
+  threadId: string,
+  data: {
+    title?: string;
+    sourceType?: AiThreadSourceType;
+    courseId?: string | null;
+    materialId?: string | null;
+    documentId?: string | null;
+  }
+): Promise<AiChatThreadDto | null> {
+  const existing = await prisma.aiChatThread.findFirst({
+    where: { id: threadId, userId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  const updatePayload: {
+    title?: string;
+    sourceType?: string;
+    courseId?: string | null;
+    materialId?: string | null;
+    documentId?: string | null;
+  } = {};
+
+  if (typeof data.title === "string") {
+    const cleanTitle = data.title.trim().slice(0, 80);
+    if (cleanTitle) updatePayload.title = cleanTitle;
+  }
+  if (data.sourceType) {
+    updatePayload.sourceType = data.sourceType;
+    updatePayload.courseId = data.sourceType === "COURSE" ? data.courseId ?? null : null;
+    updatePayload.materialId = data.sourceType === "MATERIAL" ? data.materialId ?? null : null;
+    updatePayload.documentId = data.sourceType === "DOCUMENT" ? data.documentId ?? null : null;
+  }
+
+  const row = await prisma.aiChatThread.update({
+    where: { id: threadId },
+    data: updatePayload,
+    include: threadInclude,
+  });
+
+  return serializeAiChatThread({
+    ...row,
+    material: row.material
+      ? { ...row.material, materialType: String(row.material.materialType) }
+      : null,
+    document: row.document ? { ...row.document, type: String(row.document.type) } : null,
+  });
+}
+
+export async function deleteAiChatThread(userId: string, threadId: string): Promise<boolean> {
+  const existing = await prisma.aiChatThread.findFirst({
+    where: { id: threadId, userId },
+    select: { id: true },
+  });
+  if (!existing) return false;
+
+  await prisma.aiChatThread.delete({ where: { id: threadId } });
+  return true;
+}
 
 /**
- * Mengambil riwayat chat AI tersimpan di database untuk satu user & mode tertentu.
+ * Mengambil riwayat chat AI tersimpan di database untuk satu user & thread tertentu.
+ * Jika threadId tidak dikirim, menjaga kompatibilitas dengan pemanggil lama.
  */
 export async function getAiChatHistory(
   userId: string,
-  mode: AiPersonaModeType = "COACH"
+  mode: AiPersonaModeType = "COACH",
+  threadId?: string | null
 ): Promise<AiChatMessageDto[]> {
   void mode;
   try {
@@ -195,6 +440,7 @@ export async function getAiChatHistory(
       where: {
         userId,
         mode: AiPersonaMode.COACH,
+        ...(threadId ? { threadId } : {}),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: MAX_PERSISTED_CHAT_MESSAGES,
@@ -202,6 +448,7 @@ export async function getAiChatHistory(
 
     return rows.reverse().map((r) => ({
       id: r.id,
+      threadId: r.threadId,
       role: r.role === "assistant" ? "assistant" : "user",
       content: r.content,
       mode: "COACH",
@@ -218,11 +465,12 @@ export async function getAiChatHistory(
 
 /**
  * Menyimpan pesan chat AI (user / assistant) ke database.
- * Mendukung optional `id` (UUID) agar sinkron langsung antara state UI dan database.
+ * Mendukung optional `id` (UUID) dan `threadId` agar sinkron langsung antara state UI dan database.
  */
 export async function saveAiChatMessage(params: {
   id?: string;
   userId: string;
+  threadId?: string | null;
   role: "user" | "assistant";
   content: string;
   mode: AiPersonaModeType;
@@ -234,11 +482,18 @@ export async function saveAiChatMessage(params: {
       data: {
         ...(params.id ? { id: params.id } : {}),
         userId: params.userId,
+        threadId: params.threadId ?? null,
         role: params.role,
         content: clean,
         mode: AiPersonaMode.COACH,
       },
     });
+    if (params.threadId) {
+      await prisma.aiChatThread.updateMany({
+        where: { id: params.threadId, userId: params.userId },
+        data: { updatedAt: new Date() },
+      });
+    }
   } catch (err: unknown) {
     const e = err as { code?: string };
     if (e?.code !== "P2021" && e?.code !== "P2022") {
@@ -319,13 +574,18 @@ export function planChatTruncation(
 export async function previewChatActionTarget(params: {
   userId: string;
   mode: AiPersonaModeType;
+  threadId?: string | null;
   targetMessageId: string;
   action: "edit" | "retry";
   editedContent?: string;
 }): Promise<ChatTruncationPlan> {
   void params.mode;
   const rows = await prisma.aiChatMessage.findMany({
-    where: { userId: params.userId, mode: AiPersonaMode.COACH },
+    where: {
+      userId: params.userId,
+      mode: AiPersonaMode.COACH,
+      ...(params.threadId ? { threadId: params.threadId } : {}),
+    },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, role: true, content: true },
   });
@@ -345,6 +605,7 @@ export async function previewChatActionTarget(params: {
 export async function applyChatEditOrRetryInDb(params: {
   userId: string;
   mode: AiPersonaModeType;
+  threadId?: string | null;
   targetMessageId: string;
   action: "edit" | "retry";
   editedContent?: string;
@@ -352,7 +613,11 @@ export async function applyChatEditOrRetryInDb(params: {
   void params.mode;
   return prisma.$transaction(async (tx) => {
     const rows = await tx.aiChatMessage.findMany({
-      where: { userId: params.userId, mode: AiPersonaMode.COACH },
+      where: {
+        userId: params.userId,
+        mode: AiPersonaMode.COACH,
+        ...(params.threadId ? { threadId: params.threadId } : {}),
+      },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: { id: true, role: true, content: true },
     });
@@ -382,19 +647,31 @@ export async function applyChatEditOrRetryInDb(params: {
       });
     }
 
+    if (params.threadId) {
+      await tx.aiChatThread.updateMany({
+        where: { id: params.threadId, userId: params.userId },
+        data: { updatedAt: new Date() },
+      });
+    }
+
     return plan;
   });
 }
 
 /**
- * Menghapus riwayat chat AI milik user untuk mode tertentu.
+ * Menghapus riwayat chat AI milik user untuk thread tertentu atau seluruh pesan legacy.
  */
 export async function clearAiChatHistory(
   userId: string,
-  mode: AiPersonaModeType = "COACH"
+  mode: AiPersonaModeType = "COACH",
+  threadId?: string | null
 ): Promise<void> {
   void mode;
   try {
+    if (threadId) {
+      await deleteAiChatThread(userId, threadId);
+      return;
+    }
     await prisma.aiChatMessage.deleteMany({
       where: {
         userId,

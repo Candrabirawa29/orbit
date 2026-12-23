@@ -30,6 +30,7 @@ import { MemberOption } from "@/components/tasks/MemberSelector";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import {
   ChevronDown,
   ChevronRight,
@@ -47,6 +48,7 @@ import {
   Lock,
   Users,
   NotebookPen,
+  MessageSquare,
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -292,6 +294,18 @@ export function CourseDetailTabs({
           )}
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/app/coach?courseId=${course.id}`}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs gap-1.5 cursor-pointer"
+                title="Buka obrolan AI khusus untuk mempelajari dan brainstorming mata kuliah ini"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Tanya AI Matkul</span>
+              </Button>
+            </Link>
+
             {isExtra && isOwner && !isWorkspaceArchived && (
               <Button
                 size="sm"
@@ -686,6 +700,19 @@ function MaterialCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 self-end sm:self-center shrink-0">
+        <Link href={`/app/coach?materialId=${material.id}`}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2.5 text-[11px] gap-1.5"
+            title="Buat obrolan AI khusus berdasarkan materi ini"
+          >
+            <MessageSquare className="h-3 w-3" />
+            <span>Tanya AI</span>
+          </Button>
+        </Link>
+
         <Button
           type="button"
           size="sm"

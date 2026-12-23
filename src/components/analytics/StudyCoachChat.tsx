@@ -3,9 +3,20 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SafeMarkdown } from "@/components/glossary/SafeMarkdown";
 import { AiMemoryDialog } from "@/components/analytics/AiMemoryDialog";
+import {
+  AiSourcePickerDialog,
+  type SelectedAiSource,
+} from "@/components/analytics/AiSourcePickerDialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   ArrowUp,
   BarChart3,
@@ -13,16 +24,26 @@ import {
   Brain,
   Check,
   Copy,
+  FileText,
   GraduationCap,
+  MessageSquare,
+  Paperclip,
   Pencil,
+  Plus,
   RefreshCw,
-  RotateCcw,
+  Search,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 import { updateStudyPreferencesAction } from "@/actions/focus";
 import { StudyPreferenceDto } from "@/types/focus";
-import { AiChatMessageDto, AiQuotaStatusDto } from "@/types/analytics";
+import type {
+  AiChatMessageDto,
+  AiChatThreadDto,
+  AiQuotaStatusDto,
+  AiSelectableSourceCatalog,
+} from "@/types/analytics";
 import { AiPersonaModeType } from "@/lib/analytics/ai-persona";
 import { AiUserMemory, hasAiMemoryContent, normalizeAiMemory } from "@/lib/analytics/ai-memory";
 import { toast } from "sonner";
@@ -34,6 +55,10 @@ interface StudyCoachChatProps {
     coach: AiChatMessageDto[];
   };
   initialQuota: AiQuotaStatusDto;
+  initialThreads?: AiChatThreadDto[];
+  initialActiveThreadId?: string | null;
+  initialDraftSource?: SelectedAiSource | null;
+  initialSources?: AiSelectableSourceCatalog;
   onPreferencesUpdated?: () => void;
 }
 
@@ -44,7 +69,13 @@ interface ChatMessage {
   timestamp: string;
 }
 
-const SAMPLE_PROMPTS_COACH = [
+const EMPTY_SOURCES: AiSelectableSourceCatalog = {
+  materials: [],
+  courses: [],
+  documents: [],
+};
+
+const SAMPLE_PROMPTS_GENERAL = [
   {
     label: "Evaluasi mingguan",
     prompt: "Bagaimana tren konsistensi belajarku minggu ini dan apa yang perlu diperbaiki?",
@@ -62,6 +93,32 @@ const SAMPLE_PROMPTS_COACH = [
     prompt: "Berdasarkan catatan terbaruku, ajukan 3 pertanyaan untuk menguji pemahamanku.",
   },
 ];
+
+function buildGroundedPrompts(source: SelectedAiSource) {
+  const name = source.label || "materi ini";
+  return [
+    {
+      label: "Pahami konsep inti",
+      prompt: `Jelaskan konsep inti dari "${name}" secara bertahap dengan bahasa sederhana dan contoh nyata.`,
+      socratic: false,
+    },
+    {
+      label: "Brainstorming & aplikasi",
+      prompt: `Mari brainstorming penerapan nyata, analogi, dan kaitan konsep di "${name}" dengan topik kuliah lain.`,
+      socratic: false,
+    },
+    {
+      label: "Uji pemahaman (Sokratik)",
+      prompt: `Bimbing aku memahami "${name}" secara bertahap lewat pertanyaan pemantik sebelum memberi jawaban.`,
+      socratic: true,
+    },
+    {
+      label: "Latihan soal & jebakan ujian",
+      prompt: `Buatkan 3 contoh soal latihan beserta jebakan konsep umum dari "${name}" untuk melatih pemahamanku.`,
+      socratic: false,
+    },
+  ];
+}
 
 function generateClientUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -89,6 +146,20 @@ function mapHistoryToMessages(items: AiChatMessageDto[]): ChatMessage[] {
     content: item.content,
     timestamp: formatMessageTime(item.createdAt),
   }));
+}
+
+function sourceTypeShortLabel(sourceType: string): string {
+  if (sourceType === "MATERIAL") return "Materi";
+  if (sourceType === "COURSE") return "Mata Kuliah";
+  if (sourceType === "DOCUMENT") return "Catatan";
+  return "Umum";
+}
+
+function SourceIcon({ sourceType, className }: { sourceType: string; className?: string }) {
+  if (sourceType === "MATERIAL") return <FileText className={className} />;
+  if (sourceType === "COURSE") return <GraduationCap className={className} />;
+  if (sourceType === "DOCUMENT") return <BookOpen className={className} />;
+  return <MessageSquare className={className} />;
 }
 
 interface MessageEditBoxProps {
@@ -288,8 +359,10 @@ interface StudyCoachComposerProps {
   isLoading: boolean;
   socraticMode: boolean;
   includeNotes: boolean;
+  activeSource: SelectedAiSource | null;
   onToggleSocratic: () => void;
   onToggleNotes: () => void;
+  onOpenSourcePicker: () => void;
   onSend: (text: string) => Promise<void> | void;
 }
 
@@ -297,11 +370,18 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
   isLoading,
   socraticMode,
   includeNotes,
+  activeSource,
   onToggleSocratic,
   onToggleNotes,
+  onOpenSourcePicker,
   onSend,
 }: StudyCoachComposerProps) {
   const [input, setInput] = React.useState("");
+
+  const hasBoundSource = Boolean(activeSource && activeSource.sourceType !== "GENERAL");
+  const placeholder = hasBoundSource
+    ? `Tanyakan atau brainstorming seputar "${activeSource?.label || "sumber ini"}"...`
+    : "Tanyakan materi, evaluasi belajar, atau bedah catatan...";
 
   const handleSubmit = () => {
     const trimmed = input.trim();
@@ -324,7 +404,7 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Tanyakan materi, evaluasi belajar, atau bedah catatan..."
+          placeholder={placeholder}
           disabled={isLoading}
           className="min-h-[44px] max-h-36 resize-none border-0 bg-transparent p-1 text-sm shadow-none focus-visible:ring-0 placeholder:text-muted-foreground"
           rows={1}
@@ -332,6 +412,22 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenSourcePicker}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer max-w-[200px] ${
+                hasBoundSource
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              }`}
+              title="Pilih materi, mata kuliah, atau catatan sebagai sumber obrolan"
+            >
+              <Paperclip className="h-3 w-3 shrink-0" />
+              <span className="truncate">
+                {hasBoundSource ? activeSource?.label || "Sumber" : "Sumber"}
+              </span>
+            </button>
+
             <button
               type="button"
               aria-pressed={socraticMode}
@@ -347,20 +443,22 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
               <span>Mode Sokratik</span>
             </button>
 
-            <button
-              type="button"
-              aria-pressed={includeNotes}
-              onClick={onToggleNotes}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
-                includeNotes
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
-              }`}
-              title="Izinkan AI membaca catatan & konsep Ruang Pengetahuan Anda untuk pesan ini"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Pakai Catatan</span>
-            </button>
+            {activeSource?.sourceType !== "DOCUMENT" && (
+              <button
+                type="button"
+                aria-pressed={includeNotes}
+                onClick={onToggleNotes}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                  includeNotes
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                }`}
+                title="Izinkan AI membaca catatan & konsep Ruang Pengetahuan Anda untuk pesan ini"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Pakai Catatan</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -384,15 +482,231 @@ const StudyCoachComposer = React.memo(function StudyCoachComposer({
   );
 });
 
+interface ThreadSidebarContentProps {
+  threads: AiChatThreadDto[];
+  activeThreadId: string | null;
+  isLoadingThread: boolean;
+  isBusy: boolean;
+  onNewChat: () => void;
+  onSelectThread: (threadId: string) => void;
+  onRenameThread: (threadId: string, nextTitle: string) => Promise<void>;
+  onDeleteThread: (threadId: string) => Promise<void>;
+}
+
+function ThreadSidebarContent({
+  threads,
+  activeThreadId,
+  isLoadingThread,
+  isBusy,
+  onNewChat,
+  onSelectThread,
+  onRenameThread,
+  onDeleteThread,
+}: ThreadSidebarContentProps) {
+  const [search, setSearch] = React.useState("");
+  const [renamingId, setRenamingId] = React.useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = React.useState("");
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return threads;
+    return threads.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        (t.sourceLabel || "").toLowerCase().includes(q) ||
+        (t.sourceSubLabel || "").toLowerCase().includes(q)
+    );
+  }, [threads, search]);
+
+  const startRename = (thread: AiChatThreadDto, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setRenamingId(thread.id);
+    setRenameDraft(thread.title);
+  };
+
+  const commitRename = async (threadId: string) => {
+    const clean = renameDraft.trim();
+    setRenamingId(null);
+    if (!clean) return;
+    await onRenameThread(threadId, clean);
+  };
+
+  return (
+    <div className="flex flex-col h-full min-h-0 gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isBusy}
+        onClick={onNewChat}
+        className="w-full h-9 justify-start gap-2 text-xs font-medium rounded-lg shrink-0"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        <span>Obrolan Baru</span>
+      </Button>
+
+      {threads.length > 5 && (
+        <div className="relative shrink-0">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari obrolan..."
+            className="pl-8 h-8 text-xs"
+          />
+        </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto space-y-1 pr-1 min-h-0">
+        {filtered.length === 0 ? (
+          <p className="px-2 py-6 text-center text-[11px] text-muted-foreground">
+            {threads.length === 0
+              ? "Belum ada riwayat obrolan."
+              : "Obrolan tidak ditemukan."}
+          </p>
+        ) : (
+          filtered.map((thread) => {
+            const isActive = thread.id === activeThreadId;
+            const isRenaming = renamingId === thread.id;
+            const subText =
+              thread.sourceType !== "GENERAL"
+                ? `${sourceTypeShortLabel(thread.sourceType)}${thread.sourceSubLabel ? ` · ${thread.sourceSubLabel}` : ""}`
+                : "Umum";
+
+            if (isRenaming) {
+              return (
+                <div key={thread.id} className="p-1.5 rounded-lg border border-border bg-card space-y-1.5">
+                  <Input
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void commitRename(thread.id);
+                      } else if (e.key === "Escape") {
+                        setRenamingId(null);
+                      }
+                    }}
+                    className="h-7 text-xs px-2"
+                    autoFocus
+                  />
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setRenamingId(null)}
+                      className="text-[10px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void commitRename(thread.id)}
+                      className="text-[10px] font-medium text-foreground hover:underline px-1.5 py-0.5 cursor-pointer"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={thread.id}
+                onClick={() => {
+                  if (!isLoadingThread && !isBusy) onSelectThread(thread.id);
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === " ") && !isLoadingThread && !isBusy) {
+                    e.preventDefault();
+                    onSelectThread(thread.id);
+                  }
+                }}
+                className={`group flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition cursor-pointer ${
+                  isActive
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <SourceIcon
+                    sourceType={thread.sourceType}
+                    className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
+                      isActive ? "text-foreground" : "text-muted-foreground"
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`text-xs truncate ${
+                        isActive ? "font-semibold text-foreground" : "font-medium"
+                      }`}
+                    >
+                      {thread.title}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground truncate mt-0.5">
+                      {subText}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 shrink-0 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={(e) => startRename(thread, e)}
+                    className="p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
+                    title="Ganti nama obrolan"
+                    aria-label="Ganti nama obrolan"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onDeleteThread(thread.id);
+                    }}
+                    className="p-1 rounded hover:bg-background text-muted-foreground hover:text-destructive cursor-pointer"
+                    title="Hapus obrolan"
+                    aria-label="Hapus obrolan"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function StudyCoachChat({
   userName,
   preferences,
   initialHistory,
   initialQuota,
+  initialThreads = [],
+  initialActiveThreadId = null,
+  initialDraftSource = null,
+  initialSources,
   onPreferencesUpdated,
 }: StudyCoachChatProps) {
   const activeMode: AiPersonaModeType = "COACH";
   const [aiConsent, setAiConsent] = React.useState<boolean>(preferences.aiConsent);
+  const [threads, setThreads] = React.useState<AiChatThreadDto[]>(initialThreads);
+  const [activeThreadId, setActiveThreadId] = React.useState<string | null>(initialActiveThreadId);
+  const [sources, setSources] = React.useState<AiSelectableSourceCatalog>(
+    initialSources ?? EMPTY_SOURCES
+  );
+  const [draftSource, setDraftSource] = React.useState<SelectedAiSource | null>(
+    initialDraftSource && initialDraftSource.sourceType !== "GENERAL" ? initialDraftSource : null
+  );
+  const [sourceStatusNote, setSourceStatusNote] = React.useState<string | null>(null);
   const [histories, setHistories] = React.useState<{
     COACH: ChatMessage[];
   }>(() => ({
@@ -400,11 +714,13 @@ export function StudyCoachChat({
   }));
   const [quota, setQuota] = React.useState<AiQuotaStatusDto>(initialQuota);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [isResetting, setIsResetting] = React.useState(false);
+  const [isLoadingThread, setIsLoadingThread] = React.useState(false);
   const [includeNotes, setIncludeNotes] = React.useState(false);
   const [socraticMode, setSocraticMode] = React.useState(false);
   const [isConsentUpdating, setIsConsentUpdating] = React.useState(false);
   const [isMemoryOpen, setIsMemoryOpen] = React.useState(false);
+  const [isSourcePickerOpen, setIsSourcePickerOpen] = React.useState(false);
+  const [isMobileThreadsOpen, setIsMobileThreadsOpen] = React.useState(false);
   const [editingMessageId, setEditingMessageId] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [memoryEnabled, setMemoryEnabled] = React.useState<boolean>(
@@ -416,12 +732,21 @@ export function StudyCoachChat({
 
   const historiesRef = React.useRef(histories);
   const isLoadingRef = React.useRef(isLoading);
+  const activeThreadIdRef = React.useRef(activeThreadId);
+  const draftSourceRef = React.useRef(draftSource);
+
   React.useEffect(() => {
     historiesRef.current = histories;
   }, [histories]);
   React.useEffect(() => {
     isLoadingRef.current = isLoading;
   }, [isLoading]);
+  React.useEffect(() => {
+    activeThreadIdRef.current = activeThreadId;
+  }, [activeThreadId]);
+  React.useEffect(() => {
+    draftSourceRef.current = draftSource;
+  }, [draftSource]);
 
   const messagesContainerRef = React.useRef<HTMLDivElement>(null);
   const isAtBottomRef = React.useRef<boolean>(true);
@@ -432,10 +757,43 @@ export function StudyCoachChat({
     return cleaned.split(/\s+/)[0];
   }, [userName]);
 
+  const activeThread = React.useMemo(
+    () => (activeThreadId ? threads.find((t) => t.id === activeThreadId) ?? null : null),
+    [threads, activeThreadId]
+  );
+
+  const activeSource: SelectedAiSource | null = React.useMemo(() => {
+    if (activeThread) {
+      if (activeThread.sourceType === "GENERAL") return null;
+      return {
+        sourceType: activeThread.sourceType,
+        materialId: activeThread.materialId,
+        courseId: activeThread.courseId,
+        documentId: activeThread.documentId,
+        label: activeThread.sourceLabel,
+        subLabel: activeThread.sourceSubLabel,
+      };
+    }
+    return draftSource;
+  }, [activeThread, draftSource]);
+
+  // Deteksi obrolan lama yang membahas sumber draft yang sama (dari shortcut ?materialId= / ?courseId=)
+  const matchingExistingThread = React.useMemo(() => {
+    if (activeThreadId || !draftSource || draftSource.sourceType === "GENERAL") return null;
+    return (
+      threads.find((t) => {
+        if (t.sourceType !== draftSource.sourceType) return false;
+        if (draftSource.sourceType === "MATERIAL") return t.materialId === draftSource.materialId;
+        if (draftSource.sourceType === "COURSE") return t.courseId === draftSource.courseId;
+        if (draftSource.sourceType === "DOCUMENT") return t.documentId === draftSource.documentId;
+        return false;
+      }) ?? null
+    );
+  }, [activeThreadId, draftSource, threads]);
+
   const scrollMessagesContainerToBottom = React.useCallback((behavior: ScrollBehavior = "auto") => {
     const container = messagesContainerRef.current;
     if (!container) return;
-    // Scroll HANYA kontainer chat internal agar viewport halaman utama (window) tidak ikut turun
     container.scrollTo({
       top: container.scrollHeight,
       behavior,
@@ -448,6 +806,20 @@ export function StudyCoachChat({
     const distanceFromBottom =
       container.scrollHeight - container.scrollTop - container.clientHeight;
     isAtBottomRef.current = distanceFromBottom < 80;
+  }, []);
+
+  const updateUrlThreadParam = React.useCallback((threadId: string | null) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("materialId");
+    url.searchParams.delete("courseId");
+    url.searchParams.delete("documentId");
+    if (threadId) {
+      url.searchParams.set("threadId", threadId);
+    } else {
+      url.searchParams.delete("threadId");
+    }
+    window.history.replaceState({}, "", url.pathname + url.search);
   }, []);
 
   React.useEffect(() => {
@@ -463,46 +835,31 @@ export function StudyCoachChat({
     setQuota(initialQuota);
   }, [initialQuota]);
 
-  React.useEffect(() => {
-    if (!aiConsent) return;
-    let cancelled = false;
-    fetch("/api/study-coach", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        if (Array.isArray(data.coach)) {
-          setHistories({
-            COACH: mapHistoryToMessages(data.coach),
-          });
-        }
-        if (data.quota) {
-          setQuota(data.quota);
-        }
-        if (data.memory) {
-          setMemoryEnabled(Boolean(data.memory.enabled));
-          setUserMemory(normalizeAiMemory(data.memory.data));
-        }
-      })
-      .catch(() => {
-        // Biarkan state SSR awal jika gagal fetch latar
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [aiConsent]);
-
   const currentMessages = histories[activeMode];
 
   React.useEffect(() => {
     isAtBottomRef.current = true;
     scrollMessagesContainerToBottom("auto");
-  }, [activeMode, scrollMessagesContainerToBottom]);
+  }, [activeThreadId, scrollMessagesContainerToBottom]);
 
   React.useEffect(() => {
     if (isAtBottomRef.current) {
       scrollMessagesContainerToBottom("auto");
     }
   }, [currentMessages, isLoading, scrollMessagesContainerToBottom]);
+
+  const refreshThreadsFromServer = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/study-coach", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.threads)) setThreads(data.threads);
+      if (data.sources) setSources(data.sources);
+      if (data.quota) setQuota(data.quota);
+    } catch {
+      // Abaikan jika refresh latar gagal
+    }
+  }, []);
 
   const handleEnableConsent = async () => {
     setIsConsentUpdating(true);
@@ -514,6 +871,7 @@ export function StudyCoachChat({
         setAiConsent(true);
         toast.success("AI Study Coach aktif.");
         onPreferencesUpdated?.();
+        void refreshThreadsFromServer();
       }
     } catch {
       toast.error("Terjadi kesalahan saat memperbarui preferensi.");
@@ -521,6 +879,144 @@ export function StudyCoachChat({
       setIsConsentUpdating(false);
     }
   };
+
+  const handleNewChat = React.useCallback(() => {
+    if (isLoadingRef.current) return;
+    setActiveThreadId(null);
+    setDraftSource(null);
+    setSourceStatusNote(null);
+    setEditingMessageId(null);
+    setHistories({ COACH: [] });
+    setIsMobileThreadsOpen(false);
+    updateUrlThreadParam(null);
+  }, [updateUrlThreadParam]);
+
+  const handleSelectThread = React.useCallback(
+    async (threadId: string) => {
+      if (isLoadingRef.current || threadId === activeThreadIdRef.current) {
+        setIsMobileThreadsOpen(false);
+        return;
+      }
+      setIsLoadingThread(true);
+      setEditingMessageId(null);
+      setSourceStatusNote(null);
+      setDraftSource(null);
+      setIsMobileThreadsOpen(false);
+      try {
+        const res = await fetch(`/api/study-coach?threadId=${encodeURIComponent(threadId)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          throw new Error("Gagal memuat riwayat obrolan.");
+        }
+        const data = await res.json();
+        setActiveThreadId(threadId);
+        if (Array.isArray(data.threads)) setThreads(data.threads);
+        if (data.sources) setSources(data.sources);
+        setHistories({
+          COACH: mapHistoryToMessages(Array.isArray(data.messages) ? data.messages : []),
+        });
+        updateUrlThreadParam(threadId);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal membuka obrolan.");
+      } finally {
+        setIsLoadingThread(false);
+      }
+    },
+    [updateUrlThreadParam]
+  );
+
+  const handleSelectSource = React.useCallback(
+    async (selected: SelectedAiSource) => {
+      const normalized = selected.sourceType === "GENERAL" ? null : selected;
+      setSourceStatusNote(null);
+
+      // Jika sedang berada di draft (belum ada pesan tersimpan), cukup update state lokal
+      if (!activeThreadIdRef.current) {
+        setDraftSource(normalized);
+        return;
+      }
+
+      // Jika sudah di dalam thread tersimpan, perbarui sumber thread via PATCH API
+      const currentId = activeThreadIdRef.current;
+      try {
+        const res = await fetch(`/api/study-coach/threads/${encodeURIComponent(currentId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sourceType: selected.sourceType,
+            materialId: selected.sourceType === "MATERIAL" ? selected.materialId ?? null : null,
+            courseId: selected.sourceType === "COURSE" ? selected.courseId ?? null : null,
+            documentId: selected.sourceType === "DOCUMENT" ? selected.documentId ?? null : null,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Gagal mengganti sumber obrolan.");
+        }
+        const data = await res.json();
+        if (data.thread) {
+          setThreads((prev) => prev.map((t) => (t.id === currentId ? data.thread : t)));
+        }
+        toast.success(
+          normalized ? `Sumber diubah ke ${normalized.label || "pilihan baru"}.` : "Sumber dilepas."
+        );
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal mengganti sumber.");
+      }
+    },
+    []
+  );
+
+  const handleRenameThread = React.useCallback(async (threadId: string, nextTitle: string) => {
+    try {
+      const res = await fetch(`/api/study-coach/threads/${encodeURIComponent(threadId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: nextTitle }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal mengganti nama obrolan.");
+      }
+      const data = await res.json();
+      if (data.thread) {
+        setThreads((prev) => prev.map((t) => (t.id === threadId ? data.thread : t)));
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengganti nama obrolan.");
+    }
+  }, []);
+
+  const handleDeleteThread = React.useCallback(
+    async (threadId: string) => {
+      if (!confirm("Hapus obrolan ini beserta seluruh pesannya secara permanen?")) {
+        return;
+      }
+      try {
+        const res = await fetch(`/api/study-coach?threadId=${encodeURIComponent(threadId)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Gagal menghapus obrolan.");
+        }
+        setThreads((prev) => prev.filter((t) => t.id !== threadId));
+        if (activeThreadIdRef.current === threadId) {
+          setActiveThreadId(null);
+          setDraftSource(null);
+          setSourceStatusNote(null);
+          setEditingMessageId(null);
+          setHistories({ COACH: [] });
+          updateUrlThreadParam(null);
+        }
+        toast.success("Obrolan dihapus.");
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal menghapus obrolan.");
+      }
+    },
+    [updateUrlThreadParam]
+  );
 
   const runAiTurn = React.useCallback(
     async (params: {
@@ -530,6 +1026,7 @@ export function StudyCoachChat({
       targetMessageId?: string;
       userMessageId?: string;
       forceIncludeNotes?: boolean;
+      forceSocratic?: boolean;
     }) => {
       const {
         sendMode,
@@ -538,10 +1035,13 @@ export function StudyCoachChat({
         targetMessageId,
         userMessageId,
         forceIncludeNotes,
+        forceSocratic,
       } = params;
       const previousHistory = historiesRef.current[sendMode];
       const botMsgId = generateClientUuid();
       const nowTime = formatMessageTime();
+      const currentThreadId = activeThreadIdRef.current;
+      const currentDraftSource = draftSourceRef.current;
 
       isAtBottomRef.current = true;
       setHistories((prev) => ({
@@ -573,6 +1073,20 @@ export function StudyCoachChat({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
+            threadId: currentThreadId ?? undefined,
+            sourceType: currentThreadId ? undefined : currentDraftSource?.sourceType ?? "GENERAL",
+            materialId:
+              currentThreadId || currentDraftSource?.sourceType !== "MATERIAL"
+                ? undefined
+                : currentDraftSource.materialId ?? undefined,
+            courseId:
+              currentThreadId || currentDraftSource?.sourceType !== "COURSE"
+                ? undefined
+                : currentDraftSource.courseId ?? undefined,
+            documentId:
+              currentThreadId || currentDraftSource?.sourceType !== "DOCUMENT"
+                ? undefined
+                : currentDraftSource.documentId ?? undefined,
             targetMessageId,
             userMessageId,
             assistantMessageId: botMsgId,
@@ -581,7 +1095,7 @@ export function StudyCoachChat({
               content: m.content,
             })),
             includeNotes: forceIncludeNotes ?? includeNotes,
-            socraticMode,
+            socraticMode: forceSocratic ?? socraticMode,
             mode: sendMode,
           }),
         });
@@ -601,6 +1115,54 @@ export function StudyCoachChat({
               ? Number(headerRemaining)
               : prev.remaining,
           }));
+        }
+
+        const headerThreadId = response.headers.get("X-Ai-Thread-Id");
+        const headerThreadTitle = response.headers.get("X-Ai-Thread-Title");
+        const headerSourceStatus = response.headers.get("X-Ai-Source-Status");
+
+        if (headerSourceStatus === "metadata_only") {
+          setSourceStatusNote(
+            "Berkas ini tidak memiliki teks terbaca (tautan atau PDF hasil scan); AI menjawab berdasarkan judul, deskripsi, dan catatan terkait."
+          );
+        } else if (headerSourceStatus === "extracted") {
+          setSourceStatusNote(null);
+        }
+
+        if (headerThreadId && response.ok) {
+          const decodedTitle = headerThreadTitle
+            ? decodeURIComponent(headerThreadTitle)
+            : "Obrolan Baru";
+          const nowIso = new Date().toISOString();
+
+          if (!currentThreadId) {
+            const newThreadDto: AiChatThreadDto = {
+              id: headerThreadId,
+              title: decodedTitle,
+              sourceType: currentDraftSource?.sourceType ?? "GENERAL",
+              materialId: currentDraftSource?.materialId ?? null,
+              courseId: currentDraftSource?.courseId ?? null,
+              documentId: currentDraftSource?.documentId ?? null,
+              sourceLabel: currentDraftSource?.label ?? null,
+              sourceSubLabel: currentDraftSource?.subLabel ?? null,
+              messageCount: 1,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            };
+            setActiveThreadId(headerThreadId);
+            setDraftSource(null);
+            setThreads((prev) => [newThreadDto, ...prev.filter((t) => t.id !== headerThreadId)]);
+            updateUrlThreadParam(headerThreadId);
+          } else {
+            setThreads((prev) => {
+              const updated = prev.map((t) =>
+                t.id === headerThreadId ? { ...t, title: decodedTitle, updatedAt: nowIso } : t
+              );
+              const target = updated.find((t) => t.id === headerThreadId);
+              if (!target) return updated;
+              return [target, ...updated.filter((t) => t.id !== headerThreadId)];
+            });
+          }
         }
 
         if (!response.ok) {
@@ -658,7 +1220,7 @@ export function StudyCoachChat({
         setIsLoading(false);
       }
     },
-    [includeNotes, socraticMode]
+    [includeNotes, socraticMode, updateUrlThreadParam]
   );
 
   const handleToggleSocratic = React.useCallback(() => {
@@ -669,8 +1231,15 @@ export function StudyCoachChat({
     setIncludeNotes((prev) => !prev);
   }, []);
 
+  const handleOpenSourcePicker = React.useCallback(() => {
+    setIsSourcePickerOpen(true);
+  }, []);
+
   const handleSendMessage = React.useCallback(
-    async (textToSend: string, opts?: { forceIncludeNotes?: boolean }) => {
+    async (
+      textToSend: string,
+      opts?: { forceIncludeNotes?: boolean; forceSocratic?: boolean }
+    ) => {
       const text = textToSend.trim();
       if (!text || isLoadingRef.current) return;
 
@@ -692,6 +1261,7 @@ export function StudyCoachChat({
         nextHistoryBeforeBot: [...existingMessages, userMsg],
         userMessageId: userMsgId,
         forceIncludeNotes: opts?.forceIncludeNotes,
+        forceSocratic: opts?.forceSocratic,
       });
     },
     [activeMode, runAiTurn]
@@ -775,34 +1345,7 @@ export function StudyCoachChat({
     }
   }, []);
 
-  const handleClearHistory = async () => {
-    if (!confirm("Mulai obrolan baru dan hapus riwayat percakapan saat ini dari akun Anda?")) {
-      return;
-    }
-
-    setIsResetting(true);
-    try {
-      const res = await fetch(`/api/study-coach?mode=${activeMode}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Gagal menghapus riwayat percakapan.");
-      }
-      setEditingMessageId(null);
-      setHistories((prev) => ({
-        ...prev,
-        [activeMode]: [],
-      }));
-      toast.success("Percakapan dibersihkan.");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Gagal menghapus riwayat.");
-    } finally {
-      setIsResetting(false);
-    }
-  };
-
-  // Opt-in Consent Screen (bersih, editorial, tanpa AI slop)
+  // Opt-in Consent Screen
   if (!aiConsent) {
     return (
       <div className="max-w-xl mx-auto py-10 px-2">
@@ -812,8 +1355,8 @@ export function StudyCoachChat({
               AI Study Coach
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Ruang diskusi belajar pribadi untuk mengevaluasi pola fokus, membedah materi lewat
-              bimbingan Sokratik, dan meninjau catatan Anda secara terkontrol.
+              Buat obrolan terpisah untuk evaluasi belajar umum maupun membedah materi mata kuliah
+              spesifik (PDF, DOCX, PPTX) lewat bimbingan Sokratik.
             </p>
           </div>
 
@@ -824,9 +1367,9 @@ export function StudyCoachChat({
             </div>
             <ul className="space-y-1.5 text-muted-foreground leading-relaxed pl-1">
               <li>• Percakapan bersifat pribadi dan tidak dapat diakses teman maupun pengelola ruang.</li>
-              <li>• Hanya ringkasan statistik belajar (tanpa nama/email) yang dipakai untuk analisis.</li>
-              <li>• Catatan Ruang Pengetahuan hanya dibaca bila Anda mengaktifkan tombol Pakai Catatan.</li>
-              <li>• Anda dapat menghapus riwayat obrolan atau mematikan izin kapan saja.</li>
+              <li>• Hanya ringkasan statistik belajar (tanpa nama/email) yang dipakai pada obrolan umum.</li>
+              <li>• Isi materi atau catatan hanya dibaca saat Anda memilihnya sebagai sumber obrolan.</li>
+              <li>• Anda dapat menghapus obrolan tertentu atau mematikan izin kapan saja.</li>
             </ul>
           </div>
 
@@ -850,10 +1393,12 @@ export function StudyCoachChat({
     );
   }
 
+  const groundedPrompts = activeSource ? buildGroundedPrompts(activeSource) : null;
+
   return (
     <>
       <div className="flex flex-col h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-7.5rem)] min-h-[540px]">
-        {/* Unified Single-Row Page Header (sejajar penuh dengan semua halaman) */}
+        {/* Unified Single-Row Page Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4 shrink-0">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -861,12 +1406,23 @@ export function StudyCoachChat({
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5 font-mono tabular-nums">
               {quota.isUnlimited
-                ? "Riwayat tersimpan"
-                : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini · Riwayat tersimpan`}
+                ? `${threads.length} obrolan tersimpan`
+                : `Sisa ${quota.remaining ?? 15}/${quota.limit ?? 15} pesan hari ini · ${threads.length} obrolan`}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsMobileThreadsOpen(true)}
+              className="h-9 rounded-lg px-3 text-xs gap-1.5 lg:hidden"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>Obrolan</span>
+            </Button>
+
             <Link href="/app/analytics">
               <Button
                 type="button"
@@ -894,101 +1450,234 @@ export function StudyCoachChat({
               )}
             </Button>
 
-            {currentMessages.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isResetting || isLoading}
-                onClick={handleClearHistory}
-                className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5"
-                title="Mulai obrolan baru dan hapus riwayat"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Baru</span>
-              </Button>
-            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={isLoading}
+              onClick={handleNewChat}
+              className="h-9 rounded-lg px-3 text-xs gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Chat Baru</span>
+            </Button>
           </div>
         </div>
 
-        {/* Open Editorial Conversation Canvas (max-w-3xl nyaman dibaca di tengah) */}
-        <div
-          ref={messagesContainerRef}
-          onScroll={handleContainerScroll}
-          className="flex-1 overflow-y-auto py-6 pr-1"
-        >
-          <div className="max-w-3xl mx-auto w-full space-y-6 min-h-full flex flex-col">
-          {currentMessages.length === 0 ? (
-            <div className="flex-1 flex flex-col justify-center py-8 space-y-6">
-              <div className="space-y-1.5">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                  {firstName
-                    ? `Ada yang ingin dipelajari hari ini, ${firstName}?`
-                    : "Ada yang ingin dipelajari atau dievaluasi hari ini?"}
-                </h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Diskusikan materi kuliah, uji pemahaman lewat Mode Sokratik, atau evaluasi pola
-                  fokus Anda berdasarkan data belajar nyata.
-                </p>
-              </div>
+        {/* Two-Pane Editorial Chat Body */}
+        <div className="flex-1 flex min-h-0 gap-5 pt-4">
+          {/* Desktop Thread List Sidebar */}
+          <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-border/70 pr-4 min-h-0">
+            <ThreadSidebarContent
+              threads={threads}
+              activeThreadId={activeThreadId}
+              isLoadingThread={isLoadingThread}
+              isBusy={isLoading}
+              onNewChat={handleNewChat}
+              onSelectThread={handleSelectThread}
+              onRenameThread={handleRenameThread}
+              onDeleteThread={handleDeleteThread}
+            />
+          </aside>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {SAMPLE_PROMPTS_COACH.map((item, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() =>
-                      handleSendMessage(item.prompt, {
-                        forceIncludeNotes: item.label === "Uji pemahaman catatan",
-                      })
-                    }
-                    className="group rounded-xl border border-border bg-card p-3.5 text-left transition hover:border-foreground/30 hover:bg-muted/35 cursor-pointer space-y-1"
-                  >
-                    <div className="text-[11px] font-medium text-muted-foreground">
-                      {item.label}
+          {/* Main Conversation Column */}
+          <div className="flex-1 min-w-0 flex flex-col min-h-0">
+            {/* Active Source Strip (hanya tampil bila obrolan terikat ke materi/matkul/catatan) */}
+            {activeSource && (
+              <div className="max-w-3xl mx-auto w-full pb-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <SourceIcon
+                      sourceType={activeSource.sourceType}
+                      className="h-3.5 w-3.5 text-foreground shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-medium text-foreground truncate block">
+                        {sourceTypeShortLabel(activeSource.sourceType)}: {activeSource.label}
+                      </span>
+                      {activeSource.subLabel && (
+                        <span className="text-[11px] text-muted-foreground truncate block">
+                          {activeSource.subLabel}
+                        </span>
+                      )}
                     </div>
-                    <div className="text-xs font-medium text-foreground leading-relaxed">
-                      {item.prompt}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsSourcePickerOpen(true)}
+                      className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded hover:bg-background cursor-pointer transition"
+                    >
+                      Ganti
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectSource({ sourceType: "GENERAL" })}
+                      className="text-[11px] text-muted-foreground hover:text-foreground px-1.5 py-1 rounded hover:bg-background cursor-pointer transition"
+                      title="Lepas sumber dan jadikan obrolan umum"
+                      aria-label="Lepas sumber"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {sourceStatusNote && (
+                  <p className="text-[11px] text-muted-foreground mt-1.5 px-1">
+                    {sourceStatusNote}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Open Editorial Conversation Canvas */}
+            <div
+              ref={messagesContainerRef}
+              onScroll={handleContainerScroll}
+              className="flex-1 overflow-y-auto py-4 pr-1 min-h-0"
+            >
+              <div className="max-w-3xl mx-auto w-full space-y-6 min-h-full flex flex-col">
+                {isLoadingThread ? (
+                  <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
+                    Memuat obrolan...
+                  </div>
+                ) : currentMessages.length === 0 ? (
+                  <div className="flex-1 flex flex-col justify-center py-6 space-y-6">
+                    <div className="space-y-1.5">
+                      <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                        {activeSource
+                          ? `Siap membedah "${activeSource.label}"`
+                          : firstName
+                            ? `Ada yang ingin dipelajari hari ini, ${firstName}?`
+                            : "Ada yang ingin dipelajari atau dievaluasi hari ini?"}
+                      </h2>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {activeSource
+                          ? "Obrolan ini fokus pada sumber yang dipilih—mulai dari penjelasan bertahap, brainstorming, hingga latihan soal."
+                          : "Pilih sumber materi/mata kuliah untuk membuat obrolan terfokus, atau langsung diskusi umum seputar belajar Anda."}
+                      </p>
+                      {matchingExistingThread && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleSelectThread(matchingExistingThread.id)}
+                            className="text-xs font-medium text-foreground underline underline-offset-4 hover:opacity-80 cursor-pointer"
+                          >
+                            Lanjutkan obrolan sebelumnya untuk sumber ini &rarr;
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </button>
-                ))}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {groundedPrompts
+                        ? groundedPrompts.map((item, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                if (item.socratic) setSocraticMode(true);
+                                void handleSendMessage(item.prompt, {
+                                  forceSocratic: item.socratic,
+                                });
+                              }}
+                              className="group rounded-xl border border-border bg-card p-3.5 text-left transition hover:border-foreground/30 hover:bg-muted/35 cursor-pointer space-y-1"
+                            >
+                              <div className="text-[11px] font-medium text-muted-foreground">
+                                {item.label}
+                              </div>
+                              <div className="text-xs font-medium text-foreground leading-relaxed">
+                                {item.prompt}
+                              </div>
+                            </button>
+                          ))
+                        : SAMPLE_PROMPTS_GENERAL.map((item, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() =>
+                                void handleSendMessage(item.prompt, {
+                                  forceIncludeNotes: item.label === "Uji pemahaman catatan",
+                                })
+                              }
+                              className="group rounded-xl border border-border bg-card p-3.5 text-left transition hover:border-foreground/30 hover:bg-muted/35 cursor-pointer space-y-1"
+                            >
+                              <div className="text-[11px] font-medium text-muted-foreground">
+                                {item.label}
+                              </div>
+                              <div className="text-xs font-medium text-foreground leading-relaxed">
+                                {item.prompt}
+                              </div>
+                            </button>
+                          ))}
+                    </div>
+                  </div>
+                ) : (
+                  currentMessages.map((m, index) => (
+                    <ChatMessageItem
+                      key={m.id}
+                      message={m}
+                      isEditing={m.role === "user" && editingMessageId === m.id}
+                      canRetry={
+                        m.role === "assistant" &&
+                        Boolean(m.content) &&
+                        index > 0 &&
+                        currentMessages[index - 1]?.role === "user"
+                      }
+                      isCopied={copiedId === m.id}
+                      isLoading={isLoading}
+                      onStartEdit={handleStartEdit}
+                      onCancelEdit={handleCancelEdit}
+                      onSubmitEdit={handleSubmitEdit}
+                      onRetry={handleRetryAnswer}
+                      onCopy={handleCopyMessage}
+                    />
+                  ))
+                )}
               </div>
             </div>
-          ) : (
-            currentMessages.map((m, index) => (
-              <ChatMessageItem
-                key={m.id}
-                message={m}
-                isEditing={m.role === "user" && editingMessageId === m.id}
-                canRetry={
-                  m.role === "assistant" &&
-                  Boolean(m.content) &&
-                  index > 0 &&
-                  currentMessages[index - 1]?.role === "user"
-                }
-                isCopied={copiedId === m.id}
-                isLoading={isLoading}
-                onStartEdit={handleStartEdit}
-                onCancelEdit={handleCancelEdit}
-                onSubmitEdit={handleSubmitEdit}
-                onRetry={handleRetryAnswer}
-                onCopy={handleCopyMessage}
-              />
-            ))
-          )}
+
+            {/* Integrated Composer */}
+            <StudyCoachComposer
+              isLoading={isLoading}
+              socraticMode={socraticMode}
+              includeNotes={includeNotes}
+              activeSource={activeSource}
+              onToggleSocratic={handleToggleSocratic}
+              onToggleNotes={handleToggleNotes}
+              onOpenSourcePicker={handleOpenSourcePicker}
+              onSend={handleSendMessage}
+            />
           </div>
         </div>
-
-        {/* Claude-Style Integrated Composer */}
-        <StudyCoachComposer
-          isLoading={isLoading}
-          socraticMode={socraticMode}
-          includeNotes={includeNotes}
-          onToggleSocratic={handleToggleSocratic}
-          onToggleNotes={handleToggleNotes}
-          onSend={handleSendMessage}
-        />
       </div>
+
+      {/* Mobile Thread Drawer */}
+      <Sheet open={isMobileThreadsOpen} onOpenChange={setIsMobileThreadsOpen}>
+        <SheetContent side="left" className="w-[290px] sm:w-[320px] flex flex-col p-4">
+          <SheetHeader className="pb-2 border-b border-border/70">
+            <SheetTitle className="text-sm font-semibold">Daftar Obrolan</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 min-h-0 pt-3">
+            <ThreadSidebarContent
+              threads={threads}
+              activeThreadId={activeThreadId}
+              isLoadingThread={isLoadingThread}
+              isBusy={isLoading}
+              onNewChat={handleNewChat}
+              onSelectThread={handleSelectThread}
+              onRenameThread={handleRenameThread}
+              onDeleteThread={handleDeleteThread}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <AiSourcePickerDialog
+        open={isSourcePickerOpen}
+        onOpenChange={setIsSourcePickerOpen}
+        sources={sources}
+        currentSource={activeSource}
+        onSelect={(s) => void handleSelectSource(s)}
+      />
 
       <AiMemoryDialog
         open={isMemoryOpen}

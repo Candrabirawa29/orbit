@@ -6,6 +6,7 @@ const isProduction = process.env.NODE_ENV === "production";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  serverExternalPackages: ["unpdf"],
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
