@@ -10,7 +10,6 @@ import { formatDateTimeIndo, formatRelativeDeadline } from "@/lib/date";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -148,9 +147,6 @@ export function TaskMemberTrackerModal({
               <Users className="h-4 w-4 text-primary shrink-0" />
               <span>Pelacakan Progres: {task.title}</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Pantau kemajuan pengerjaan seluruh anggota ruang belajar untuk tugas ini.
-            </DialogDescription>
           </DialogHeader>
 
           {task.deadline && (

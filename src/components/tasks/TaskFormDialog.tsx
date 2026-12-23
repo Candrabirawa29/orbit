@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -185,11 +184,6 @@ export function TaskFormDialog({
             <DialogTitle className="text-base font-semibold">
               {mode === "edit" ? "Edit Tugas Kelas" : "Buat Tugas Kelas Baru"}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              {mode === "edit"
-                ? "Perbarui rincian tugas, tenggat waktu, atau target penugasan."
-                : "Isi formulir berikut untuk menerbitkan tugas ke ruang belajar."}
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 text-xs py-1">

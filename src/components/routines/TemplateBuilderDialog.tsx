@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -202,10 +201,6 @@ export function TemplateBuilderDialog({
               ? `Edit Template (Rilis v${editingTemplate.version + 1}.0)`
               : "Buat Life System Template Baru"}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            Rancang blueprint sistem harianmu. Anggota lain dapat mensimulasikan beban waktu,
-            mengadopsi, atau men-fork template ini.
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">

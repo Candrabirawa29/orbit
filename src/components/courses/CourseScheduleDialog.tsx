@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -162,11 +161,6 @@ export function CourseScheduleDialog({
                 </>
               )}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              {isEdit
-                ? `Perbarui jadwal perkuliahan untuk ${schedule?.course.name || "mata kuliah"}.`
-                : "Atur hari, jam pelaksanaan, dan ruang kelas untuk perkuliahan mingguan."}
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 text-xs py-1">

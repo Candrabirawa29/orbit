@@ -8,7 +8,6 @@ import { BoxBreathingStudio } from "@/components/focus/BoxBreathingStudio";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -115,9 +114,6 @@ export function FocusRoomClient({ courses, tasks }: FocusRoomClientProps) {
                 Buka Studio Penuh
               </Link>
             </div>
-            <DialogDescription className="text-xs">
-              Tenangkan pikiran 1 menit dengan Box Breathing sebelum menekan Mulai Fokus.
-            </DialogDescription>
           </DialogHeader>
 
           <BoxBreathingStudio

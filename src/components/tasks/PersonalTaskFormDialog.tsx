@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -160,9 +159,6 @@ export function PersonalTaskFormDialog({
             <DialogTitle className="text-base font-semibold">
               {mode === "edit" ? "Edit Tugas Pribadi" : "Buat Tugas Pribadi Baru"}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Tugas pribadi hanya terlihat dan dikelola oleh akun Anda, serta dapat ditautkan ke sesi Ruang Fokus.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 text-xs py-1">

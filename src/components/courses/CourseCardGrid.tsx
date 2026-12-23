@@ -235,9 +235,6 @@ export function CourseCardGrid({
             <h2 className="font-semibold text-base text-foreground">
               Daftar {labels.courseLabel}
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Pilih {labels.courseLabel.toLowerCase()} untuk membuka materi per bab, berkas unduhan, dan penugasan spesifik.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -539,9 +536,6 @@ export function CourseCardGrid({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-base text-foreground">Belajar Tambahan (Mandiri)</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Ruang belajar mandiri di {context.workspace.name}. Catat topik riset, persiapan sertifikasi, atau bagikan silabus belajar ke sesama anggota ruang.
-            </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

@@ -76,7 +76,7 @@ export function StudyAnalyticsClient({ initialData }: StudyAnalyticsClientProps)
             Analitik Belajar
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Tren fokus, retensi FSRS, dan refleksi mingguan Anda — tersimpan privat untuk akun Anda.
+            Tren fokus, retensi FSRS, dan refleksi mingguan.
           </p>
         </div>
 

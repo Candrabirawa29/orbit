@@ -36,7 +36,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -1080,9 +1079,6 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
               <Wind className="h-4 w-4 text-sky-500" />
               Istirahat Sadar · Box Breathing
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Pulihkan fokus mata &amp; pikiran sementara timer istirahat Pomodoro terus berjalan di latar.
-            </DialogDescription>
           </DialogHeader>
 
           <BoxBreathingStudio

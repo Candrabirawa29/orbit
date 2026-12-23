@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -93,9 +92,6 @@ export function TopicDialog({
             <DialogTitle className="text-base font-semibold">
               {mode === "edit" ? "Edit Sub-Topik / Bab" : "Tambah Sub-Topik Baru"}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Kelompokkan materi perkuliahan ke dalam bab atau topik pertemuan.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 text-xs py-1">

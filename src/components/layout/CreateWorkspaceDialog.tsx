@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -118,9 +117,6 @@ export function CreateWorkspaceDialog({
       <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
           <DialogTitle className="text-base">Buat Ruang Belajar Baru</DialogTitle>
-          <DialogDescription className="text-xs">
-            Ruang belajar bersifat privat secara default. Anda otomatis menjadi Pemilik (OWNER).
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -120,10 +119,6 @@ export function EditMaterialDialog({
               <Edit3 className="h-4 w-4 text-primary" />
               Edit Informasi Materi
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              Ubah judul, sub-topik penempatan, atau deskripsi materi perkuliahan
-              {material.course?.name ? ` ${material.course.name}` : ""}.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 text-xs">

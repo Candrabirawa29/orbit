@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -136,11 +135,6 @@ export function CourseDialog({
             <DialogTitle className="text-base font-semibold">
               {mode === "edit" ? `Edit ${courseLabel}` : `Tambah ${courseLabel} Baru`}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              {mode === "edit"
-                ? `Perbarui informasi ${courseLabel.toLowerCase()}, kode, atau pengajar.`
-                : `Tambahkan ${courseLabel.toLowerCase()} baru untuk ruang belajar ini.`}
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 text-xs py-1">

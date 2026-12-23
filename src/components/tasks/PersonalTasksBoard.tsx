@@ -878,9 +878,6 @@ export function PersonalTasksBoard({
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold tracking-tight">Tugas Pribadi</h2>
-            <span className="text-[11px] text-muted-foreground">
-              Tersimpan privat hanya untuk akun Anda
-            </span>
           </div>
 
           {filteredPersonal.length === 0 ? (

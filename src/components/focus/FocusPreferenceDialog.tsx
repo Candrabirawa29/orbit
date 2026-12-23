@@ -6,7 +6,6 @@ import { updateStudyPreferencesAction } from "@/actions/focus";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -123,9 +122,6 @@ export function FocusPreferenceDialog({
             <Settings2 className="h-5 w-5 text-primary" />
             Pengaturan & Target Belajar Personal
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            Sesuaikan durasi siklus Pomodoro, peringatan audio akhir sesi, mode timer melayang, dan target mingguan.
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSave} className="space-y-4 py-1 text-xs">

@@ -19,7 +19,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -279,11 +278,6 @@ export function NoteActiveRecallModal({
             <Brain className="h-4 w-4 text-primary" />
             <span>Active Recall dari Catatan</span>
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            Latih langsung isi catatan{" "}
-            <strong className="text-foreground">{documentTitle || "Tanpa Judul"}</strong>{" "}
-            secara instan tanpa AI, atau ekstrak otomatis jadi kartu FSRS terjadwal.
-          </DialogDescription>
         </DialogHeader>
 
         {/* Segmented Mode Switcher */}

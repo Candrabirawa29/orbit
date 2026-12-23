@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -106,10 +106,6 @@ export function WorkspaceGoalCheckInCard({
               <CardTitle className="text-sm font-semibold">
                 Check-In Target Mingguan Opt-In ({weekStartKey})
               </CardTitle>
-              <CardDescription className="text-xs">
-                Akuntabilitas rekan belajar tanpa leaderboard jam duduk — hanya komitmen yang Anda
-                pilih untuk dibagikan.
-              </CardDescription>
             </div>
           </div>
           <Badge variant="outline" className="text-[10px]">
@@ -143,10 +139,7 @@ export function WorkspaceGoalCheckInCard({
               ))}
             </div>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-muted-foreground">
-              Opt-in penuh: tidak membuka catatan fokus maupun durasi belajar pribadi Anda.
-            </span>
+          <div className="flex items-center justify-end gap-2">
             <div className="flex items-center gap-1.5">
               {myExisting && (
                 <Button

@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -238,11 +237,6 @@ export function GlossaryFormDialog({
           <DialogTitle>
             {isEditing ? "Ubah Kartu Active Recall" : "Buat Kartu Active Recall"}
           </DialogTitle>
-          <DialogDescription>
-            {isBoundToDocument
-              ? "Tulis pertanyaan/konsep di depan dan jawaban inti di belakang — mata kuliah & tautan dokumen diisi otomatis."
-              : "Buat kartu uji memori (depan → belakang) berjadwal FSRS. Untuk menulis penjelasan konsep panjang, gunakan Word Editor di tab Konsep Pengetahuan."}
-          </DialogDescription>
         </DialogHeader>
 
         {isBoundToDocument && (

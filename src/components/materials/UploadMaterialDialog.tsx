@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -309,9 +308,6 @@ export function UploadMaterialDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">Unggah Materi Pembelajaran</DialogTitle>
-            <DialogDescription className="text-xs">
-              Unggah file dokumen (PDF, PPT, DOC) ke Cloudinary atau bagikan tautan eksternal (Google Drive / YouTube).
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 text-xs py-1">
