@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { getCurrentSession } from "@/lib/auth/session";
 import { getValidatedWorkspacePageContext } from "@/lib/auth/workspace-page";
 import { visibleCoursesWhere } from "@/lib/courses/course-filter";
 import { canCreateCourse, canUploadMaterial } from "@/lib/auth/rbac";
@@ -7,6 +8,7 @@ import { getWorkspaceTypeLabels } from "@/lib/workspace-labels";
 import { workspaceHasModule } from "@/lib/workspace-modules";
 import { CourseCardGrid } from "@/components/courses/CourseCardGrid";
 import { WeeklySchedule } from "@/components/courses/WeeklySchedule";
+import { WorkspaceMaterialsScopeBar } from "@/components/courses/WorkspaceMaterialsScopeBar";
 import { CourseDialog } from "@/components/courses/CourseDialog";
 import { UploadMaterialDialog } from "@/components/materials/UploadMaterialDialog";
 import { WorkspaceScheduleSyncToggle } from "@/components/workspace/WorkspaceScheduleSyncToggle";
@@ -25,7 +27,10 @@ export default async function WorkspaceMaterialsPage({
   params,
 }: WorkspaceMaterialsPageProps) {
   const { slug } = await params;
-  const ctx = await getValidatedWorkspacePageContext(slug);
+  const [ctx, session] = await Promise.all([
+    getValidatedWorkspacePageContext(slug),
+    getCurrentSession(),
+  ]);
   const wsId = ctx.workspace.id;
   const labels = getWorkspaceTypeLabels(ctx.workspace.type);
   const hasSchedule = workspaceHasModule(
@@ -128,6 +133,11 @@ export default async function WorkspaceMaterialsPage({
           )}
         </div>
       </div>
+
+      <WorkspaceMaterialsScopeBar
+        workspaces={session.workspaces}
+        currentWorkspaceId={wsId}
+      />
 
       {hasSchedule && (
         <WeeklySchedule

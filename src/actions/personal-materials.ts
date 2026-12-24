@@ -206,6 +206,7 @@ export async function createPersonalMaterialAction(
     },
   });
 
+  revalidatePath("/app/materials");
   revalidatePath("/app/knowledge");
   revalidatePath("/app");
   return { success: true, id: created.id };
@@ -290,6 +291,7 @@ export async function deletePersonalMaterialAction(materialId: string) {
     metadata: { title: material.title },
   });
 
+  revalidatePath("/app/materials");
   revalidatePath("/app/knowledge");
   return { success: true };
 }

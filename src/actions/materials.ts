@@ -29,6 +29,7 @@ import { LIMITS, isDemoOverrideEmail } from "@/lib/limits";
 import { createMaterialSchema, strictHttpsUrlSchema } from "@/lib/validations";
 
 function revalidateMaterialPaths(slug: string, courseId: string | null) {
+  revalidatePath("/app/materials");
   revalidatePath(`/w/${slug}`, "layout");
   revalidatePath(`/w/${slug}/materials`);
   if (courseId) {

@@ -34,6 +34,7 @@ import {
 
 function revalidateCoursePaths(courseId: string, slug?: string | null) {
   revalidatePath("/app", "layout");
+  revalidatePath("/app/materials");
   revalidatePath("/app/focus");
   revalidatePath("/app/analytics");
   if (slug) {

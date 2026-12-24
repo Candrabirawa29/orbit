@@ -63,6 +63,7 @@ export function SidebarNav({
   const primaryLinks = [
     { href: "/app", label: "Beranda", icon: LayoutDashboard, exact: true },
     { href: "/app/tasks", label: "Tugas Saya", icon: ListTodo },
+    { href: "/app/materials", label: "Jadwal & Materi", icon: BookOpen },
     { href: "/app/knowledge", label: "Ruang Pengetahuan", icon: BookA },
   ];
 
