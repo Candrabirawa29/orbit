@@ -3,11 +3,13 @@ import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+  buildCalendarFeedUrls,
   buildGoogleCalendarScheduleUrl,
   buildGoogleCalendarTaskUrl,
   buildIcsCalendar,
   escapeIcsText,
   foldIcsLine,
+  isValidCalendarFeedToken,
 } from "../src/lib/calendar/ics";
 
 describe("Calendar Integration: RFC 5545 .ics Export & Google Calendar Links", () => {
@@ -118,5 +120,43 @@ describe("Calendar Integration: RFC 5545 .ics Export & Google Calendar Links", (
     assert.ok(detailSrc.includes("buildGoogleCalendarTaskUrl"));
     assert.ok(scheduleSrc.includes("buildGoogleCalendarScheduleUrl"));
     assert.ok(scheduleSrc.includes("/api/calendar/ics?scope=schedules"));
+  });
+
+  test("6. isValidCalendarFeedToken & buildCalendarFeedUrls menghasilkan URL webcal & Google Subscribe yang valid", () => {
+    const validToken = "aB12cD34eF56gH78iJ90kL12mN34oP56qR78sT90uV1";
+    assert.strictEqual(isValidCalendarFeedToken(validToken), true);
+    assert.strictEqual(isValidCalendarFeedToken("short"), false);
+    assert.strictEqual(isValidCalendarFeedToken(`${validToken}!@#`), false);
+    assert.strictEqual(isValidCalendarFeedToken(null), false);
+
+    const urls = buildCalendarFeedUrls("https://orbit-mauve-eight.vercel.app/", validToken, "tasks");
+    assert.strictEqual(
+      urls.httpsUrl,
+      `https://orbit-mauve-eight.vercel.app/api/calendar/feed/${validToken}.ics?scope=tasks`
+    );
+    assert.strictEqual(
+      urls.webcalUrl,
+      `webcal://orbit-mauve-eight.vercel.app/api/calendar/feed/${validToken}.ics?scope=tasks`
+    );
+    assert.ok(urls.googleSubscribeUrl.startsWith("https://calendar.google.com/calendar/r?cid="));
+    assert.ok(urls.googleSubscribeUrl.includes(encodeURIComponent(urls.webcalUrl)));
+  });
+
+  test("7. Live feed endpoint & token API menerapkan validasi token, inline header, noindex, dan assertCanMutate", () => {
+    const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf-8");
+    const feedRouteSrc = read("src/app/api/calendar/feed/[token]/route.ts");
+    const tokenRouteSrc = read("src/app/api/calendar/feed-token/route.ts");
+    const menuSrc = read("src/components/tasks/CalendarExportMenu.tsx");
+
+    assert.ok(feedRouteSrc.includes("isValidCalendarFeedToken"));
+    assert.ok(feedRouteSrc.includes("isActive"));
+    assert.ok(feedRouteSrc.includes("inline; filename="));
+    assert.ok(feedRouteSrc.includes("noindex, nofollow"));
+    assert.ok(tokenRouteSrc.includes("assertCanMutate"));
+    assert.ok(tokenRouteSrc.includes("ensure"));
+    assert.ok(tokenRouteSrc.includes("rotate"));
+    assert.ok(tokenRouteSrc.includes("revoke"));
+    assert.ok(menuSrc.includes("Hubungkan ke Google Calendar"));
+    assert.ok(menuSrc.includes("googleSubscribeUrl"));
   });
 });

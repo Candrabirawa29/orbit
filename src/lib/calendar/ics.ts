@@ -33,6 +33,32 @@ export interface IcsScheduleEventInput {
   workspaceName?: string | null;
 }
 
+export type CalendarFeedScope = "all" | "tasks" | "schedules";
+
+/**
+ * Validates revocable private calendar feed tokens (base64url, 32–128 chars).
+ */
+export function isValidCalendarFeedToken(raw: string | null | undefined): boolean {
+  if (!raw || typeof raw !== "string") return false;
+  return /^[A-Za-z0-9_-]{32,128}$/.test(raw.trim());
+}
+
+/**
+ * Builds HTTPS, webcal:// (Apple/Outlook), and 1-click Google Calendar subscribe URLs.
+ */
+export function buildCalendarFeedUrls(
+  origin: string,
+  token: string,
+  scope: CalendarFeedScope = "all"
+): { httpsUrl: string; webcalUrl: string; googleSubscribeUrl: string } {
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const query = scope !== "all" ? `?scope=${scope}` : "";
+  const httpsUrl = `${cleanOrigin}/api/calendar/feed/${encodeURIComponent(token)}.ics${query}`;
+  const webcalUrl = httpsUrl.replace(/^https?:\/\//i, "webcal://");
+  const googleSubscribeUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
+  return { httpsUrl, webcalUrl, googleSubscribeUrl };
+}
+
 /**
  * Escapes text values per RFC 5545 Section 3.3.11.
  */
