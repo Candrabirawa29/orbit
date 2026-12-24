@@ -53,6 +53,8 @@ import {
 import {
   filterFocusCourses,
   filterFocusTasks,
+  getCompatibleFocusTasks,
+  isTaskCompatibleWithCourse,
 } from "@/lib/focus/context-search";
 import { createExtraCourseAction } from "@/actions/courses";
 import { toast } from "sonner";
@@ -85,12 +87,14 @@ export interface CourseOption {
   name: string;
   code: string | null;
   kind?: CourseKind;
+  workspaceId?: string | null;
 }
 
 interface TaskOption {
   id: string;
   title: string;
   courseId: string | null;
+  workspaceId?: string | null;
 }
 
 interface FocusTimerDisplayProps {
@@ -390,10 +394,8 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
   const selectedCourse = courseList.find((c) => c.id === selectedCourseId);
   const selectedTask = tasks.find((t) => t.id === selectedTaskId);
 
-  // Filter tasks if course selected, plus search filter
-  const availableTasks = selectedCourseId
-    ? tasks.filter((t) => !t.courseId || t.courseId === selectedCourseId)
-    : tasks;
+  // Filter tasks strictly by selected course (and matching workspace), plus search filter
+  const availableTasks = getCompatibleFocusTasks(tasks, selectedCourse);
   const filteredTasks = filterFocusTasks(availableTasks, taskQuery);
 
   const handleEndSession = async () => {
@@ -564,7 +566,13 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
                           value={c.id}
                           data-checked={selectedCourseId === c.id}
                           onSelect={() => {
-                            handleContextChange({ courseId: c.id });
+                            const shouldClearTask =
+                              selectedTask && !isTaskCompatibleWithCourse(selectedTask, c);
+                            handleContextChange(
+                              shouldClearTask
+                                ? { courseId: c.id, taskId: null }
+                                : { courseId: c.id }
+                            );
                             setCourseOpen(false);
                           }}
                           className="text-xs cursor-pointer"
@@ -688,7 +696,11 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
                             value={t.id}
                             data-checked={selectedTaskId === t.id}
                             onSelect={() => {
-                              handleContextChange({ taskId: t.id });
+                              handleContextChange(
+                                !selectedCourseId && t.courseId
+                                  ? { taskId: t.id, courseId: t.courseId }
+                                  : { taskId: t.id }
+                              );
                               setTaskOpen(false);
                             }}
                             className="text-xs cursor-pointer"
@@ -699,7 +711,9 @@ export function FocusTimerDisplay({ courses, tasks }: FocusTimerDisplayProps) {
                       </CommandGroup>
                     ) : (
                       <div className="py-5 px-3 text-center text-xs text-muted-foreground">
-                        Tidak ada tugas yang cocok.
+                        {!taskQuery.trim() && selectedCourse
+                          ? "Belum ada tugas aktif untuk mata kuliah ini."
+                          : "Tidak ada tugas yang cocok."}
                       </div>
                     )}
                   </CommandList>

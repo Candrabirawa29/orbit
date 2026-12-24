@@ -20,12 +20,14 @@ interface CourseOption {
   name: string;
   code: string | null;
   kind?: "REGULAR" | "EXTRA";
+  workspaceId?: string | null;
 }
 
 interface TaskOption {
   id: string;
   title: string;
   courseId: string | null;
+  workspaceId?: string | null;
 }
 
 interface FocusRoomClientProps {

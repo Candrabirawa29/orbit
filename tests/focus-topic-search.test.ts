@@ -3,6 +3,8 @@ import assert from "node:assert";
 import {
   filterFocusCourses,
   filterFocusTasks,
+  getCompatibleFocusTasks,
+  isTaskCompatibleWithCourse,
   type SearchableCourse,
   type SearchableTask,
 } from "../src/lib/focus/context-search";
@@ -74,6 +76,55 @@ describe("Searchbar Filter untuk Topik / Mata Kuliah & Tugas di Ruang Fokus", ()
     assert.deepStrictEqual(
       matched.map((t) => t.id),
       ["t1"]
+    );
+  });
+
+  test("6. Tanpa mata kuliah terpilih, seluruh tugas tetap tersedia", () => {
+    const crossTasks: SearchableTask[] = [
+      { id: "t-1b", title: "Tugas Eldas 1-B", courseId: "c2", workspaceId: "ws-1b" },
+      { id: "t-grp", title: "Laporan Praktikum Op-Amp", courseId: null, workspaceId: "ws-eld-group" },
+      { id: "t-other", title: "Praktikum Python", courseId: "c1", workspaceId: "ws-1b" },
+    ];
+    assert.strictEqual(getCompatibleFocusTasks(crossTasks, null).length, 3);
+    assert.strictEqual(getCompatibleFocusTasks(crossTasks, undefined).length, 3);
+  });
+
+  test("7. Saat mata kuliah dipilih, hanya tugas dengan courseId yang sama & tidak lintas ruang yang muncul", () => {
+    const eldasCourse: SearchableCourse = {
+      id: "c2",
+      name: "Elektronika Dasar",
+      code: "B-503",
+      kind: "REGULAR",
+      workspaceId: "ws-1b",
+    };
+    const crossTasks: SearchableTask[] = [
+      { id: "t-1b", title: "Tugas Eldas 1-B", courseId: "c2", workspaceId: "ws-1b" },
+      { id: "t-grp", title: "Laporan Praktikum Op-Amp", courseId: null, workspaceId: "ws-eld-group" },
+      { id: "t-other", title: "Praktikum Python", courseId: "c1", workspaceId: "ws-1b" },
+      { id: "t-personal-none", title: "Tugas Pribadi Umum", courseId: null, workspaceId: null },
+    ];
+    const compatible = getCompatibleFocusTasks(crossTasks, eldasCourse);
+    assert.deepStrictEqual(
+      compatible.map((t) => t.id),
+      ["t-1b"]
+    );
+  });
+
+  test("8. isTaskCompatibleWithCourse menolak kombinasi lintas ruang meski courseId sama", () => {
+    const eldasCourse: SearchableCourse = {
+      id: "c2",
+      name: "Elektronika Dasar",
+      code: "B-503",
+      kind: "REGULAR",
+      workspaceId: "ws-1b",
+    };
+    assert.strictEqual(
+      isTaskCompatibleWithCourse({ courseId: "c2", workspaceId: "ws-eld-group" }, eldasCourse),
+      false
+    );
+    assert.strictEqual(
+      isTaskCompatibleWithCourse({ courseId: "c2", workspaceId: "ws-1b" }, eldasCourse),
+      true
     );
   });
 });

@@ -55,6 +55,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getFocusClock } from "@/lib/focus/session-logic";
+import {
+  getCompatibleFocusTasks,
+  isTaskCompatibleWithCourse,
+} from "@/lib/focus/context-search";
 import { useOptionalFocusTimer } from "./FocusTimerContext";
 
 function formatDuration(sec: number): string {
@@ -95,12 +99,14 @@ interface CourseOption {
   id: string;
   name: string;
   code?: string | null;
+  workspaceId?: string | null;
 }
 
 interface TaskOption {
   id: string;
   title: string;
   courseId: string | null;
+  workspaceId?: string | null;
 }
 
 interface FocusHistoryTableProps {
@@ -143,6 +149,19 @@ export function FocusHistoryTable({ courses, tasks = [] }: FocusHistoryTableProp
   const [editNote, setEditNote] = React.useState<string>("");
   const [editMinutes, setEditMinutes] = React.useState<string>("");
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
+
+  const editSelectedCourse = React.useMemo(
+    () =>
+      editCourseId === "NONE"
+        ? null
+        : courses.find((c) => c.id === editCourseId) ?? null,
+    [courses, editCourseId]
+  );
+
+  const compatibleEditTasks = React.useMemo(
+    () => getCompatibleFocusTasks(tasks, editSelectedCourse),
+    [tasks, editSelectedCourse]
+  );
 
   const fetchHistory = React.useCallback(async () => {
     setIsLoading(true);
@@ -518,7 +537,26 @@ export function FocusHistoryTable({ courses, tasks = [] }: FocusHistoryTableProp
                 <Label htmlFor="edit-course" className="text-xs font-medium">
                   Mata Kuliah
                 </Label>
-                <Select value={editCourseId} onValueChange={(val) => setEditCourseId(val || "NONE")}>
+                <Select
+                  value={editCourseId}
+                  onValueChange={(val) => {
+                    const nextCourseId = val || "NONE";
+                    setEditCourseId(nextCourseId);
+                    const nextCourse =
+                      nextCourseId === "NONE"
+                        ? null
+                        : courses.find((c) => c.id === nextCourseId) ?? null;
+                    if (editTaskId !== "NONE" && nextCourse) {
+                      const currentTask = tasks.find((t) => t.id === editTaskId);
+                      if (
+                        currentTask &&
+                        !isTaskCompatibleWithCourse(currentTask, nextCourse)
+                      ) {
+                        setEditTaskId("NONE");
+                      }
+                    }
+                  }}
+                >
                   <SelectTrigger id="edit-course" className="h-8 text-xs cursor-pointer">
                     <SelectValue placeholder="Pilih mata kuliah" />
                   </SelectTrigger>
@@ -540,7 +578,19 @@ export function FocusHistoryTable({ courses, tasks = [] }: FocusHistoryTableProp
                 <Label htmlFor="edit-task" className="text-xs font-medium">
                   Tugas Terkait
                 </Label>
-                <Select value={editTaskId} onValueChange={(val) => setEditTaskId(val || "NONE")}>
+                <Select
+                  value={editTaskId}
+                  onValueChange={(val) => {
+                    const nextTaskId = val || "NONE";
+                    setEditTaskId(nextTaskId);
+                    if (editCourseId === "NONE" && nextTaskId !== "NONE") {
+                      const chosenTask = tasks.find((t) => t.id === nextTaskId);
+                      if (chosenTask?.courseId) {
+                        setEditCourseId(chosenTask.courseId);
+                      }
+                    }
+                  }}
+                >
                   <SelectTrigger id="edit-task" className="h-8 text-xs cursor-pointer">
                     <SelectValue placeholder="Pilih tugas" />
                   </SelectTrigger>
@@ -548,7 +598,7 @@ export function FocusHistoryTable({ courses, tasks = [] }: FocusHistoryTableProp
                     <SelectItem value="NONE" className="text-xs">
                       Tanpa Tugas
                     </SelectItem>
-                    {tasks.map((t) => (
+                    {compatibleEditTasks.map((t) => (
                       <SelectItem key={t.id} value={t.id} className="text-xs">
                         {t.title}
                       </SelectItem>

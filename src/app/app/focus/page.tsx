@@ -14,12 +14,12 @@ export default async function PersonalFocusPage() {
   const [courses, tasks] = await Promise.all([
     prisma.course.findMany({
       where: visibleCoursesWhere(session),
-      select: { id: true, name: true, code: true, kind: true },
+      select: { id: true, name: true, code: true, kind: true, workspaceId: true },
       orderBy: { name: "asc" },
     }),
     prisma.task.findMany({
       where: buildVisibleTasksForUserWhere(userId, userWorkspaceIds, { onlyPending: true }),
-      select: { id: true, title: true, courseId: true },
+      select: { id: true, title: true, courseId: true, workspaceId: true },
       orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
       take: 60,
     }),
